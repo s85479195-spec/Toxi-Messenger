@@ -11,7 +11,7 @@ Stand: 2026-12-06.
 | # | Entscheidung | Begründung | Status |
 |---|---|---|---|
 | E1 | **Tox-Bindings auf Upstream `jvm-toxcore-c` (Kotlin, Gradle) umstellen**, Commit + c-toxcore-Tag pinnen | Einziger realistischer Weg zu NGC-Gruppen ohne eigene JNI-Neuentwicklung; entfernt Scala 2.11/sbt 0.13 und die Scala-Laufzeit aus dem APK | **umgesetzt** (B3c) |
-| E2 | **Inkrementelle Compose-Migration** (Screen für Screen, `ComposeView` in bestehenden Fragments, Navigation bleibt) | Kein Big-Bang-Rewrite; jede Stufe bleibt lauffähig | vorgeschlagen |
+| E2 | **Inkrementelle Compose-Migration** (Screen für Screen, `ComposeView` in bestehenden Fragments, Navigation bleibt) mit Material 3 und eigenen Toxi-Tokens | Kein Big-Bang-Rewrite; jede Stufe bleibt lauffähig; Animationen, Sheets und ein durchgängiges Designsystem sind mit Compose deutlich wartbarer als mit XML-Views | **entschieden** (Vision des Product Owners, 2026-12-06), ab C1 |
 | E3 | **Dagger 2 beibehalten** (kein Wechsel zu Hilt/Koin) | funktioniert; Wechsel brächte Risiko ohne Nutzerwert | entschieden |
 | E4 | **NGC als Gruppentyp**, Conferences nur lesend/sekundär | NGC hat Rollen, Moderation, Topic, Passwort, Beitritt per Chat-ID; Conferences haben nichts davon | vorgeschlagen |
 | E5 | **minSdk 21 → 23** | Android-Keystore-AES (für T3) gibt es erst ab API 23; Room ≥ 2.8 und aktuelle AndroidX setzen 23 voraus | wird mit T3 umgesetzt |
@@ -20,6 +20,8 @@ Stand: 2026-12-06.
 | E8 | **Urheberrecht:** Hinweise des Ursprungsprojekts bleiben unverändert, neue Arbeit als „Toxi contributors“, Lizenz bleibt GPL-3.0-only | GPL-3.0 §4/§5 verlangen den Erhalt der Hinweise; der übernommene Code darf nicht umlizenziert werden | **entschieden** (Product Owner, 2026-12-06), T8 |
 | E9 | **Kein zentraler Push.** Standard: Vordergrunddienst; optional (aus): UnifiedPush-Weckruf, kompatibel zu TRIfAs Paket 181 | Projektregel „kein zentraler Push-Dienst, keine Cloud“; UnifiedPush lässt den Nutzer den Verteiler (z. B. selbst gehostetes ntfy) wählen | vorgeschlagen, T5 |
 | E10 | **VPN: „OpenVPN for Android“ über dessen Fernsteuer-API ansteuern + Kill-Switch in Toxi**; kein eingebettetes OpenVPN | OpenVPN 2.x und die App „OpenVPN for Android“ sind GPL-2.0-only und damit nicht mit GPL-3.0 kombinierbar; die AIDL-Schnittstelle ist ausdrücklich Apache-2.0 | vorgeschlagen, T4 |
+| E12 | **Produktvision ohne Vortäuschung** (siehe [PRODUCT_VISION.md](PRODUCT_VISION.md)): keine Konten/Server/2FA/Mehrgeräte-Sync, keine Reaktionen/Bearbeiten/Threads (nicht im Protokoll), lokale Funktionen als „nur auf diesem Gerät“ gekennzeichnet | Tox ist server- und kontolos; eigene Protokollerweiterungen würden andere Clients ausschließen | **entschieden** |
+| E13 | **Keine Cloud-KI.** Übersetzung/Transkription höchstens später als optionale On-Device-Module | Nachrichteninhalte dürfen das Gerät nicht verlassen | **entschieden**, Designdokument vor jeder Umsetzung |
 | E11 | **Wallet als eigene Phase nach dem Messenger-Kern**, nicht-verwahrend, Monero zuerst; kein Mixing-/Tumbler-Dienst | sicherheitskritisch (echtes Geld), „alle Coins“ nicht seriös umsetzbar; ein Mixing-Dienst würde Toxi zum Geldübermittler machen | vorgeschlagen, T7 (zunächst nur Design) |
 
 ## Phasen
@@ -36,8 +38,8 @@ Stand: 2026-12-06.
 ### Auftrag vom 2026-12-06 (T-Schritte)
 | Schritt | Inhalt | Stand |
 |---|---|---|
-| T1 | Protokolle aktualisieren; native Abhängigkeiten auf aktuelle Releases (libsodium 1.0.22, Opus 1.6.1, libvpx 1.17.0, protobuf 36.2 + Abseil 20250512.1; c-toxcore 0.2.25 und jvm-toxcore-c waren bereits aktuell) | in Arbeit |
-| T2 | Umbenennung in Toxi (Name, `im.toxi.*`, Modul `app/`, Strings aller Sprachen, Store-Texte), neues Icon aus den Entwürfen des Product Owners, 9 wählbare Icon-/Akzentvarianten | in Arbeit |
+| T1 | Protokolle aktualisieren; native Abhängigkeiten auf aktuelle Releases (libsodium 1.0.22, Opus 1.6.1, libvpx 1.17.0, protobuf 36.2 + Abseil 20250512.1; c-toxcore 0.2.25 und jvm-toxcore-c waren bereits aktuell); Gradle/AGP/AndroidX, minSdk 23 (E5), SDK 36 | nativ erledigt, Gradle-Seite offen |
+| T2 | Umbenennung in Toxi (Name, `im.toxi.*`, Modul `app/`, Strings aller Sprachen, Store-Texte), neues Icon aus den Entwürfen des Product Owners, 9 wählbare Icon-/Akzentvarianten, dunkles Standard-Theme | **erledigt** (nicht auf Gerät verifiziert) |
 | T3 | Nachrichten-DB verschlüsselt (SQLCipher, Schlüssel per Android Keystore geschützt), Profil ohne Passwort ebenfalls geschützt | offen |
 | T4 | IP-Schutz: `.ovpn` + Zugangsdaten an „OpenVPN for Android“ übergeben, Tox startet nur über aktives VPN (Kill-Switch), LAN-Erkennung/IPv6 in diesem Modus aus | offen |
 | T5 | Push-Alternative ohne zentralen Dienst (siehe E9) | offen |
@@ -45,12 +47,16 @@ Stand: 2026-12-06.
 | T7 | Wallet-Design (siehe E11) | offen |
 | T8 | Copyright/Lizenz: REUSE-konform, NOTICE, Lizenzseite in der App | offen |
 
-### Phase C – Neues GUI
-C1 Designsystem (M3-Theme im Toxi-Stil: Schwarz + Neon-Akzent, Light/Dark) · C2 Navigation
-(NavigationBar/NavigationRail für Tablets: Chats, Gruppen, Kontakte, Anrufe, Dateien, Einstellungen) ·
-C3 Chat-Übersicht (Suche, Filter, Anheften, Archiv, Favoriten, Stumm – DB-Migration) ·
-C4 Chat-Screen (Paging 3, Blasen, ehrlicher Status Wartend/Gesendet/Zugestellt, Zitieren per `>`,
-Weiterleiten, Kopieren, „Für mich löschen“, Suche). Keine Reaktionen/Bearbeiten (Protokoll).
+### Phase C – Neues GUI (Designsprache „Neon Noir“, siehe PRODUCT_VISION.md)
+Reihenfolge: T1 → T3 → C1 → C2 → C3 → C4, danach T6/T4/T5/T8 und Phase D.
+
+| Schritt | Inhalt |
+|---|---|
+| C1 | Designsystem in Code: Compose + Material 3, Tokens (Farbe aus `ToxiVariant`, Schrift (OFL, mitgeliefert), Abstände, Formen, Bewegung, Haptik), Bausteine (Knöpfe, Eingaben, Karten, Avatare, Blasen, Dialoge, Sheets, leere/Lade-/Fehlerzustände); gerenderte Tests hell/dunkel |
+| C2 | Splash (SplashScreen-API), Onboarding, Profil erstellen/importieren/entsperren, Navigation (Chats, Kontakte, Anrufe, Einstellungen; NavigationRail auf Tablets) |
+| C3 | Startseite/Chatliste: Suche, Filter, Anheften, Favoriten, Stumm, Schnellaktionen, Ungelesen-Zähler (DB-Migration) |
+| C4 | Chat: Paging, Blasen mit Gruppierung und Datumstrennern, ehrlicher Status (wartend/gesendet/gelesen), Antworten als `>`-Zitat, Weiterleiten, Kopieren, „Für mich löschen“, Markieren, Suche, Sprachnachrichten, Anhang-Sheet. Keine Reaktionen/Bearbeiten (E12) |
+| C5 | Kontaktprofil mit Verifizierung (QR/Fingerabdruck), eigenes Profil, Einstellungen neu gegliedert (Darstellung, Datenschutz & Sicherheit, Netzwerk/VPN, Benachrichtigungen, Speicher, Über/Lizenzen), App-Sperre |
 
 ### Phase D – Gruppen (zentrale Priorität)
 D1 Domain-Modell + DB (Gruppe, Mitglied, Rolle, Gruppennachricht; Migration) · D2 Erstellen
