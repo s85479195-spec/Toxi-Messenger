@@ -12,6 +12,8 @@ as measured in branding/toxi-icon-variants.png.
 -->
 <resources>
     <color name="accentCyanMagenta">#088288</color>
+    <!-- Second colour of the cyan-magenta variant, for brand gradients. -->
+    <color name="accentCyanMagentaSecondary">#CE09D7</color>
     <color name="accentCyan">#038387</color>
     <color name="accentViolet">#9B32F7</color>
     <color name="accentGreen">#558303</color>

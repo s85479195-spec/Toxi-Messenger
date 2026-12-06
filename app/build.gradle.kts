@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.kotlinKsp)
+    alias(libs.plugins.composeCompiler)
 }
 
 kotlin {
@@ -13,7 +14,11 @@ kotlin {
 
 android {
     namespace = "im.toxi.app"
-    compileSdk = libs.versions.sdk.compile.get().toInt()
+    compileSdk {
+        version = release(libs.versions.sdk.compile.major.get().toInt()) {
+            minorApiLevel = libs.versions.sdk.compile.minor.get().toInt()
+        }
+    }
     defaultConfig {
         applicationId = "im.toxi.app"
         minSdk = libs.versions.sdk.min.get().toInt()
@@ -41,6 +46,7 @@ android {
     }
     buildFeatures {
         buildConfig = true
+        compose = true
         viewBinding = true
     }
     packaging {
@@ -76,6 +82,11 @@ dependencies {
 
     implementation(libs.google.android.material)
 
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui)
+
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
 
@@ -97,9 +108,13 @@ dependencies {
     implementation(libs.square.picasso)
 
     debugImplementation(libs.square.leakcanary)
+    // Registers the empty activity that Compose UI tests host their content in.
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     testImplementation(kotlin("test-junit"))
     testImplementation(libs.robolectric)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.test.core)
     testImplementation(libs.test.junit.ext)
 

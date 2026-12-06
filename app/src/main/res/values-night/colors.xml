@@ -11,4 +11,13 @@ SPDX-License-Identifier: GPL-3.0-only
     <color name="toxiOnAccent">#000000</color>
     <color name="colorWarning">#FF6E6E</color>
     <color name="dividerColor">#2A2A33</color>
+    <color name="toxiOnBackground">#F2F2F5</color>
+    <color name="toxiOnSurfaceVariant">#A6A6B3</color>
+    <color name="toxiOutline">#70707D</color>
+    <color name="toxiOutlineVariant">#2A2A33</color>
+    <color name="toxiContainerLowest">#08080B</color>
+    <color name="toxiContainerLow">#121218</color>
+    <color name="toxiContainer">#18181F</color>
+    <color name="toxiContainerHigh">#1F1F27</color>
+    <color name="toxiContainerHighest">#26262F</color>
 </resources>

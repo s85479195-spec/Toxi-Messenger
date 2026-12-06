@@ -12,7 +12,11 @@ kotlin {
 
 android {
     namespace = "im.toxi.domain"
-    compileSdk = libs.versions.sdk.compile.get().toInt()
+    compileSdk {
+        version = release(libs.versions.sdk.compile.major.get().toInt()) {
+            minorApiLevel = libs.versions.sdk.compile.minor.get().toInt()
+        }
+    }
     defaultConfig {
         minSdk = libs.versions.sdk.min.get().toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

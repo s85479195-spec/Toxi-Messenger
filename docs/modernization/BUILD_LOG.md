@@ -352,3 +352,45 @@ Begründungen und Folgen:
 | Kotlin-Compiler | 40 Warnungen (Debug + Release), davon 24 neue Veraltungshinweise auf `bundleOf` aus core-ktx 1.19 – offen |
 
 **Nicht verifiziert:** Lauf auf Gerät/Emulator (insbesondere Benachrichtigungen mit Antworten), CI unter macOS/Windows mit Java 21.
+
+## 13. C1: Designsystem „Neon Noir“ in Compose
+
+- **Compose eingeführt** (Roadmap E2): BOM 2026.12.00 (ui/foundation 1.13.1, material3 1.5.0), Compose-Compiler-Plugin
+  2.2.10 (muss zur Kotlin-Version von AGP passen; Lint meldet 2.5.0 als verfügbar – das wäre ein eigener
+  Kotlin-Schritt). **compileSdk 37.0 → 37.2**, weil Compose 1.13 mindestens 37.1 verlangt; 37.2 ist die neueste
+  stabile Plattform. targetSdk bleibt 36.
+- **Schriften** mitgeliefert statt nachgeladen (keine Netzwerkanfrage): Inter 4.001 (4 Schnitte) und Space
+  Grotesk 2.000 (2 Schnitte), SIL OFL 1.1. `branding/make_fonts.py` prüft die SHA-256 der Quellen, schneidet feste
+  Schnitte aus den variablen Schriften und beschränkt sie auf Latein, Griechisch, Kyrillisch; zwei Läufe ergeben
+  bitgleiche Dateien. 384 104 Bytes roh, 190 525 Bytes in der APK. Lizenztexte und Herkunft: `third_party/fonts/`.
+- **Tokens** (`ui/theme`): Farben aus denselben Ressourcen wie die XML-Ansichten (beide Welten bleiben gleich),
+  Schrift, Abstände (4-dp-Raster), Radien, Bewegung; „Animationen aus“ des Systems wird beachtet.
+- **Bausteine** (`ui/design`): Knöpfe (primär mit Ladezustand, sekundär, leise), Textfeld, Passwortfeld,
+  Avatar mit Status, Nachrichtenblase mit Gruppierung und Zustelltext, Abschnitt/Zeile, leerer Zustand,
+  Lade-Platzhalter, Logo und Marken-Verlauf.
+
+| Test (`DesignSystemTest`, 10) | prüft |
+|---|---|
+| Initialen, Avatarfarbe | bis zu zwei Initialen (auch Emoji/Umlaute); Farbe hängt nur vom Schlüssel ab; Weiß auf jeder Avatarfarbe ≥ 4,5:1 |
+| Blasen | enge Ecke nur auf der Seite des Absenders, je Position in der Gruppe |
+| Knöpfe | Aktion löst genau einmal aus; im Ladezustand nicht drückbar |
+| Zustellung/Status | „09:42 · Delivered“ bzw. „Sending…“ als Text; eingehende Nachrichten ohne Zustelltext; Status in der Vorlesebeschreibung |
+| Passwortfeld | als Passwort gekennzeichnet, kein Kopieren/Ausschneiden |
+| Katalog dunkel, hell, Violett | alle Bausteine werden mit Robolectrics nativer Grafik gerendert (`docs/modernization/evidence/c1/`) |
+
+Beim Ansehen der gerenderten Bilder gefunden und behoben: Avatarfarben der ersten Fassung hatten mit weißer
+Schrift nur 1,7–4,1:1 (jetzt ≥ 5,1:1, per Test abgesichert); der Knopf im Ladezustand sah deaktiviert aus;
+die Launcher-Icons (adaptive Icons) lassen sich nicht mit `painterResource` laden; Text außerhalb einer `Surface`
+bekam Schwarz statt der Themenfarbe.
+
+| Schritt | Ergebnis |
+|---|---|
+| `./gradlew build --no-build-cache --rerun-tasks` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | **gebaut + getestet**: 57/57 Unit-Tests (app 23, core 4, domain 30) |
+| `assembleRelease` (unsigniert) | 9 690 984 Bytes (vorher 9 065 422) |
+| Lint (app) | 0 Fehler, 20 Warnungen (neu: Hinweis auf Compose-Plugin 2.5.0) |
+| ktlint | sauber; Composable-Funktionen dürfen groß geschrieben werden (`.editorconfig`) |
+
+**Offen / nicht verifiziert:** Noch kein Bildschirm nutzt das Designsystem – R8 entfernt den ungenutzten
+Compose-Code deshalb fast vollständig, die APK wächst erst mit den Bildschirmen (C2 ff.). Dialoge, Sheets und
+Haptik sind noch nicht gebaut; sie entstehen mit dem ersten Bildschirm, der sie braucht. Darstellung der Schriften,
+Animationen und TalkBack auf einem echten Gerät sind nicht geprüft.

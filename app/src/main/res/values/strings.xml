@@ -26,6 +26,7 @@
     <string name="reject">Reject</string>
     <string name="send">Send</string>
     <string name="sending">Sending…</string>
+    <string name="delivered">Delivered</string>
     <string name="settings">Settings</string>
     <string name="status_indicator">Status indicator</string>
     <string name="status_message">Status message</string>

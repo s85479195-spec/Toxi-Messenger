@@ -38,7 +38,7 @@ Stand: 2026-12-06.
 ### Auftrag vom 2026-12-06 (T-Schritte)
 | Schritt | Inhalt | Stand |
 |---|---|---|
-| T1 | Protokolle aktualisieren; native Abhängigkeiten auf aktuelle Releases (libsodium 1.0.22, Opus 1.6.1, libvpx 1.17.0, protobuf 36.2 + Abseil 20250512.1; c-toxcore 0.2.25 und jvm-toxcore-c waren bereits aktuell); Gradle/AGP/AndroidX, minSdk 24 (E5), compileSdk 37 / targetSdk 36, Java 21 | **erledigt** (nicht auf Gerät verifiziert) |
+| T1 | Protokolle aktualisieren; native Abhängigkeiten auf aktuelle Releases (libsodium 1.0.22, Opus 1.6.1, libvpx 1.17.0, protobuf 36.2 + Abseil 20250512.1; c-toxcore 0.2.25 und jvm-toxcore-c waren bereits aktuell); Gradle/AGP/AndroidX, minSdk 24 (E5), compileSdk 37.2 / targetSdk 36, Java 21 | **erledigt** (nicht auf Gerät verifiziert) |
 | T2 | Umbenennung in Toxi (Name, `im.toxi.*`, Modul `app/`, Strings aller Sprachen, Store-Texte), neues Icon aus den Entwürfen des Product Owners, 9 wählbare Icon-/Akzentvarianten, dunkles Standard-Theme | **erledigt** (nicht auf Gerät verifiziert) |
 | T3 | Nachrichten-DB verschlüsselt (SQLCipher, Schlüssel per Android Keystore geschützt), Profil ohne Passwort ebenfalls geschützt | offen |
 | T4 | IP-Schutz: `.ovpn` + Zugangsdaten an „OpenVPN for Android“ übergeben, Tox startet nur über aktives VPN (Kill-Switch), LAN-Erkennung/IPv6 in diesem Modus aus | offen |
@@ -51,13 +51,13 @@ Stand: 2026-12-06.
 Reihenfolge: T1 → C1 → C2 → T3 → C3 → C4, danach T6/T4/T5/T8 und Phase D. T3 steht vor C3/C4, weil diese
 Schritte das DB-Schema ändern; C1/C2 berühren die DB nicht.
 
-| Schritt | Inhalt |
-|---|---|
-| C1 | Designsystem in Code: Compose + Material 3, Tokens (Farbe aus `ToxiVariant`, Schrift (OFL, mitgeliefert), Abstände, Formen, Bewegung, Haptik), Bausteine (Knöpfe, Eingaben, Karten, Avatare, Blasen, Dialoge, Sheets, leere/Lade-/Fehlerzustände); gerenderte Tests hell/dunkel |
-| C2 | Splash (SplashScreen-API), Onboarding, Profil erstellen/importieren/entsperren, Navigation (Chats, Kontakte, Anrufe, Einstellungen; NavigationRail auf Tablets) |
-| C3 | Startseite/Chatliste: Suche, Filter, Anheften, Favoriten, Stumm, Schnellaktionen, Ungelesen-Zähler (DB-Migration) |
-| C4 | Chat: Paging, Blasen mit Gruppierung und Datumstrennern, ehrlicher Status (wartend/gesendet/gelesen), Antworten als `>`-Zitat, Weiterleiten, Kopieren, „Für mich löschen“, Markieren, Suche, Sprachnachrichten, Anhang-Sheet. Keine Reaktionen/Bearbeiten (E12) |
-| C5 | Kontaktprofil mit Verifizierung (QR/Fingerabdruck), eigenes Profil, Einstellungen neu gegliedert (Darstellung, Datenschutz & Sicherheit, Netzwerk/VPN, Benachrichtigungen, Speicher, Über/Lizenzen), App-Sperre |
+| Schritt | Inhalt | Stand |
+|---|---|---|
+| C1 | Designsystem in Code: Compose + Material 3, Tokens (Farbe aus `ToxiVariant`, Schrift (OFL, mitgeliefert), Abstände, Formen, Bewegung, Haptik), Bausteine (Knöpfe, Eingaben, Karten, Avatare, Blasen, Dialoge, Sheets, leere/Lade-/Fehlerzustände); gerenderte Tests hell/dunkel | **Grundstock erledigt** (Tokens, Schriften, Knöpfe, Felder, Avatar, Blasen, Zeilen, leerer/Lade-Zustand; gerendert getestet). Offen: Dialoge, Sheets, Haptik – mit dem ersten Bildschirm, der sie braucht |
+| C2 | Splash (SplashScreen-API), Onboarding, Profil erstellen/importieren/entsperren, Navigation (Chats, Kontakte, Anrufe, Einstellungen; NavigationRail auf Tablets) | offen |
+| C3 | Startseite/Chatliste: Suche, Filter, Anheften, Favoriten, Stumm, Schnellaktionen, Ungelesen-Zähler (DB-Migration) | offen |
+| C4 | Chat: Paging, Blasen mit Gruppierung und Datumstrennern, ehrlicher Status (wartend/gesendet/gelesen), Antworten als `>`-Zitat, Weiterleiten, Kopieren, „Für mich löschen“, Markieren, Suche, Sprachnachrichten, Anhang-Sheet. Keine Reaktionen/Bearbeiten (E12) | offen |
+| C5 | Kontaktprofil mit Verifizierung (QR/Fingerabdruck), eigenes Profil, Einstellungen neu gegliedert (Darstellung, Datenschutz & Sicherheit, Netzwerk/VPN, Benachrichtigungen, Speicher, Über/Lizenzen), App-Sperre | offen |
 
 ### Phase D – Gruppen (zentrale Priorität)
 D1 Domain-Modell + DB (Gruppe, Mitglied, Rolle, Gruppennachricht; Migration) · D2 Erstellen

@@ -21,7 +21,11 @@ kotlin {
 
 android {
     namespace = "im.tox.tox4j"
-    compileSdk = libs.versions.sdk.compile.get().toInt()
+    compileSdk {
+        version = release(libs.versions.sdk.compile.major.get().toInt()) {
+            minorApiLevel = libs.versions.sdk.compile.minor.get().toInt()
+        }
+    }
     defaultConfig {
         minSdk = libs.versions.sdk.min.get().toInt()
         consumerProguardFiles("consumer-rules.pro")

@@ -10,6 +10,8 @@ reach 4.5:1 on the night surface colour; the others are unchanged.
 -->
 <resources>
     <color name="accentCyanMagenta">#0FF1FB</color>
+    <!-- Second colour of the cyan-magenta variant, for brand gradients. -->
+    <color name="accentCyanMagentaSecondary">#F00AFA</color>
     <color name="accentCyan">#05EFF5</color>
     <color name="accentViolet">#AC55F8</color>
     <color name="accentGreen">#A0F705</color>

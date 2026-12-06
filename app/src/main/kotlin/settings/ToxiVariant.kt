@@ -25,6 +25,8 @@ enum class ToxiVariant(
     @ColorRes val accentColor: Int,
     @DrawableRes val icon: Int,
     val launcherAlias: String,
+    /** Second colour for brand gradients; the accent itself for the single-colour variants. */
+    @ColorRes val secondaryColor: Int = accentColor,
 ) {
     CyanMagenta(
         key = "cyanmagenta",
@@ -33,6 +35,7 @@ enum class ToxiVariant(
         accentColor = R.color.accentCyanMagenta,
         icon = R.mipmap.ic_launcher_cyanmagenta_round,
         launcherAlias = "LauncherCyanMagenta",
+        secondaryColor = R.color.accentCyanMagentaSecondary,
     ),
     Cyan(
         key = "cyan",

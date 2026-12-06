@@ -119,7 +119,7 @@ für mich) – alles lokal und **geplant** (Phase C3). Einige Teile (Ungelesen, 
 
 ## 4. Reihenfolge
 
-1. **T1** Grundlage aktualisieren: minSdk 24, compileSdk 37 / targetSdk 36, Java 21, aktuelle AndroidX/Material.
+1. **T1** Grundlage aktualisieren: minSdk 24, compileSdk 37.2 / targetSdk 36, Java 21, aktuelle AndroidX/Material.
 2. **C1** Designsystem in Code: Compose + Material 3, Tokens (Farbe, Schrift, Abstände, Formen, Bewegung) und
    Bausteine (Knöpfe, Eingaben, Karten, Avatare, Blasen, Dialoge, Sheets, leere Zustände) – mit gerenderten
    Tests in hell/dunkel.

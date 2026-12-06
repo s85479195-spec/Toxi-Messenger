@@ -9,6 +9,16 @@
     <!-- Text and icons on an accent colour: white on the darkened day accents (all at least 4.5:1). -->
     <color name="toxiOnAccent">#FFFFFF</color>
     <color name="colorWarning">#C62828</color>
+    <!-- Material 3 roles of the Toxi design system (night values in values-night/colors.xml). -->
+    <color name="toxiOnBackground">#121216</color>
+    <color name="toxiOnSurfaceVariant">#5C5C66</color>
+    <color name="toxiOutline">#767680</color>
+    <color name="toxiOutlineVariant">#E0E0E6</color>
+    <color name="toxiContainerLowest">#FFFFFF</color>
+    <color name="toxiContainerLow">#F7F7F9</color>
+    <color name="toxiContainer">#F1F1F4</color>
+    <color name="toxiContainerHigh">#EBEBEF</color>
+    <color name="toxiContainerHighest">#E5E5EA</color>
     <color name="colorGray">#555</color>
 
     <color name="statusOffline">@color/colorGray</color>
