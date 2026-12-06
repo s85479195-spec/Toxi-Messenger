@@ -1,0 +1,208 @@
+diff --git a/lib/src/test/java/im/tox/tox4j/av/ToxAvErrorPathTest.kt b/lib/src/test/java/im/tox/tox4j/av/ToxAvErrorPathTest.kt
+index 84ccfd2a..29200572 100644
+--- a/lib/src/test/java/im/tox/tox4j/av/ToxAvErrorPathTest.kt
++++ b/lib/src/test/java/im/tox/tox4j/av/ToxAvErrorPathTest.kt
+@@ -21,7 +21,7 @@ import kotlin.test.assertFailsWith
+ 
+ /** The friend is never connected. */
+ class ToxAvErrorPathTest {
+-    private val options = ToxOptions(localDiscoveryEnabled = false)
++    private val options = ToxOptions(localDiscoveryEnabled = false, ipv6Enabled = false)
+ 
+     private inline fun withAvAndFriend(block: (ToxAvImpl, ToxFriendNumber) -> Unit) {
+         ToxCoreImpl(options).use { peer ->
+diff --git a/lib/src/test/java/im/tox/tox4j/av/ToxAvLifecycleTest.kt b/lib/src/test/java/im/tox/tox4j/av/ToxAvLifecycleTest.kt
+index 976788cc..35808a2b 100644
+--- a/lib/src/test/java/im/tox/tox4j/av/ToxAvLifecycleTest.kt
++++ b/lib/src/test/java/im/tox/tox4j/av/ToxAvLifecycleTest.kt
+@@ -11,7 +11,7 @@ import kotlin.test.assertFailsWith
+ import kotlin.test.assertTrue
+ 
+ class ToxAvLifecycleTest {
+-    private val options = ToxOptions(localDiscoveryEnabled = false)
++    private val options = ToxOptions(localDiscoveryEnabled = false, ipv6Enabled = false)
+ 
+     private object Noop : ToxAvEventListener<Int>
+ 
+diff --git a/lib/src/test/java/im/tox/tox4j/core/ToxCoreConferencePeerTest.kt b/lib/src/test/java/im/tox/tox4j/core/ToxCoreConferencePeerTest.kt
+index 712f9884..3bf247b2 100644
+--- a/lib/src/test/java/im/tox/tox4j/core/ToxCoreConferencePeerTest.kt
++++ b/lib/src/test/java/im/tox/tox4j/core/ToxCoreConferencePeerTest.kt
+@@ -13,7 +13,7 @@ import kotlin.test.assertFailsWith
+ import kotlin.test.assertTrue
+ 
+ class ToxCoreConferencePeerTest {
+-    private val options = ToxOptions(localDiscoveryEnabled = false)
++    private val options = ToxOptions(localDiscoveryEnabled = false, ipv6Enabled = false)
+ 
+     @Test
+     fun peerCount_freshConference_isOne() {
+diff --git a/lib/src/test/java/im/tox/tox4j/core/ToxCoreConferenceTest.kt b/lib/src/test/java/im/tox/tox4j/core/ToxCoreConferenceTest.kt
+index b52f1544..a45fe2a6 100644
+--- a/lib/src/test/java/im/tox/tox4j/core/ToxCoreConferenceTest.kt
++++ b/lib/src/test/java/im/tox/tox4j/core/ToxCoreConferenceTest.kt
+@@ -16,7 +16,7 @@ import kotlin.test.assertFailsWith
+ 
+ @OptIn(kotlin.ExperimentalStdlibApi::class)
+ class ToxCoreConferenceTest {
+-    private val options = ToxOptions(localDiscoveryEnabled = false)
++    private val options = ToxOptions(localDiscoveryEnabled = false, ipv6Enabled = false)
+ 
+     @Test
+     fun new_returnsZeroOnFirst() {
+diff --git a/lib/src/test/java/im/tox/tox4j/core/ToxCoreErrorPathTest.kt b/lib/src/test/java/im/tox/tox4j/core/ToxCoreErrorPathTest.kt
+index b9ec7edb..329a7e62 100644
+--- a/lib/src/test/java/im/tox/tox4j/core/ToxCoreErrorPathTest.kt
++++ b/lib/src/test/java/im/tox/tox4j/core/ToxCoreErrorPathTest.kt
+@@ -30,7 +30,7 @@ import kotlin.test.assertFailsWith
+ 
+ @OptIn(kotlin.ExperimentalStdlibApi::class)
+ class ToxCoreErrorPathTest {
+-    private val options = ToxOptions(localDiscoveryEnabled = false)
++    private val options = ToxOptions(localDiscoveryEnabled = false, ipv6Enabled = false)
+ 
+     @Test
+     fun bootstrap_badPort_throws() {
+diff --git a/lib/src/test/java/im/tox/tox4j/core/ToxCoreFileMethodsTest.kt b/lib/src/test/java/im/tox/tox4j/core/ToxCoreFileMethodsTest.kt
+index 51c59364..22d45de9 100644
+--- a/lib/src/test/java/im/tox/tox4j/core/ToxCoreFileMethodsTest.kt
++++ b/lib/src/test/java/im/tox/tox4j/core/ToxCoreFileMethodsTest.kt
+@@ -11,7 +11,7 @@ import kotlin.test.assertEquals
+ import kotlin.test.assertFailsWith
+ 
+ class ToxCoreFileMethodsTest {
+-    private val options = ToxOptions(localDiscoveryEnabled = false)
++    private val options = ToxOptions(localDiscoveryEnabled = false, ipv6Enabled = false)
+ 
+     private inline fun withFriend(block: (ToxCoreImpl, ToxFriendNumber) -> Unit) {
+         ToxCoreImpl(options).use { peer ->
+diff --git a/lib/src/test/java/im/tox/tox4j/core/ToxCoreFriendPacketTest.kt b/lib/src/test/java/im/tox/tox4j/core/ToxCoreFriendPacketTest.kt
+index 5d34ebc5..3b8a1d83 100644
+--- a/lib/src/test/java/im/tox/tox4j/core/ToxCoreFriendPacketTest.kt
++++ b/lib/src/test/java/im/tox/tox4j/core/ToxCoreFriendPacketTest.kt
+@@ -12,7 +12,7 @@ import kotlin.test.assertFailsWith
+ 
+ /** The friend isn't connected, so a valid packet fails with FRIEND_NOT_CONNECTED. */
+ class ToxCoreFriendPacketTest {
+-    private val options = ToxOptions(localDiscoveryEnabled = false)
++    private val options = ToxOptions(localDiscoveryEnabled = false, ipv6Enabled = false)
+ 
+     private inline fun withFriend(block: (ToxCoreImpl, ToxFriendNumber) -> Unit) {
+         ToxCoreImpl(options).use { peer ->
+diff --git a/lib/src/test/java/im/tox/tox4j/core/ToxCoreFriendTest.kt b/lib/src/test/java/im/tox/tox4j/core/ToxCoreFriendTest.kt
+index ff05196b..dcfe44dc 100644
+--- a/lib/src/test/java/im/tox/tox4j/core/ToxCoreFriendTest.kt
++++ b/lib/src/test/java/im/tox/tox4j/core/ToxCoreFriendTest.kt
+@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
+ 
+ @OptIn(kotlin.ExperimentalStdlibApi::class)
+ class ToxCoreFriendTest {
+-    private val options = ToxOptions(localDiscoveryEnabled = false)
++    private val options = ToxOptions(localDiscoveryEnabled = false, ipv6Enabled = false)
+ 
+     private inline fun withPeerKey(block: (ToxCoreImpl, ToxPublicKey) -> Unit) {
+         ToxCoreImpl(options).use { peer ->
+diff --git a/lib/src/test/java/im/tox/tox4j/core/ToxCoreGroupPeerAdminTest.kt b/lib/src/test/java/im/tox/tox4j/core/ToxCoreGroupPeerAdminTest.kt
+index b4f95863..10edd394 100644
+--- a/lib/src/test/java/im/tox/tox4j/core/ToxCoreGroupPeerAdminTest.kt
++++ b/lib/src/test/java/im/tox/tox4j/core/ToxCoreGroupPeerAdminTest.kt
+@@ -30,7 +30,7 @@ import kotlin.test.assertFailsWith
+ import kotlin.test.assertTrue
+ 
+ class ToxCoreGroupPeerAdminTest {
+-    private val options = ToxOptions(localDiscoveryEnabled = false)
++    private val options = ToxOptions(localDiscoveryEnabled = false, ipv6Enabled = false)
+ 
+     private inline fun withGroup(block: (ToxCoreImpl, ToxGroupNumber) -> Unit) {
+         ToxCoreImpl(options).use { tox ->
+diff --git a/lib/src/test/java/im/tox/tox4j/core/ToxCoreGroupTest.kt b/lib/src/test/java/im/tox/tox4j/core/ToxCoreGroupTest.kt
+index a27688cf..7c7e403e 100644
+--- a/lib/src/test/java/im/tox/tox4j/core/ToxCoreGroupTest.kt
++++ b/lib/src/test/java/im/tox/tox4j/core/ToxCoreGroupTest.kt
+@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
+ 
+ @OptIn(kotlin.ExperimentalStdlibApi::class)
+ class ToxCoreGroupTest {
+-    private val options = ToxOptions(localDiscoveryEnabled = false)
++    private val options = ToxOptions(localDiscoveryEnabled = false, ipv6Enabled = false)
+ 
+     private fun createPrivateGroup(tox: ToxCoreImpl) =
+         tox.groupNew(
+diff --git a/lib/src/test/java/im/tox/tox4j/core/ToxCoreIterateTest.kt b/lib/src/test/java/im/tox/tox4j/core/ToxCoreIterateTest.kt
+index a325947b..e9ab4d2a 100644
+--- a/lib/src/test/java/im/tox/tox4j/core/ToxCoreIterateTest.kt
++++ b/lib/src/test/java/im/tox/tox4j/core/ToxCoreIterateTest.kt
+@@ -10,7 +10,7 @@ import kotlin.test.assertFailsWith
+ import kotlin.test.assertTrue
+ 
+ class ToxCoreIterateTest {
+-    private val options = ToxOptions(localDiscoveryEnabled = false)
++    private val options = ToxOptions(localDiscoveryEnabled = false, ipv6Enabled = false)
+ 
+     private object Noop : ToxCoreEventListener<Int>
+ 
+diff --git a/lib/src/test/java/im/tox/tox4j/core/ToxCoreLifecycleTest.kt b/lib/src/test/java/im/tox/tox4j/core/ToxCoreLifecycleTest.kt
+index d040817d..97b6f8db 100644
+--- a/lib/src/test/java/im/tox/tox4j/core/ToxCoreLifecycleTest.kt
++++ b/lib/src/test/java/im/tox/tox4j/core/ToxCoreLifecycleTest.kt
+@@ -17,7 +17,7 @@ import kotlin.test.assertNotNull
+ import kotlin.test.assertTrue
+ 
+ class ToxCoreLifecycleTest {
+-    private val options = ToxOptions(localDiscoveryEnabled = false)
++    private val options = ToxOptions(localDiscoveryEnabled = false, ipv6Enabled = false)
+ 
+     @Test
+     fun construct_withDefaults_succeeds() = ToxCoreImpl(options).use { }
+diff --git a/lib/src/test/java/im/tox/tox4j/core/ToxCoreSelfTest.kt b/lib/src/test/java/im/tox/tox4j/core/ToxCoreSelfTest.kt
+index f01e4419..396c6db1 100644
+--- a/lib/src/test/java/im/tox/tox4j/core/ToxCoreSelfTest.kt
++++ b/lib/src/test/java/im/tox/tox4j/core/ToxCoreSelfTest.kt
+@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
+ 
+ @OptIn(kotlin.ExperimentalStdlibApi::class)
+ class ToxCoreSelfTest {
+-    private val options = ToxOptions(localDiscoveryEnabled = false)
++    private val options = ToxOptions(localDiscoveryEnabled = false, ipv6Enabled = false)
+ 
+     @Test
+     fun nospam_roundtrip() {
+diff --git a/lib/src/test/java/im/tox/tox4j/core/ToxCoreTest.kt b/lib/src/test/java/im/tox/tox4j/core/ToxCoreTest.kt
+index 22dd7713..d3d4c936 100644
+--- a/lib/src/test/java/im/tox/tox4j/core/ToxCoreTest.kt
++++ b/lib/src/test/java/im/tox/tox4j/core/ToxCoreTest.kt
+@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
+ import kotlin.test.assertFailsWith
+ 
+ class ToxCoreTest {
+-    private val options = ToxOptions(localDiscoveryEnabled = false)
++    private val options = ToxOptions(localDiscoveryEnabled = false, ipv6Enabled = false)
+ 
+     @Test
+     fun bootstrap_withWrongHost_shouldFail() =
+diff --git a/lib/src/test/java/im/tox/tox4j/core/options/ToxOptionsTest.kt b/lib/src/test/java/im/tox/tox4j/core/options/ToxOptionsTest.kt
+index c55fd7b7..87998c5d 100644
+--- a/lib/src/test/java/im/tox/tox4j/core/options/ToxOptionsTest.kt
++++ b/lib/src/test/java/im/tox/tox4j/core/options/ToxOptionsTest.kt
+@@ -12,7 +12,7 @@ import kotlin.test.assertEquals
+ import kotlin.test.assertTrue
+ 
+ class ToxOptionsTest {
+-    private val baseOptions = ToxOptions(localDiscoveryEnabled = false)
++    private val baseOptions = ToxOptions(localDiscoveryEnabled = false, ipv6Enabled = false)
+ 
+     @Test
+     fun defaults_areConservative() {
+diff --git a/lib/src/test/java/im/tox/tox4j/e2e/Tox4jHarness.kt b/lib/src/test/java/im/tox/tox4j/e2e/Tox4jHarness.kt
+index b6af3aa4..3b91467c 100644
+--- a/lib/src/test/java/im/tox/tox4j/e2e/Tox4jHarness.kt
++++ b/lib/src/test/java/im/tox/tox4j/e2e/Tox4jHarness.kt
+@@ -12,7 +12,7 @@ import java.lang.Thread.sleep
+ 
+ /** Loopback toxes for multi-tox scenarios, a port of `rs-toxcore-c/toxcore/tests/suite/setup.rs`. */
+ class Tox4jHarness(
+-    private val baseOptions: ToxOptions = ToxOptions(localDiscoveryEnabled = false),
++    private val baseOptions: ToxOptions = ToxOptions(localDiscoveryEnabled = false, ipv6Enabled = false),
+ ) : AutoCloseable {
+     private val managed: MutableList<ToxCoreImpl> = mutableListOf()
+ 
