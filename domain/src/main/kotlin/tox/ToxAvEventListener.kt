@@ -4,6 +4,7 @@
 
 package ltd.evilcorp.domain.tox
 
+import android.util.Log
 import im.tox.tox4j.av.callbacks.ToxAvEventListener
 import im.tox.tox4j.av.enums.ToxavFriendCallState
 import java.util.EnumSet
@@ -30,8 +31,21 @@ typealias VideoReceiveFrameHandler = (
 typealias AudioReceiveFrameHandler = (pk: String, pcm: ShortArray, channels: Int, samplingRate: Int) -> Unit
 typealias AudioBitRateHandler = (pk: String, bitRate: Int) -> Unit
 
+private const val TAG = "ToxAvEventListener"
+
 class ToxAvEventListener @Inject constructor() : ToxAvEventListener<Unit> {
+    private val friendKeys = FriendKeyMapping()
+
     var contactMapping: List<Pair<PublicKey, Int>> = listOf()
+        set(value) {
+            field = value
+            friendKeys.update(value)
+        }
+
+    /** Called instead of crashing when toxav reports an event for a friend number we don't know. */
+    var unknownFriendHandler: UnknownFriendHandler = { friendNo ->
+        Log.w(TAG, "Dropping AV event for unknown friend number $friendNo")
+    }
 
     var callHandler: CallHandler = { _, _, _ -> }
     var callStateHandler: CallStateHandler = { _, _ -> }
@@ -40,12 +54,20 @@ class ToxAvEventListener @Inject constructor() : ToxAvEventListener<Unit> {
     var audioReceiveFrameHandler: AudioReceiveFrameHandler = { _, _, _, _ -> }
     var audioBitRateHandler: AudioBitRateHandler = { _, _ -> }
 
-    private fun keyFor(friendNo: Int) = contactMapping.find { it.second == friendNo }!!.first.string()
+    private inline fun withKey(friendNo: Int, dispatch: (publicKey: String) -> Unit) {
+        val publicKey = friendKeys.keyFor(friendNo)
+        if (publicKey == null) {
+            unknownFriendHandler(friendNo)
+        } else {
+            dispatch(publicKey)
+        }
+    }
 
     override fun call(friendNo: Int, audioEnabled: Boolean, videoEnabled: Boolean, s: Unit?) =
-        callHandler(keyFor(friendNo), audioEnabled, videoEnabled)
+        withKey(friendNo) { callHandler(it, audioEnabled, videoEnabled) }
 
-    override fun videoBitRate(friendNo: Int, bitRate: Int, s: Unit?) = videoBitRateHandler(keyFor(friendNo), bitRate)
+    override fun videoBitRate(friendNo: Int, bitRate: Int, s: Unit?) =
+        withKey(friendNo) { videoBitRateHandler(it, bitRate) }
 
     override fun videoFrameCachedYUV(
         height: Int,
@@ -65,18 +87,21 @@ class ToxAvEventListener @Inject constructor() : ToxAvEventListener<Unit> {
         uStride: Int,
         vStride: Int,
         s: Unit?,
-    ) = videoReceiveFrameHandler(
-        keyFor(friendNo),
-        width, height,
-        y, u, v,
-        yStride, uStride, vStride,
-    )
+    ) = withKey(friendNo) {
+        videoReceiveFrameHandler(
+            it,
+            width, height,
+            y, u, v,
+            yStride, uStride, vStride,
+        )
+    }
 
     override fun callState(friendNo: Int, callState: EnumSet<ToxavFriendCallState>, s: Unit?) =
-        callStateHandler(keyFor(friendNo), callState)
+        withKey(friendNo) { callStateHandler(it, callState) }
 
     override fun audioReceiveFrame(friendNo: Int, pcm: ShortArray, channels: Int, samplingRate: Int, s: Unit?) =
-        audioReceiveFrameHandler(keyFor(friendNo), pcm, channels, samplingRate)
+        withKey(friendNo) { audioReceiveFrameHandler(it, pcm, channels, samplingRate) }
 
-    override fun audioBitRate(friendNo: Int, bitRate: Int, s: Unit?) = audioBitRateHandler(keyFor(friendNo), bitRate)
+    override fun audioBitRate(friendNo: Int, bitRate: Int, s: Unit?) =
+        withKey(friendNo) { audioBitRateHandler(it, bitRate) }
 }
