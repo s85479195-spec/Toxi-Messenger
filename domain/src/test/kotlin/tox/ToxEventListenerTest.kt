@@ -4,9 +4,10 @@
 
 package ltd.evilcorp.domain.tox
 
-import im.tox.tox4j.av.enums.ToxavFriendCallState
+import im.tox.tox4j.av.enums.ToxAvFriendCallState
+import im.tox.tox4j.core.data.ToxFriendNumber
+import im.tox.tox4j.core.data.ToxPublicKey
 import im.tox.tox4j.core.enums.ToxMessageType
-import java.util.EnumSet
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -48,7 +49,7 @@ class ToxEventListenerTest {
             unknownFriendHandler = { error("unexpected unknown friend $it") }
         }
 
-        listener.friendName(3, "Alice".toByteArray(), null)
+        listener.friendName(ToxFriendNumber(3), "Alice".toByteArray(), Unit)
 
         assertEquals(listOf(ALICE.string() to "Alice"), names)
     }
@@ -59,11 +60,11 @@ class ToxEventListenerTest {
         var dispatched = false
         val listener = ToxEventListener().apply {
             contactMapping = listOf(ALICE to 3)
-            friendMessageHandler = { _, _, _, _ -> dispatched = true }
+            friendMessageHandler = { _, _, _ -> dispatched = true }
             unknownFriendHandler = { unknown.add(it) }
         }
 
-        listener.friendMessage(42, ToxMessageType.NORMAL, 0, "hi".toByteArray(), null)
+        listener.friendMessage(ToxFriendNumber(42), ToxMessageType.NORMAL, "hi".toByteArray(), Unit)
 
         assertEquals(listOf(42), unknown)
         assertEquals(false, dispatched)
@@ -73,11 +74,11 @@ class ToxEventListenerTest {
     fun `friend requests do not need a friend number mapping`() {
         val requests = mutableListOf<String>()
         val listener = ToxEventListener().apply {
-            friendRequestHandler = { pk, _, message -> requests.add("$pk:$message") }
+            friendRequestHandler = { pk, message -> requests.add("$pk:$message") }
             unknownFriendHandler = { error("unexpected unknown friend $it") }
         }
 
-        listener.friendRequest(ALICE.bytes(), 0, "hello".toByteArray(), null)
+        listener.friendRequest(ToxPublicKey(ALICE.bytes()), "hello".toByteArray(), Unit)
 
         assertEquals(listOf("${ALICE.string()}:hello"), requests)
     }
@@ -93,7 +94,7 @@ class ToxAvEventListenerTest {
             unknownFriendHandler = { unknown.add(it) }
         }
 
-        listener.callState(9, EnumSet.of(ToxavFriendCallState.FINISHED), null)
+        listener.callState(ToxFriendNumber(9), ToxAvFriendCallState.FINISHED, Unit)
 
         assertEquals(listOf(9), unknown)
     }
@@ -106,7 +107,7 @@ class ToxAvEventListenerTest {
             callHandler = { pk, audio, video -> calls.add("$pk:$audio:$video") }
         }
 
-        listener.call(1, true, false, null)
+        listener.call(ToxFriendNumber(1), true, false, Unit)
 
         assertEquals(listOf("${BOB.string()}:true:false"), calls)
     }

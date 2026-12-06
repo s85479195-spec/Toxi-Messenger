@@ -28,7 +28,7 @@ android {
         }
         getByName("release") {
             isMinifyEnabled = true
-            proguardFiles("proguard-tox4j.pro", getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles("proguard-rules.pro", getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
     signingConfigs {
@@ -45,11 +45,6 @@ android {
     }
     lint {
         disable += setOf("GoogleAppIndexingWarning", "MissingTranslation")
-    }
-    packaging {
-        // Work around scala-compiler and scala-library (via tox4j) trying to place files in the
-        // same place.
-        resources.excludes.add("rootdoc.txt")
     }
 }
 

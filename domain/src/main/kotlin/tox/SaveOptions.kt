@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2019-2020 aTox contributors
+// SPDX-FileCopyrightText: 2026 aTox Modern contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -17,4 +18,6 @@ data class SaveOptions(
     val proxyType: ProxyType,
     val proxyAddress: String,
     val proxyPort: Int,
+    // Android always offers IPv6 sockets; hosts without IPv6 (some CI machines) need this off.
+    val ipv6Enabled: Boolean = true,
 )

@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2019-2025 Robin Lindén <dev@robinlinden.eu>
+// SPDX-FileCopyrightText: 2026 aTox Modern contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -6,7 +7,7 @@ package ltd.evilcorp.atox.tox
 
 import android.content.Context
 import android.util.Log
-import im.tox.tox4j.av.enums.ToxavFriendCallState
+import im.tox.tox4j.av.enums.ToxAvFriendCallState
 import im.tox.tox4j.core.enums.ToxFileControl
 import java.net.URLConnection
 import java.util.Date
@@ -108,7 +109,7 @@ class EventListenerCallbacks @Inject constructor(
             }
         }
 
-        friendRequestHandler = handler@{ publicKey, _, message ->
+        friendRequestHandler = handler@{ publicKey, message ->
             if (friendRequestRepository.count() > MAX_ACTIVE_FRIEND_REQUESTS) {
                 if (!maxFriendRequestsWarningActive) {
                     Log.w(TAG, "Ignoring friend requests w/ $MAX_ACTIVE_FRIEND_REQUESTS already active")
@@ -124,7 +125,7 @@ class EventListenerCallbacks @Inject constructor(
             notificationHelper.showFriendRequestNotification(request, silent = tox.getStatus() == UserStatus.Busy)
         }
 
-        friendMessageHandler = { publicKey, type, _, msg ->
+        friendMessageHandler = { publicKey, type, msg ->
             messageRepository.add(
                 Message(publicKey, msg, Sender.Received, type.toMessageType(), Int.MIN_VALUE, Date().time),
             )
@@ -197,7 +198,7 @@ class EventListenerCallbacks @Inject constructor(
 
         callStateHandler = { pk, callState ->
             Log.e(TAG, "callState ${pk.fingerprint()} $callState")
-            if (callState.contains(ToxavFriendCallState.FINISHED) || callState.contains(ToxavFriendCallState.ERROR)) {
+            if (callState and (ToxAvFriendCallState.FINISHED or ToxAvFriendCallState.ERROR) != 0) {
                 audioPlayer?.stop()
                 audioPlayer?.release()
                 audioPlayer = null

@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2019 aTox contributors
 // SPDX-FileCopyrightText: 2019-2025 Robin Lindén <dev@robinlinden.eu>
+// SPDX-FileCopyrightText: 2026 aTox Modern contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -7,6 +8,10 @@ package ltd.evilcorp.domain.tox
 
 import android.util.Log
 import im.tox.tox4j.core.callbacks.ToxCoreEventListener
+import im.tox.tox4j.core.data.ToxFileNumber
+import im.tox.tox4j.core.data.ToxFriendMessageId
+import im.tox.tox4j.core.data.ToxFriendNumber
+import im.tox.tox4j.core.data.ToxPublicKey
 import im.tox.tox4j.core.enums.ToxConnection
 import im.tox.tox4j.core.enums.ToxFileControl
 import im.tox.tox4j.core.enums.ToxMessageType
@@ -22,13 +27,8 @@ typealias FriendStatusMessageHandler = (publicKey: String, message: String) -> U
 typealias FriendReadReceiptHandler = (publicKey: String, messageId: Int) -> Unit
 typealias FriendStatusHandler = (publicKey: String, status: UserStatus) -> Unit
 typealias FriendConnectionStatusHandler = (publicKey: String, status: ConnectionStatus) -> Unit
-typealias FriendRequestHandler = (publicKey: String, timeDelta: Int, message: String) -> Unit
-typealias FriendMessageHandler = (
-    publicKey: String,
-    messageType: ToxMessageType,
-    timeDelta: Int,
-    message: String,
-) -> Unit
+typealias FriendRequestHandler = (publicKey: String, message: String) -> Unit
+typealias FriendMessageHandler = (publicKey: String, messageType: ToxMessageType, message: String) -> Unit
 typealias FriendNameHandler = (publicKey: String, newName: String) -> Unit
 typealias FileRecvChunkHandler = (publicKey: String, fileNo: Int, position: Long, data: ByteArray) -> Unit
 typealias FileRecvHandler = (publicKey: String, fileNo: Int, kind: Int, size: Long, name: String) -> Unit
@@ -60,8 +60,8 @@ class ToxEventListener @Inject constructor() : ToxCoreEventListener<Unit> {
     var friendReadReceiptHandler: FriendReadReceiptHandler = { _, _ -> }
     var friendStatusHandler: FriendStatusHandler = { _, _ -> }
     var friendConnectionStatusHandler: FriendConnectionStatusHandler = { _, _ -> }
-    var friendRequestHandler: FriendRequestHandler = { _, _, _ -> }
-    var friendMessageHandler: FriendMessageHandler = { _, _, _, _ -> }
+    var friendRequestHandler: FriendRequestHandler = { _, _ -> }
+    var friendMessageHandler: FriendMessageHandler = { _, _, _ -> }
     var friendNameHandler: FriendNameHandler = { _, _ -> }
     var fileRecvChunkHandler: FileRecvChunkHandler = { _, _, _, _ -> }
     var fileRecvHandler: FileRecvHandler = { _, _, _, _, _ -> }
@@ -70,57 +70,78 @@ class ToxEventListener @Inject constructor() : ToxCoreEventListener<Unit> {
     var friendTypingHandler: FriendTypingHandler = { _, _ -> }
     var fileChunkRequestHandler: FileChunkRequestHandler = { _, _, _, _ -> }
 
-    private inline fun withKey(friendNo: Int, dispatch: (publicKey: String) -> Unit) {
-        val publicKey = friendKeys.keyFor(friendNo)
+    private inline fun withKey(friend: ToxFriendNumber, dispatch: (publicKey: String) -> Unit) {
+        val publicKey = friendKeys.keyFor(friend.value)
         if (publicKey == null) {
-            unknownFriendHandler(friendNo)
+            unknownFriendHandler(friend.value)
         } else {
             dispatch(publicKey)
         }
     }
 
-    override fun friendLosslessPacket(friendNo: Int, data: ByteArray, s: Unit?) =
-        withKey(friendNo) { friendLosslessPacketHandler(it, data) }
+    override fun friendLosslessPacket(friendNumber: ToxFriendNumber, data: ByteArray, state: Unit) =
+        withKey(friendNumber) { friendLosslessPacketHandler(it, data) }
 
-    override fun fileRecvControl(friendNo: Int, fileNo: Int, control: ToxFileControl, s: Unit?) =
-        withKey(friendNo) { fileRecvControlHandler(it, fileNo, control) }
+    override fun fileRecvControl(
+        friendNumber: ToxFriendNumber,
+        fileNumber: ToxFileNumber,
+        control: ToxFileControl,
+        state: Unit,
+    ) = withKey(friendNumber) { fileRecvControlHandler(it, fileNumber.value, control) }
 
-    override fun friendStatusMessage(friendNo: Int, message: ByteArray, s: Unit?) =
-        withKey(friendNo) { friendStatusMessageHandler(it, String(message)) }
+    override fun friendStatusMessage(friendNumber: ToxFriendNumber, message: ByteArray, state: Unit) =
+        withKey(friendNumber) { friendStatusMessageHandler(it, String(message)) }
 
-    override fun friendReadReceipt(friendNo: Int, messageId: Int, s: Unit?): Unit =
-        withKey(friendNo) { friendReadReceiptHandler(it, messageId) }
+    override fun friendReadReceipt(friendNumber: ToxFriendNumber, messageId: ToxFriendMessageId, state: Unit) =
+        withKey(friendNumber) { friendReadReceiptHandler(it, messageId.value) }
 
-    override fun friendStatus(friendNo: Int, status: ToxUserStatus, s: Unit?) =
-        withKey(friendNo) { friendStatusHandler(it, status.toUserStatus()) }
+    override fun friendStatus(friendNumber: ToxFriendNumber, status: ToxUserStatus, state: Unit) =
+        withKey(friendNumber) { friendStatusHandler(it, status.toUserStatus()) }
 
-    override fun friendConnectionStatus(friendNo: Int, status: ToxConnection, s: Unit?) =
-        withKey(friendNo) { friendConnectionStatusHandler(it, status.toConnectionStatus()) }
+    override fun friendConnectionStatus(friendNumber: ToxFriendNumber, connectionStatus: ToxConnection, state: Unit) =
+        withKey(friendNumber) { friendConnectionStatusHandler(it, connectionStatus.toConnectionStatus()) }
 
-    override fun friendRequest(publicKey: ByteArray, timeDelta: Int, message: ByteArray, s: Unit?) =
-        friendRequestHandler(publicKey.bytesToHex(), timeDelta, String(message))
+    override fun friendRequest(publicKey: ToxPublicKey, message: ByteArray, state: Unit) =
+        friendRequestHandler(publicKey.value.bytesToHex(), String(message))
 
-    override fun friendMessage(friendNo: Int, type: ToxMessageType, timeDelta: Int, message: ByteArray, s: Unit?) =
-        withKey(friendNo) { friendMessageHandler(it, type, timeDelta, String(message)) }
+    override fun friendMessage(friendNumber: ToxFriendNumber, type: ToxMessageType, message: ByteArray, state: Unit) =
+        withKey(friendNumber) { friendMessageHandler(it, type, String(message)) }
 
-    override fun friendName(friendNo: Int, newName: ByteArray, s: Unit?) =
-        withKey(friendNo) { friendNameHandler(it, String(newName)) }
+    override fun friendName(friendNumber: ToxFriendNumber, name: ByteArray, state: Unit) =
+        withKey(friendNumber) { friendNameHandler(it, String(name)) }
 
-    override fun fileRecvChunk(friendNo: Int, fileNo: Int, position: Long, data: ByteArray, s: Unit?) =
-        withKey(friendNo) { fileRecvChunkHandler(it, fileNo, position, data) }
+    override fun fileRecvChunk(
+        friendNumber: ToxFriendNumber,
+        fileNumber: ToxFileNumber,
+        position: Long,
+        data: ByteArray,
+        state: Unit,
+    ) = withKey(friendNumber) { fileRecvChunkHandler(it, fileNumber.value, position, data) }
 
-    override fun fileRecv(friendNo: Int, fileNo: Int, kind: Int, fileSize: Long, filename: ByteArray, s: Unit?) =
-        withKey(friendNo) { fileRecvHandler(it, fileNo, kind, fileSize, String(filename)) }
+    override fun fileRecv(
+        friendNumber: ToxFriendNumber,
+        fileNumber: ToxFileNumber,
+        kind: Int,
+        fileSize: Long,
+        filename: ByteArray,
+        state: Unit,
+    ) = withKey(friendNumber) { fileRecvHandler(it, fileNumber.value, kind, fileSize, String(filename)) }
 
-    override fun friendLossyPacket(friendNo: Int, data: ByteArray, s: Unit?) =
-        withKey(friendNo) { friendLossyPacketHandler(it, data) }
+    override fun friendLossyPacket(friendNumber: ToxFriendNumber, data: ByteArray, state: Unit) =
+        withKey(friendNumber) { friendLossyPacketHandler(it, data) }
 
-    override fun selfConnectionStatus(connectionStatus: ToxConnection, s: Unit?) =
+    override fun selfConnectionStatus(connectionStatus: ToxConnection, state: Unit) =
         selfConnectionStatusHandler(connectionStatus.toConnectionStatus())
 
-    override fun friendTyping(friendNo: Int, isTyping: Boolean, s: Unit?) =
-        withKey(friendNo) { friendTypingHandler(it, isTyping) }
+    override fun friendTyping(friendNumber: ToxFriendNumber, typing: Boolean, state: Unit) =
+        withKey(friendNumber) { friendTypingHandler(it, typing) }
 
-    override fun fileChunkRequest(friendNo: Int, fileNo: Int, position: Long, length: Int, s: Unit?) =
-        withKey(friendNo) { fileChunkRequestHandler(it, fileNo, position, length) }
+    // toxcore requests at most one file data packet (a bit over 1 KiB) per chunk, so the length fits an Int.
+    override fun fileChunkRequest(
+        friendNumber: ToxFriendNumber,
+        fileNumber: ToxFileNumber,
+        position: Long,
+        length: Long,
+        state: Unit,
+    ) = withKey(friendNumber) { fileChunkRequestHandler(it, fileNumber.value, position, length.toInt()) }
 }

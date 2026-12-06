@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2021-2025 Robin Lindén <dev@robinlinden.eu>
 // SPDX-FileCopyrightText: 2021-2022 aTox contributors
+// SPDX-FileCopyrightText: 2026 aTox Modern contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -13,7 +14,7 @@ import android.util.Log
 import android.widget.Toast
 import androidx.core.app.RemoteInput
 import androidx.core.content.IntentCompat
-import im.tox.tox4j.av.exceptions.ToxavAnswerException
+import im.tox.tox4j.av.exceptions.ToxAvAnswerException
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -132,7 +133,7 @@ class ActionReceiver : BroadcastReceiver() {
         try {
             callManager.startCall(pk)
             notificationHelper.showOngoingCallNotification(contact)
-        } catch (e: ToxavAnswerException) {
+        } catch (e: ToxAvAnswerException) {
             Log.e(TAG, e.toString())
             return
         }

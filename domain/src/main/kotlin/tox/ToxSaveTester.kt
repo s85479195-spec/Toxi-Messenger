@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2020-2021 aTox contributors
+// SPDX-FileCopyrightText: 2026 aTox Modern contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -26,15 +27,18 @@ fun testToxSave(options: SaveOptions, password: String?): ToxSaveStatus = try {
     val toxOptions = if (password == null) {
         options.toToxOptions()
     } else {
-        val salt = ToxCryptoImpl.getSalt(options.saveData)
-        val passkey = ToxCryptoImpl.passKeyDeriveWithSalt(password.toByteArray(), salt)
-        options.copy(saveData = ToxCryptoImpl.decrypt(options.saveData, passkey)).toToxOptions()
+        val saveData = checkNotNull(options.saveData) { "An encrypted profile needs save data" }
+        val salt = ToxCryptoImpl.getSalt(saveData)
+        val decrypted = ToxCryptoImpl.passKeyDeriveWithSalt(password.toByteArray(), salt).use { passkey ->
+            ToxCryptoImpl.decrypt(passkey, saveData)
+        }
+        options.copy(saveData = decrypted).toToxOptions()
     }
     val t = ToxCoreImpl(toxOptions)
     t.close()
     ToxSaveStatus.Ok
 } catch (e: ToxNewException) {
-    when (e.code()!!) {
+    when (e.code as ToxNewException.Code) {
         ToxNewException.Code.LOAD_BAD_FORMAT -> ToxSaveStatus.BadFormat
         ToxNewException.Code.LOAD_ENCRYPTED -> ToxSaveStatus.Encrypted
         ToxNewException.Code.MALLOC -> ToxSaveStatus.OutOfMemory

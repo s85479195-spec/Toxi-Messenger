@@ -1,13 +1,17 @@
 // SPDX-FileCopyrightText: 2019-2025 Robin Lindén <dev@robinlinden.eu>
 // SPDX-FileCopyrightText: 2019-2020 aTox contributors
+// SPDX-FileCopyrightText: 2026 aTox Modern contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
 package ltd.evilcorp.domain.tox
 
 import android.util.Log
+import im.tox.tox4j.core.data.ToxPassSalt
 import im.tox.tox4j.core.exceptions.ToxBootstrapException
 import im.tox.tox4j.crypto.ToxCryptoConstants
+import im.tox.tox4j.crypto.exceptions.ToxDecryptionException
+import im.tox.tox4j.impl.jni.PassKey
 import im.tox.tox4j.impl.jni.ToxCryptoImpl
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -50,36 +54,47 @@ class Tox @Inject constructor(
     private var running = false
     private var toxAvRunning = false
 
-    private var passkey: ByteArray? = null
+    // Once Tox runs, only read or replaced while holding saveMutex: closing a
+    // PassKey frees its native slot, which the next derived key can reuse.
+    private var passkey: PassKey? = null
     var password: String? = null
         private set
 
     fun changePassword(new: String?) {
-        passkey = if (new.isNullOrEmpty()) {
+        val newKey = if (new.isNullOrEmpty()) {
             null
         } else {
-            val salt = ByteArray(ToxCryptoConstants.SaltLength())
+            val salt = ByteArray(ToxCryptoConstants.SALT_LENGTH)
             Random.Default.nextBytes(salt)
-            ToxCryptoImpl.passKeyDeriveWithSalt(new.toByteArray(), salt)
+            ToxCryptoImpl.passKeyDeriveWithSalt(new.toByteArray(), ToxPassSalt(salt))
         }
         password = new
-        save()
+        save { replacePassKey(newKey) }
+    }
+
+    private fun replacePassKey(key: PassKey?) {
+        val old = passkey
+        passkey = key
+        old?.close()
     }
 
     private lateinit var tox: ToxWrapper
 
     fun start(saveOption: SaveOptions, password: String?, listener: ToxEventListener, avListener: ToxAvEventListener) {
         tox = if (password == null) {
-            passkey = null
+            replacePassKey(null)
             ToxWrapper(listener, avListener, saveOption)
         } else {
-            val salt = ToxCryptoImpl.getSalt(saveOption.saveData)
-            passkey = ToxCryptoImpl.passKeyDeriveWithSalt(password.toByteArray(), salt)
-            ToxWrapper(
-                listener,
-                avListener,
-                saveOption.copy(saveData = ToxCryptoImpl.decrypt(saveOption.saveData, passkey)),
-            )
+            val saveData = checkNotNull(saveOption.saveData) { "An encrypted profile needs save data" }
+            val key = ToxCryptoImpl.passKeyDeriveWithSalt(password.toByteArray(), ToxCryptoImpl.getSalt(saveData))
+            val decrypted = try {
+                ToxCryptoImpl.decrypt(key, saveData)
+            } catch (e: ToxDecryptionException) {
+                key.close()
+                throw e
+            }
+            replacePassKey(key)
+            ToxWrapper(listener, avListener, saveOption.copy(saveData = decrypted))
         }
 
         this.password = password
@@ -140,21 +155,24 @@ class Tox @Inject constructor(
         while (started) delay(10)
         save().join()
         tox.stop()
-        passkey = null
+        saveMutex.withLock { replacePassKey(null) }
     }
 
     private val saveMutex = Mutex()
-    private fun save() = scope.launch {
+    private fun save(beforeSave: () -> Unit = {}) = scope.launch {
         saveMutex.withLock {
-            val passkey = passkey
-            saveManager.save(
-                publicKey,
-                if (passkey == null) {
-                    tox.getSaveData()
-                } else {
-                    ToxCryptoImpl.encrypt(tox.getSaveData(), passkey)
-                },
-            )
+            beforeSave()
+            saveManager.save(publicKey, encryptedSaveData())
+        }
+    }
+
+    // Call with saveMutex held.
+    private fun encryptedSaveData(): ByteArray {
+        val passkey = passkey
+        return if (passkey == null) {
+            tox.getSaveData()
+        } else {
+            ToxCryptoImpl.encrypt(passkey, tox.getSaveData())
         }
     }
 
@@ -204,14 +222,7 @@ class Tox @Inject constructor(
     fun sendMessage(publicKey: PublicKey, message: String, type: MessageType) =
         tox.sendMessage(publicKey, message, type)
 
-    fun getSaveData(): ByteArray {
-        val passkey = passkey
-        return if (passkey == null) {
-            tox.getSaveData()
-        } else {
-            ToxCryptoImpl.encrypt(tox.getSaveData(), passkey)
-        }
-    }
+    suspend fun getSaveData(): ByteArray = saveMutex.withLock { encryptedSaveData() }
 
     private fun bootstrap() {
         nodeRegistry.get(4).kForEach { node ->

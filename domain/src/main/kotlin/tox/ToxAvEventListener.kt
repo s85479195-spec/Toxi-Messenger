@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2020-2025 Robin Lindén <dev@robinlinden.eu>
+// SPDX-FileCopyrightText: 2026 aTox Modern contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -6,15 +7,19 @@ package ltd.evilcorp.domain.tox
 
 import android.util.Log
 import im.tox.tox4j.av.callbacks.ToxAvEventListener
-import im.tox.tox4j.av.enums.ToxavFriendCallState
-import java.util.EnumSet
+import im.tox.tox4j.av.data.ToxAvBitRate
+import im.tox.tox4j.av.data.ToxAvChannels
+import im.tox.tox4j.av.data.ToxAvHeight
+import im.tox.tox4j.av.data.ToxAvSamplingRate
+import im.tox.tox4j.av.data.ToxAvWidth
+import im.tox.tox4j.core.data.ToxFriendNumber
 import javax.inject.Inject
 import ltd.evilcorp.core.vo.PublicKey
-import scala.Option
-import scala.Tuple3
 
 typealias CallHandler = (pk: String, audioEnabled: Boolean, videoEnabled: Boolean) -> Unit
-typealias CallStateHandler = (pk: String, callState: EnumSet<ToxavFriendCallState>) -> Unit
+
+/** [callState] is a bit set of the flags in [im.tox.tox4j.av.enums.ToxAvFriendCallState]. */
+typealias CallStateHandler = (pk: String, callState: Int) -> Unit
 typealias VideoBitRateHandler = (pk: String, bitRate: Int) -> Unit
 typealias VideoReceiveFrameHandler = (
     pk: String,
@@ -54,54 +59,53 @@ class ToxAvEventListener @Inject constructor() : ToxAvEventListener<Unit> {
     var audioReceiveFrameHandler: AudioReceiveFrameHandler = { _, _, _, _ -> }
     var audioBitRateHandler: AudioBitRateHandler = { _, _ -> }
 
-    private inline fun withKey(friendNo: Int, dispatch: (publicKey: String) -> Unit) {
-        val publicKey = friendKeys.keyFor(friendNo)
+    private inline fun withKey(friend: ToxFriendNumber, dispatch: (publicKey: String) -> Unit) {
+        val publicKey = friendKeys.keyFor(friend.value)
         if (publicKey == null) {
-            unknownFriendHandler(friendNo)
+            unknownFriendHandler(friend.value)
         } else {
             dispatch(publicKey)
         }
     }
 
-    override fun call(friendNo: Int, audioEnabled: Boolean, videoEnabled: Boolean, s: Unit?) =
-        withKey(friendNo) { callHandler(it, audioEnabled, videoEnabled) }
+    override fun call(friendNumber: ToxFriendNumber, audioEnabled: Boolean, videoEnabled: Boolean, state: Unit) =
+        withKey(friendNumber) { callHandler(it, audioEnabled, videoEnabled) }
 
-    override fun videoBitRate(friendNo: Int, bitRate: Int, s: Unit?) =
-        withKey(friendNo) { videoBitRateHandler(it, bitRate) }
-
-    override fun videoFrameCachedYUV(
-        height: Int,
-        yStride: Int,
-        uStride: Int,
-        vStride: Int,
-    ): Option<Tuple3<ByteArray, ByteArray, ByteArray>> = Option.empty()
+    override fun videoBitRate(friendNumber: ToxFriendNumber, videoBitRate: ToxAvBitRate, state: Unit) =
+        withKey(friendNumber) { videoBitRateHandler(it, videoBitRate.value) }
 
     override fun videoReceiveFrame(
-        friendNo: Int,
-        width: Int,
-        height: Int,
+        friendNumber: ToxFriendNumber,
+        width: ToxAvWidth,
+        height: ToxAvHeight,
         y: ByteArray,
         u: ByteArray,
         v: ByteArray,
-        yStride: Int,
-        uStride: Int,
-        vStride: Int,
-        s: Unit?,
-    ) = withKey(friendNo) {
+        ystride: Int,
+        ustride: Int,
+        vstride: Int,
+        state: Unit,
+    ) = withKey(friendNumber) {
         videoReceiveFrameHandler(
             it,
-            width, height,
+            width.value, height.value,
             y, u, v,
-            yStride, uStride, vStride,
+            ystride, ustride, vstride,
         )
     }
 
-    override fun callState(friendNo: Int, callState: EnumSet<ToxavFriendCallState>, s: Unit?) =
-        withKey(friendNo) { callStateHandler(it, callState) }
+    override fun callState(friendNumber: ToxFriendNumber, callState: Int, state: Unit) =
+        withKey(friendNumber) { callStateHandler(it, callState) }
 
-    override fun audioReceiveFrame(friendNo: Int, pcm: ShortArray, channels: Int, samplingRate: Int, s: Unit?) =
-        withKey(friendNo) { audioReceiveFrameHandler(it, pcm, channels, samplingRate) }
+    override fun audioReceiveFrame(
+        friendNumber: ToxFriendNumber,
+        pcm: ShortArray,
+        sampleCount: Long,
+        channels: ToxAvChannels,
+        samplingRate: ToxAvSamplingRate,
+        state: Unit,
+    ) = withKey(friendNumber) { audioReceiveFrameHandler(it, pcm, channels.value.toInt(), samplingRate.value) }
 
-    override fun audioBitRate(friendNo: Int, bitRate: Int, s: Unit?) =
-        withKey(friendNo) { audioBitRateHandler(it, bitRate) }
+    override fun audioBitRate(friendNumber: ToxFriendNumber, audioBitRate: ToxAvBitRate, state: Unit) =
+        withKey(friendNumber) { audioBitRateHandler(it, audioBitRate.value) }
 }

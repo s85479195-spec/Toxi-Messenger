@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2021-2025 Robin Lindén <dev@robinlinden.eu>
+// SPDX-FileCopyrightText: 2026 aTox Modern contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -9,7 +10,7 @@ import android.media.AudioManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
-import im.tox.tox4j.av.exceptions.ToxavCallControlException
+import im.tox.tox4j.av.exceptions.ToxAvCallControlException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -87,8 +88,8 @@ class CallManager @Inject constructor(private val tox: Tox, private val scope: C
 
         try {
             tox.endCall(publicKey)
-        } catch (e: ToxavCallControlException) {
-            if (e.code() != ToxavCallControlException.Code.FRIEND_NOT_IN_CALL) {
+        } catch (e: ToxAvCallControlException) {
+            if (e.code != ToxAvCallControlException.Code.FRIEND_NOT_IN_CALL) {
                 throw e
             }
         }

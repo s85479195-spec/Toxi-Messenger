@@ -2,7 +2,6 @@
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        mavenLocal()
         google()
         mavenCentral()
     }
@@ -10,7 +9,6 @@ dependencyResolutionManagement {
 
 pluginManagement {
     repositories {
-        mavenLocal()
         gradlePluginPortal()
         google()
         mavenCentral()
@@ -20,3 +18,4 @@ pluginManagement {
 include(":atox")
 include(":core")
 include(":domain")
+include(":tox4j")
