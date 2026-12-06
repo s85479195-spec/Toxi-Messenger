@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: adopt
-          java-version: 17
+          java-version: 21
       - run: curl -sSLO https://github.com/pinterest/ktlint/releases/download/1.7.1/ktlint && chmod a+x ktlint
       # third_party/ holds upstream code with its own style; it isn't checked out here anyway.
       - run: ./ktlint '**/*.kt' '**/*.kts' '!third_party/**'
@@ -79,7 +79,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: adopt
-          java-version: 17
+          java-version: 21
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:

@@ -4,7 +4,7 @@ plugins {
 }
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(21)
     compilerOptions {
         apiVersion = org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2
         languageVersion = org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2
@@ -13,7 +13,7 @@ kotlin {
 
 android {
     namespace = "im.toxi.app"
-    compileSdk = libs.versions.sdk.target.get().toInt()
+    compileSdk = libs.versions.sdk.compile.get().toInt()
     defaultConfig {
         applicationId = "im.toxi.app"
         minSdk = libs.versions.sdk.min.get().toInt()
@@ -43,6 +43,12 @@ android {
         buildConfig = true
         viewBinding = true
     }
+    packaging {
+        // Keep the native libraries compressed. With minSdk >= 23, AGP would otherwise store them
+        // uncompressed so they can be mapped straight from the APK; that only pays off with per-ABI
+        // APKs. Toxi ships one APK with four ABIs, where it grew the APK from 8.9 to 15.2 MB.
+        jniLibs.useLegacyPackaging = true
+    }
     lint {
         disable += setOf("GoogleAppIndexingWarning", "MissingTranslation")
     }
@@ -51,7 +57,8 @@ android {
             // Robolectric tests read the merged manifest and resources.
             isIncludeAndroidResources = true
             all {
-                it.systemProperty("toxi.screenshotDir", layout.buildDirectory.dir("outputs/screenshots").get().asFile.path)
+                val screenshots = layout.buildDirectory.dir("outputs/screenshots").get().asFile
+                it.systemProperty("toxi.screenshotDir", screenshots.path)
             }
         }
     }

@@ -19,7 +19,6 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.media.AudioAttributes
 import android.media.RingtoneManager
-import android.os.Build
 import android.util.Log
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationChannelCompat
@@ -136,72 +135,54 @@ class NotificationHelper @Inject constructor(private val context: Context) {
             .setAutoCancel(true)
             .setSilent(silent)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val icon = if (contact.avatarUri.isNotEmpty()) {
-                IconCompat.createWithBitmap(Picasso.get().load(contact.avatarUri).transform(circleTransform).get())
-            } else {
-                null
-            }
-
-            val chatPartner = Person.Builder()
-                .setName(contact.name.ifEmpty { context.getText(R.string.contact_default_name) })
-                .setKey(if (outgoing) "myself" else contact.publicKey)
-                .setIcon(icon)
-                .setImportant(true)
-                .build()
-
-            val style =
-                notifierOld.activeNotifications.find { it.notification.group == contact.publicKey }?.notification?.let {
-                    NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it)
-                } ?: NotificationCompat.MessagingStyle(chatPartner)
-
-            style.messages.add(
-                NotificationCompat.MessagingStyle.Message(message, System.currentTimeMillis(), chatPartner),
-            )
-
-            notificationBuilder
-                .setStyle(style)
-                .setGroup(contact.publicKey)
-        }
-
-        // I can't find it in the documentation for RemoteInput or anything, but per
-        // https://developer.android.com/training/notify-user/build-notification#reply-action
-        // support for this was only introduced in Android N (API 24).
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            notificationBuilder.addAction(
-                NotificationCompat.Action
-                    .Builder(
-                        IconCompat.createWithResource(context, R.drawable.ic_send),
-                        context.getString(R.string.reply),
-                        PendingIntentCompat.getBroadcast(
-                            context,
-                            contact.publicKey.hashCode(),
-                            Intent(context, ActionReceiver::class.java).putExtra(KEY_CONTACT_PK, contact.publicKey),
-                            PendingIntent.FLAG_UPDATE_CURRENT,
-                            mutable = true,
-                        ),
-                    )
-                    .addRemoteInput(
-                        RemoteInput.Builder(KEY_TEXT_REPLY)
-                            .setLabel(context.getString(R.string.message))
-                            .build(),
-                    )
-                    .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
-                    .setAllowGeneratedReplies(true)
-                    .build(),
-            )
+        val icon = if (contact.avatarUri.isNotEmpty()) {
+            IconCompat.createWithBitmap(Picasso.get().load(contact.avatarUri).transform(circleTransform).get())
         } else {
-            notificationBuilder.addAction(
-                NotificationCompat.Action
-                    .Builder(
-                        IconCompat.createWithResource(context, R.drawable.ic_send),
-                        context.getString(R.string.reply),
-                        deepLinkToChat(PublicKey(contact.publicKey), focusMessageBox = true),
-                    )
-                    .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
-                    .build(),
-            )
+            null
         }
+
+        val chatPartner = Person.Builder()
+            .setName(contact.name.ifEmpty { context.getText(R.string.contact_default_name) })
+            .setKey(if (outgoing) "myself" else contact.publicKey)
+            .setIcon(icon)
+            .setImportant(true)
+            .build()
+
+        val style =
+            notifierOld.activeNotifications.find { it.notification.group == contact.publicKey }?.notification?.let {
+                NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it)
+            } ?: NotificationCompat.MessagingStyle(chatPartner)
+
+        style.messages.add(
+            NotificationCompat.MessagingStyle.Message(message, System.currentTimeMillis(), chatPartner),
+        )
+
+        notificationBuilder
+            .setStyle(style)
+            .setGroup(contact.publicKey)
+
+        notificationBuilder.addAction(
+            NotificationCompat.Action
+                .Builder(
+                    IconCompat.createWithResource(context, R.drawable.ic_send),
+                    context.getString(R.string.reply),
+                    PendingIntentCompat.getBroadcast(
+                        context,
+                        contact.publicKey.hashCode(),
+                        Intent(context, ActionReceiver::class.java).putExtra(KEY_CONTACT_PK, contact.publicKey),
+                        PendingIntent.FLAG_UPDATE_CURRENT,
+                        mutable = true,
+                    ),
+                )
+                .addRemoteInput(
+                    RemoteInput.Builder(KEY_TEXT_REPLY)
+                        .setLabel(context.getString(R.string.message))
+                        .build(),
+                )
+                .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+                .setAllowGeneratedReplies(true)
+                .build(),
+        )
 
         notificationBuilder.addAction(
             NotificationCompat.Action.Builder(

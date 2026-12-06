@@ -1,19 +1,21 @@
 [versions]
-sdk-min = "21"
-sdk-target = "35"
+sdk-min = "24"
+# Compile against the newest platform (some AndroidX releases need it); the behaviour target is separate.
+sdk-compile = "37"
+sdk-target = "36"
 
-ksp = "2.3.6"
-android-plugin = "9.0.1"
+ksp = "2.3.15"
+android-plugin = "9.5.3"
 
-coroutines = "1.10.2"
+coroutines = "1.11.0"
 # TODO(robinlinden): dagger 2.56.x (last tested 2.56.2) fails at runtime with
 #   java.lang.NoSuchMethodError: No direct method <init>(...) in the generated
 #   di.DaggerAppComponent$AppComponentImpl.
 dagger = "2.55"
 espresso = "3.7.0"
-lifecycle = "2.9.3"
-navigation = "2.9.4"
-room = "2.7.2" # >=2.8.0 needs minSdk 23.
+lifecycle = "2.11.1"
+navigation = "2.10.2"
+room = "2.8.5"
 # protobuf-javalite runtime and the protoc that generates the matching Java code.
 # Same protobuf release (36.2) as the native side in scripts/native/versions.env.
 protobuf = "4.36.2"
@@ -22,14 +24,14 @@ protobuf = "4.36.2"
 kotlinKsp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 androidApplication = { id = "com.android.application", version.ref = "android-plugin" }
 androidLibrary = { id = "com.android.library", version.ref = "android-plugin" }
-protobuf = { id = "com.google.protobuf", version = "0.10.0" }
+protobuf = { id = "com.google.protobuf", version = "0.10.1" }
 
 [libraries]
-androidx-activity = "androidx.activity:activity:1.10.1" # >=1.11.0 needs compileSdk 36.
-androidx-appcompat = "androidx.appcompat:appcompat:1.7.1"
-androidx-constraintlayout = "androidx.constraintlayout:constraintlayout:2.2.1"
-androidx-core-ktx = "androidx.core:core-ktx:1.16.0" # >=1.17.0 needs compileSdk 36.
-androidx-fragment = "androidx.fragment:fragment:1.8.9"
+androidx-activity = "androidx.activity:activity:1.13.0"
+androidx-appcompat = "androidx.appcompat:appcompat:1.8.0"
+androidx-constraintlayout = "androidx.constraintlayout:constraintlayout:2.2.2"
+androidx-core-ktx = "androidx.core:core-ktx:1.19.1"
+androidx-fragment = "androidx.fragment:fragment:1.9.1"
 
 androidx-navigation-fragment = { module = "androidx.navigation:navigation-fragment", version.ref = "navigation" }
 androidx-navigation-ui = { module = "androidx.navigation:navigation-ui", version.ref = "navigation" }
@@ -45,7 +47,7 @@ androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
 
-google-android-material = "com.google.android.material:material:1.13.0"
+google-android-material = "com.google.android.material:material:1.14.0"
 google-dagger-compiler = { module = "com.google.dagger:dagger-compiler", version.ref = "dagger" }
 google-dagger-core = { module = "com.google.dagger:dagger", version.ref = "dagger" }
 

@@ -12,7 +12,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.ContextMenu
@@ -256,19 +255,13 @@ class ChatFragment : BaseFragment<FragmentChatBinding>(FragmentChatBinding::infl
         viewModel.ongoingCall.observe(viewLifecycleOwner) {
             if (it is CallState.InCall && it.publicKey.string() == contactPubKey) {
                 ongoingCall.container.visibility = View.VISIBLE
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    ongoingCall.duration.visibility = View.VISIBLE
-                    ongoingCall.duration.base = it.startTime
-                    ongoingCall.duration.isCountDown = false
-                    ongoingCall.duration.start()
-                } else {
-                    ongoingCall.duration.visibility = View.GONE
-                }
+                ongoingCall.duration.visibility = View.VISIBLE
+                ongoingCall.duration.base = it.startTime
+                ongoingCall.duration.isCountDown = false
+                ongoingCall.duration.start()
             } else {
                 ongoingCall.container.visibility = View.GONE
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    ongoingCall.duration.stop()
-                }
+                ongoingCall.duration.stop()
             }
         }
 

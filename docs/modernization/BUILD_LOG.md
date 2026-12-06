@@ -315,3 +315,40 @@ Gradle-Init-Skript außerhalb des Repositories bereitgestellt. CI cacht dafür j
 **Nicht verifiziert:** Verhalten echter Launcher beim Umschalten des Symbols (Verzögerung, entfernte
 Startbildschirm-Verknüpfungen – die App weist darauf hin), Darstellung auf Geräten, CI unter macOS/Windows mit
 Robolectric-Nativgrafik.
+
+## 12. T1 (Gradle-Seite): Werkzeuge, SDK und AndroidX aktualisiert
+
+| Bereich | vorher | jetzt |
+|---|---|---|
+| Gradle | 9.4.0 | 9.9.3 (Prüfsumme der Distribution gegen gradle.org/release-checksums geprüft) |
+| Android Gradle Plugin | 9.0.1 | 9.5.3 (eingebautes Kotlin, Kotlin Gradle Plugin 2.2.10) |
+| KSP | 2.3.6 | 2.3.15 |
+| Java-Toolchain (Build und CI) | 17 | 21 (Robolectric braucht für SDK 36 Java 21) |
+| minSdk / compileSdk / targetSdk | 21 / 35 / 35 | **24** / 37 / 36 (Roadmap E5) |
+| AndroidX | activity 1.10.1, appcompat 1.7.1, constraintlayout 2.2.1, core-ktx 1.16.0, fragment 1.8.9, lifecycle 2.9.3, navigation 2.9.4, room 2.7.2 | activity 1.13.0, appcompat 1.8.0, constraintlayout 2.2.2, core-ktx 1.19.1, fragment 1.9.1, lifecycle 2.11.1, navigation 2.10.2, room 2.8.5 |
+| Sonstiges | coroutines 1.10.2, material 1.13.0, protobuf-Plugin 0.10.0 | coroutines 1.11.0, material 1.14.0, protobuf-Plugin 0.10.1 |
+
+Begründungen und Folgen:
+- **compileSdk 37, targetSdk 36:** core-ktx 1.19 setzt compileSdk 37 voraus. Das Zielverhalten bleibt bei 36,
+  weil die Verhaltensänderungen von Android 17 nur auf einem Gerät geprüft werden können (Lint-Hinweis
+  `OldTargetApi` bleibt bewusst stehen).
+- **minSdk 24:** Navigation 2.10 und Compose Material 3 1.5 setzen API 24 voraus. Toxi läuft damit nicht mehr auf
+  Android 5.x/6.x. Sieben dadurch tote Versionsabfragen wurden entfernt (`PendingIntentCompat`, Benachrichtigungen,
+  Anrufdauer im Chat, Passwortdialog); ihr Verhalten ab API 24 ist unverändert.
+- **Native Bibliotheken bleiben komprimiert** (`jniLibs.useLegacyPackaging = true`): Ab minSdk 23 legt AGP sie
+  sonst unkomprimiert ab. Bei einer APK mit vier ABIs wuchs die Release-APK dadurch von 8,9 auf 15,2 MB – gemessen,
+  danach zurückgestellt.
+- `settings.gradle.kts`: Google-Repository zuerst für AGP (das Plugin-Portal leitet sonst auf Maven Central um, das
+  hier wiederholt mit 429 antwortete). `./gradlew clean` löscht `build/native` nicht mehr – das hatte die
+  13 Minuten dauernden nativen Bibliotheken gelöscht.
+- Dagger bleibt 2.55 (2.56+ scheitert zur Laufzeit, bekannter Fehler im Projekt).
+
+| Schritt | Ergebnis |
+|---|---|
+| Native Bibliotheken | nach dem versehentlichen `clean` neu gebaut: 4 ABIs + Host, Größen und JNI-Funktionen identisch mit §10 |
+| `./gradlew build --no-build-cache --rerun-tasks` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | **gebaut + getestet**: 47/47 Unit-Tests (app 13, core 4, domain 30) |
+| `assembleRelease` (unsigniert) | 9 065 422 Bytes (vorher 8 870 666) |
+| Lint (app) | 0 Fehler, 19 Warnungen (vorher 41; `GradleDependency` erledigt, übrig u. a. 3 `NewerVersionAvailable`: Dagger gesperrt, Picasso 2.71828 ist ein älterer Versionsname) |
+| Kotlin-Compiler | 40 Warnungen (Debug + Release), davon 24 neue Veraltungshinweise auf `bundleOf` aus core-ktx 1.19 – offen |
+
+**Nicht verifiziert:** Lauf auf Gerät/Emulator (insbesondere Benachrichtigungen mit Antworten), CI unter macOS/Windows mit Java 21.

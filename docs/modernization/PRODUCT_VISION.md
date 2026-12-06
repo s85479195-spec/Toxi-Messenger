@@ -119,12 +119,13 @@ für mich) – alles lokal und **geplant** (Phase C3). Einige Teile (Ungelesen, 
 
 ## 4. Reihenfolge
 
-1. **T1** Grundlage aktualisieren: minSdk 23, SDK 36, aktuelle AndroidX/Material; Compose + Material 3 einführen.
-2. **T3** Nachrichten-DB verschlüsseln – vor den neuen Nachrichtenfunktionen, damit deren Schema-Änderungen
+1. **T1** Grundlage aktualisieren: minSdk 24, compileSdk 37 / targetSdk 36, Java 21, aktuelle AndroidX/Material.
+2. **C1** Designsystem in Code: Compose + Material 3, Tokens (Farbe, Schrift, Abstände, Formen, Bewegung) und
+   Bausteine (Knöpfe, Eingaben, Karten, Avatare, Blasen, Dialoge, Sheets, leere Zustände) – mit gerenderten
+   Tests in hell/dunkel.
+3. **C2** Splash + Onboarding + Profil erstellen/entsperren.
+4. **T3** Nachrichten-DB verschlüsseln – vor den neuen Nachrichtenfunktionen, damit deren Schema-Änderungen
    bereits auf der verschlüsselten DB laufen.
-3. **C1** Designsystem in Code: Tokens (Farbe, Schrift, Abstände, Formen, Bewegung) und Bausteine (Knöpfe,
-   Eingaben, Karten, Avatare, Blasen, Dialoge, Sheets, leere Zustände) – mit gerenderten Tests in hell/dunkel.
-4. **C2** Splash + Onboarding + Profil erstellen/entsperren.
 5. **C3** Startseite/Chatliste, **C4** Chat (Antworten, Weiterleiten, Suche, Sprachnachrichten, Markieren).
 6. **T6** Metadaten, **T4** VPN, **T5** Push-Alternative, **T8** Lizenzen (inkl. Schrift-Lizenz).
 7. **Phase D** Gruppen/Communities/Kanäle, **Phase E/F** Kontakte, Dateien, Video, **T7** Wallet-Design.

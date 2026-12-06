@@ -9,9 +9,16 @@ dependencyResolutionManagement {
 
 pluginManagement {
     repositories {
-        gradlePluginPortal()
-        google()
+        // Google first for its own plugins (AGP): the plugin portal would only redirect to Maven Central.
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
         mavenCentral()
+        gradlePluginPortal()
     }
 }
 

@@ -14,7 +14,7 @@ Stand: 2026-12-06.
 | E2 | **Inkrementelle Compose-Migration** (Screen für Screen, `ComposeView` in bestehenden Fragments, Navigation bleibt) mit Material 3 und eigenen Toxi-Tokens | Kein Big-Bang-Rewrite; jede Stufe bleibt lauffähig; Animationen, Sheets und ein durchgängiges Designsystem sind mit Compose deutlich wartbarer als mit XML-Views | **entschieden** (Vision des Product Owners, 2026-12-06), ab C1 |
 | E3 | **Dagger 2 beibehalten** (kein Wechsel zu Hilt/Koin) | funktioniert; Wechsel brächte Risiko ohne Nutzerwert | entschieden |
 | E4 | **NGC als Gruppentyp**, Conferences nur lesend/sekundär | NGC hat Rollen, Moderation, Topic, Passwort, Beitritt per Chat-ID; Conferences haben nichts davon | vorgeschlagen |
-| E5 | **minSdk 21 → 23** | Android-Keystore-AES (für T3) gibt es erst ab API 23; Room ≥ 2.8 und aktuelle AndroidX setzen 23 voraus | wird mit T3 umgesetzt |
+| E5 | **minSdk 21 → 24** | Android-Keystore-AES (für T3) gibt es erst ab API 23; Room ≥ 2.8 setzt 23 voraus, Navigation 2.10 und Compose Material 3 1.5 setzen 24 voraus. Folge: Geräte mit Android 5.x und 6.x können Toxi nicht mehr installieren | **umgesetzt** (T1) |
 | E6 | **Bazel-Build und sbt/Make-Skripte entfernen** | zielten auf die alten Scala-Bindings, keiner der beiden Wege baute das Release-APK | **umgesetzt** (B3c) |
 | E7 | **Eigenständige App „Toxi“, `applicationId` `im.toxi.app`** | `ltd.evilcorp.atox` gehört dem Ursprungsprojekt; dessen Signaturschlüssel ist nicht verfügbar. **Folge:** kein In-place-Update über eine aTox-Installation; Bestandsnutzer wechseln per Profil-Export/-Import (Identität + Freunde), der Chatverlauf wird nicht übernommen | **entschieden** (Product Owner, 2026-12-06), umgesetzt in T2 |
 | E8 | **Urheberrecht:** Hinweise des Ursprungsprojekts bleiben unverändert, neue Arbeit als „Toxi contributors“, Lizenz bleibt GPL-3.0-only | GPL-3.0 §4/§5 verlangen den Erhalt der Hinweise; der übernommene Code darf nicht umlizenziert werden | **entschieden** (Product Owner, 2026-12-06), T8 |
@@ -38,7 +38,7 @@ Stand: 2026-12-06.
 ### Auftrag vom 2026-12-06 (T-Schritte)
 | Schritt | Inhalt | Stand |
 |---|---|---|
-| T1 | Protokolle aktualisieren; native Abhängigkeiten auf aktuelle Releases (libsodium 1.0.22, Opus 1.6.1, libvpx 1.17.0, protobuf 36.2 + Abseil 20250512.1; c-toxcore 0.2.25 und jvm-toxcore-c waren bereits aktuell); Gradle/AGP/AndroidX, minSdk 23 (E5), SDK 36 | nativ erledigt, Gradle-Seite offen |
+| T1 | Protokolle aktualisieren; native Abhängigkeiten auf aktuelle Releases (libsodium 1.0.22, Opus 1.6.1, libvpx 1.17.0, protobuf 36.2 + Abseil 20250512.1; c-toxcore 0.2.25 und jvm-toxcore-c waren bereits aktuell); Gradle/AGP/AndroidX, minSdk 24 (E5), compileSdk 37 / targetSdk 36, Java 21 | **erledigt** (nicht auf Gerät verifiziert) |
 | T2 | Umbenennung in Toxi (Name, `im.toxi.*`, Modul `app/`, Strings aller Sprachen, Store-Texte), neues Icon aus den Entwürfen des Product Owners, 9 wählbare Icon-/Akzentvarianten, dunkles Standard-Theme | **erledigt** (nicht auf Gerät verifiziert) |
 | T3 | Nachrichten-DB verschlüsselt (SQLCipher, Schlüssel per Android Keystore geschützt), Profil ohne Passwort ebenfalls geschützt | offen |
 | T4 | IP-Schutz: `.ovpn` + Zugangsdaten an „OpenVPN for Android“ übergeben, Tox startet nur über aktives VPN (Kill-Switch), LAN-Erkennung/IPv6 in diesem Modus aus | offen |
@@ -48,7 +48,8 @@ Stand: 2026-12-06.
 | T8 | Copyright/Lizenz: REUSE-konform, NOTICE, Lizenzseite in der App | offen |
 
 ### Phase C – Neues GUI (Designsprache „Neon Noir“, siehe PRODUCT_VISION.md)
-Reihenfolge: T1 → T3 → C1 → C2 → C3 → C4, danach T6/T4/T5/T8 und Phase D.
+Reihenfolge: T1 → C1 → C2 → T3 → C3 → C4, danach T6/T4/T5/T8 und Phase D. T3 steht vor C3/C4, weil diese
+Schritte das DB-Schema ändern; C1/C2 berühren die DB nicht.
 
 | Schritt | Inhalt |
 |---|---|
