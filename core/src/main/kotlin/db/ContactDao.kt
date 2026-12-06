@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.core.db
+package im.toxi.core.db
 
 import androidx.room.Dao
 import androidx.room.Delete
@@ -10,10 +10,10 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import im.toxi.core.vo.ConnectionStatus
+import im.toxi.core.vo.Contact
+import im.toxi.core.vo.UserStatus
 import kotlinx.coroutines.flow.Flow
-import ltd.evilcorp.core.vo.ConnectionStatus
-import ltd.evilcorp.core.vo.Contact
-import ltd.evilcorp.core.vo.UserStatus
 
 @Dao
 interface ContactDao {

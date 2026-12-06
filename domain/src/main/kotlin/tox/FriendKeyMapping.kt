@@ -1,10 +1,10 @@
-// SPDX-FileCopyrightText: 2026 aTox Modern contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.tox
+package im.toxi.domain.tox
 
-import ltd.evilcorp.core.vo.PublicKey
+import im.toxi.core.vo.PublicKey
 
 /**
  * Resolves toxcore friend numbers to public keys when dispatching Tox events.

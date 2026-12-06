@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2020-2021 aTox contributors
-// SPDX-FileCopyrightText: 2026 aTox Modern contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.tox
+package im.toxi.domain.tox
 
 import im.tox.tox4j.core.exceptions.ToxNewException
 import im.tox.tox4j.impl.jni.ToxCoreImpl

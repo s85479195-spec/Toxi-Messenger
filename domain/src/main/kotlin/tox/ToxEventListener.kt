@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2019 aTox contributors
 // SPDX-FileCopyrightText: 2019-2025 Robin Lindén <dev@robinlinden.eu>
-// SPDX-FileCopyrightText: 2026 aTox Modern contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.tox
+package im.toxi.domain.tox
 
 import android.util.Log
 import im.tox.tox4j.core.callbacks.ToxCoreEventListener
@@ -16,10 +16,10 @@ import im.tox.tox4j.core.enums.ToxConnection
 import im.tox.tox4j.core.enums.ToxFileControl
 import im.tox.tox4j.core.enums.ToxMessageType
 import im.tox.tox4j.core.enums.ToxUserStatus
+import im.toxi.core.vo.ConnectionStatus
+import im.toxi.core.vo.PublicKey
+import im.toxi.core.vo.UserStatus
 import javax.inject.Inject
-import ltd.evilcorp.core.vo.ConnectionStatus
-import ltd.evilcorp.core.vo.PublicKey
-import ltd.evilcorp.core.vo.UserStatus
 
 typealias FriendLosslessPacketHandler = (publicKey: String, data: ByteArray) -> Unit
 typealias FileRecvControlHandler = (publicKey: String, fileNo: Int, control: ToxFileControl) -> Unit

@@ -2,13 +2,13 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.core.repository
+package im.toxi.core.repository
 
+import im.toxi.core.db.FileTransferDao
+import im.toxi.core.vo.FileTransfer
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
-import ltd.evilcorp.core.db.FileTransferDao
-import ltd.evilcorp.core.vo.FileTransfer
 
 @Singleton
 class FileTransferRepository @Inject internal constructor(private val dao: FileTransferDao) {

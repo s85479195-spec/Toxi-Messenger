@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.tox
+package im.toxi.domain.tox
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

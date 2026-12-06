@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.core.vo
+package im.toxi.core.vo
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity

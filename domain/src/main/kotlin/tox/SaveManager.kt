@@ -2,15 +2,15 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.tox
+package im.toxi.domain.tox
 
 import android.content.Context
 import android.util.AtomicFile
 import android.util.Log
 import androidx.core.util.writeBytes
+import im.toxi.core.vo.PublicKey
 import java.io.File
 import javax.inject.Inject
-import ltd.evilcorp.core.vo.PublicKey
 
 private const val TAG = "AndroidSaveManager"
 

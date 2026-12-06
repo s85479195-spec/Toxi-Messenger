@@ -2,15 +2,15 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.core.db
+package im.toxi.core.db
 
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import im.toxi.core.vo.FriendRequest
 import kotlinx.coroutines.flow.Flow
-import ltd.evilcorp.core.vo.FriendRequest
 
 @Dao
 interface FriendRequestDao {

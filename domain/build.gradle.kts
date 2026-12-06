@@ -11,7 +11,7 @@ kotlin {
 }
 
 android {
-    namespace = "ltd.evilcorp.domain"
+    namespace = "im.toxi.domain"
     compileSdk = libs.versions.sdk.target.get().toInt()
     defaultConfig {
         minSdk = libs.versions.sdk.min.get().toInt()
@@ -30,9 +30,9 @@ android {
             all {
                 // libtox4j-c for the build machine, from `scripts/native/build-tox4j.sh host`.
                 // Tests that need it are skipped when it is missing, unless
-                // ATOX_REQUIRE_NATIVE_TESTS=1 is set (as in CI).
+                // TOXI_REQUIRE_NATIVE_TESTS=1 is set (as in CI).
                 it.systemProperty("java.library.path", rootProject.file("build/native/host/lib").path)
-                it.environment("ATOX_REQUIRE_NATIVE_TESTS", System.getenv("ATOX_REQUIRE_NATIVE_TESTS") ?: "")
+                it.environment("TOXI_REQUIRE_NATIVE_TESTS", System.getenv("TOXI_REQUIRE_NATIVE_TESTS") ?: "")
             }
         }
     }

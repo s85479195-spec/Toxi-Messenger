@@ -3,15 +3,15 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.feature
+package im.toxi.domain.feature
 
+import im.toxi.core.repository.MessageRepository
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import ltd.evilcorp.core.repository.MessageRepository
 import org.json.JSONArray
 import org.json.JSONObject
 

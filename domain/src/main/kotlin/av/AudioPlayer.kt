@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.av
+package im.toxi.domain.av
 
 import android.media.AudioAttributes
 import android.media.AudioFormat

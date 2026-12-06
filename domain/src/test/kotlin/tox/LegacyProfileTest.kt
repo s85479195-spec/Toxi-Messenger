@@ -1,11 +1,13 @@
-// SPDX-FileCopyrightText: 2026 aTox Modern contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.tox
+package im.toxi.domain.tox
 
 import im.tox.tox4j.crypto.exceptions.ToxDecryptionException
 import im.tox.tox4j.impl.jni.ToxCryptoImpl
+import im.toxi.core.vo.PublicKey
+import im.toxi.core.vo.UserStatus
 import java.util.Properties
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -13,11 +15,9 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import ltd.evilcorp.core.vo.PublicKey
-import ltd.evilcorp.core.vo.UserStatus
 
 /**
- * Profiles saved by aTox 0.8.0 (c-toxcore 0.2.20) go through aTox's own loading
+ * Profiles saved by aTox 0.8.0 (c-toxcore 0.2.20) go through Toxi's own loading
  * code: same identity, profile data and friends, plain and password-encrypted.
  * The fixtures come from scripts/fixtures/legacy-savedata.
  */

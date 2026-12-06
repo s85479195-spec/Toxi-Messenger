@@ -2,23 +2,23 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.core.db
+package im.toxi.core.db
 
 import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import im.toxi.core.vo.ConnectionStatus
+import im.toxi.core.vo.Contact
+import im.toxi.core.vo.FT_NOT_STARTED
+import im.toxi.core.vo.FileKind
+import im.toxi.core.vo.FileTransfer
+import im.toxi.core.vo.Message
+import im.toxi.core.vo.MessageType
+import im.toxi.core.vo.Sender
+import im.toxi.core.vo.UserStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import ltd.evilcorp.core.vo.ConnectionStatus
-import ltd.evilcorp.core.vo.Contact
-import ltd.evilcorp.core.vo.FT_NOT_STARTED
-import ltd.evilcorp.core.vo.FileKind
-import ltd.evilcorp.core.vo.FileTransfer
-import ltd.evilcorp.core.vo.Message
-import ltd.evilcorp.core.vo.MessageType
-import ltd.evilcorp.core.vo.Sender
-import ltd.evilcorp.core.vo.UserStatus
 import org.junit.Rule
 import org.junit.runner.RunWith
 

@@ -2,15 +2,15 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.core.repository
+package im.toxi.core.repository
 
+import im.toxi.core.db.ContactDao
+import im.toxi.core.vo.ConnectionStatus
+import im.toxi.core.vo.Contact
+import im.toxi.core.vo.UserStatus
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
-import ltd.evilcorp.core.db.ContactDao
-import ltd.evilcorp.core.vo.ConnectionStatus
-import ltd.evilcorp.core.vo.Contact
-import ltd.evilcorp.core.vo.UserStatus
 
 @Singleton
 class ContactRepository @Inject constructor(private val dao: ContactDao) {

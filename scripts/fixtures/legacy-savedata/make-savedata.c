@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 aTox Modern contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 // SPDX-License-Identifier: GPL-3.0-only
 //
 // Writes Tox profiles the way aTox 0.8 (c-toxcore 0.2.20) stores them, as

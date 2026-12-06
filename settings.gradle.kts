@@ -15,7 +15,7 @@ pluginManagement {
     }
 }
 
-include(":atox")
+include(":app")
 include(":core")
 include(":domain")
 include(":tox4j")

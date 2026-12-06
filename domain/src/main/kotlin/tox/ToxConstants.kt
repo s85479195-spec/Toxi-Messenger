@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.tox
+package im.toxi.domain.tox
 
 const val MAX_MESSAGE_LENGTH = 1372
 const val MAX_AVATAR_SIZE = 64 * 1024

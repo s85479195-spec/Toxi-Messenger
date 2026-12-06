@@ -2,8 +2,17 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.feature
+package im.toxi.domain.feature
 
+import im.toxi.core.repository.ContactRepository
+import im.toxi.core.repository.MessageRepository
+import im.toxi.core.vo.ConnectionStatus
+import im.toxi.core.vo.Message
+import im.toxi.core.vo.MessageType
+import im.toxi.core.vo.PublicKey
+import im.toxi.core.vo.Sender
+import im.toxi.domain.tox.MAX_MESSAGE_LENGTH
+import im.toxi.domain.tox.Tox
 import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.charset.StandardCharsets
@@ -12,15 +21,6 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import ltd.evilcorp.core.repository.ContactRepository
-import ltd.evilcorp.core.repository.MessageRepository
-import ltd.evilcorp.core.vo.ConnectionStatus
-import ltd.evilcorp.core.vo.Message
-import ltd.evilcorp.core.vo.MessageType
-import ltd.evilcorp.core.vo.PublicKey
-import ltd.evilcorp.core.vo.Sender
-import ltd.evilcorp.domain.tox.MAX_MESSAGE_LENGTH
-import ltd.evilcorp.domain.tox.Tox
 
 private fun String.chunked(chunkSizeInBytes: Int): MutableList<String> {
     val encoder = StandardCharsets.UTF_8.newEncoder()

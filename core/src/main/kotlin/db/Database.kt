@@ -2,16 +2,16 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.core.db
+package im.toxi.core.db
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
-import ltd.evilcorp.core.vo.Contact
-import ltd.evilcorp.core.vo.FileTransfer
-import ltd.evilcorp.core.vo.FriendRequest
-import ltd.evilcorp.core.vo.Message
-import ltd.evilcorp.core.vo.User
+import im.toxi.core.vo.Contact
+import im.toxi.core.vo.FileTransfer
+import im.toxi.core.vo.FriendRequest
+import im.toxi.core.vo.Message
+import im.toxi.core.vo.User
 
 @Database(
     entities = [Contact::class, FileTransfer::class, FriendRequest::class, Message::class, User::class],

@@ -91,7 +91,7 @@ jobs:
       - name: Require native tests
         if: startsWith(matrix.os, 'ubuntu')
         shell: bash
-        run: echo "ATOX_REQUIRE_NATIVE_TESTS=1" >> "$GITHUB_ENV"
+        run: echo "TOXI_REQUIRE_NATIVE_TESTS=1" >> "$GITHUB_ENV"
       # First build the .apks, then run things like check and lint tasks attached to the build task.
       # We do this in multiple steps to try to reduce the peak memory usage as a plain
       # `./gradlew build` often uses up all memory and dies in CI.
@@ -103,8 +103,8 @@ jobs:
         if: startsWith(matrix.os, 'ubuntu')
         uses: actions/upload-artifact@v7
         with:
-          name: atox-debug.apk
-          path: ./atox/build/outputs/apk/debug/atox-debug.apk
+          name: toxi-debug.apk
+          path: ./app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       # https://github.blog/changelog/2023-02-23-hardware-accelerated-android-virtualization-on-actions-windows-and-linux-larger-hosted-runners/
       - name: Enable hardware acceleration

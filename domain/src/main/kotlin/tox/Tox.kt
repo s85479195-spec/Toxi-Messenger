@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2019-2025 Robin Lindén <dev@robinlinden.eu>
 // SPDX-FileCopyrightText: 2019-2020 aTox contributors
-// SPDX-FileCopyrightText: 2026 aTox Modern contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.tox
+package im.toxi.domain.tox
 
 import android.util.Log
 import im.tox.tox4j.core.data.ToxPassSalt
@@ -13,6 +13,14 @@ import im.tox.tox4j.crypto.ToxCryptoConstants
 import im.tox.tox4j.crypto.exceptions.ToxDecryptionException
 import im.tox.tox4j.impl.jni.PassKey
 import im.tox.tox4j.impl.jni.ToxCryptoImpl
+import im.toxi.core.repository.ContactRepository
+import im.toxi.core.repository.UserRepository
+import im.toxi.core.vo.ConnectionStatus
+import im.toxi.core.vo.Contact
+import im.toxi.core.vo.FileKind
+import im.toxi.core.vo.MessageType
+import im.toxi.core.vo.PublicKey
+import im.toxi.core.vo.UserStatus
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.collections.forEach as kForEach
@@ -22,14 +30,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import ltd.evilcorp.core.repository.ContactRepository
-import ltd.evilcorp.core.repository.UserRepository
-import ltd.evilcorp.core.vo.ConnectionStatus
-import ltd.evilcorp.core.vo.Contact
-import ltd.evilcorp.core.vo.FileKind
-import ltd.evilcorp.core.vo.MessageType
-import ltd.evilcorp.core.vo.PublicKey
-import ltd.evilcorp.core.vo.UserStatus
 
 private const val TAG = "Tox"
 private const val SLOW_ITERATION_LIMIT_MS = 10

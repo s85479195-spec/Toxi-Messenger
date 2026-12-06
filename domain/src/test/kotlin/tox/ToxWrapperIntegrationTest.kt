@@ -1,24 +1,24 @@
-// SPDX-FileCopyrightText: 2026 aTox Modern contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.tox
+package im.toxi.domain.tox
 
 import im.tox.tox4j.core.enums.ToxMessageType
+import im.toxi.core.vo.ConnectionStatus
+import im.toxi.core.vo.MessageType
+import im.toxi.core.vo.PublicKey
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
-import ltd.evilcorp.core.vo.ConnectionStatus
-import ltd.evilcorp.core.vo.MessageType
-import ltd.evilcorp.core.vo.PublicKey
 
 private const val TIMEOUT_MS = 60_000L
 
 /**
- * Two real Tox instances on this machine, driven through aTox's ToxWrapper and
+ * Two real Tox instances on this machine, driven through Toxi's ToxWrapper and
  * event listeners: friend request, acceptance, connection, message, read
  * receipt and name change. They only talk to each other over 127.0.0.1;
  * nothing goes to the public Tox network.
@@ -95,10 +95,10 @@ class ToxWrapperIntegrationTest {
     fun `friend request, message and read receipt`() {
         befriend()
 
-        val messageId = alice.tox.sendMessage(bob.publicKey, "Hello from aTox", MessageType.Normal)
+        val messageId = alice.tox.sendMessage(bob.publicKey, "Hello from Toxi", MessageType.Normal)
         iterateUntil("Bob to get the message") { bob.messages.isNotEmpty() }
         assertEquals(
-            listOf(Triple(alice.publicKey.string(), ToxMessageType.NORMAL, "Hello from aTox")),
+            listOf(Triple(alice.publicKey.string(), ToxMessageType.NORMAL, "Hello from Toxi")),
             bob.messages,
         )
 

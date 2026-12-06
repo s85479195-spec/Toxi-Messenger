@@ -12,7 +12,7 @@ kotlin {
 }
 
 android {
-    namespace = "ltd.evilcorp.core"
+    namespace = "im.toxi.core"
     compileSdk = libs.versions.sdk.target.get().toInt()
     defaultConfig {
         minSdk = libs.versions.sdk.min.get().toInt()

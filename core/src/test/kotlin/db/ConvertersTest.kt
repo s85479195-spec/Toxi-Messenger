@@ -2,14 +2,14 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.core.db
+package im.toxi.core.db
 
+import im.toxi.core.vo.ConnectionStatus
+import im.toxi.core.vo.MessageType
+import im.toxi.core.vo.Sender
+import im.toxi.core.vo.UserStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import ltd.evilcorp.core.vo.ConnectionStatus
-import ltd.evilcorp.core.vo.MessageType
-import ltd.evilcorp.core.vo.Sender
-import ltd.evilcorp.core.vo.UserStatus
 
 class ConvertersTest {
     @Test

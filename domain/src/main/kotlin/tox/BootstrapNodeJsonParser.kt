@@ -2,11 +2,11 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.tox
+package im.toxi.domain.tox
 
 import android.util.Log
+import im.toxi.core.vo.PublicKey
 import javax.inject.Inject
-import ltd.evilcorp.core.vo.PublicKey
 import org.json.JSONObject
 
 private const val TAG = "BootstrapNodeJsonParser"

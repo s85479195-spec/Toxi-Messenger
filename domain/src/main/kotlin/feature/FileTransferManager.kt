@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.feature
+package im.toxi.domain.feature
 
 import android.content.ContentResolver
 import android.content.Context
@@ -12,6 +12,22 @@ import android.provider.OpenableColumns
 import android.util.Log
 import androidx.core.net.toUri
 import im.tox.tox4j.core.enums.ToxFileControl
+import im.toxi.core.repository.ContactRepository
+import im.toxi.core.repository.FileTransferRepository
+import im.toxi.core.repository.MessageRepository
+import im.toxi.core.vo.FT_NOT_STARTED
+import im.toxi.core.vo.FT_REJECTED
+import im.toxi.core.vo.FT_STARTED
+import im.toxi.core.vo.FileKind
+import im.toxi.core.vo.FileTransfer
+import im.toxi.core.vo.Message
+import im.toxi.core.vo.MessageType
+import im.toxi.core.vo.PublicKey
+import im.toxi.core.vo.Sender
+import im.toxi.core.vo.isComplete
+import im.toxi.core.vo.isStarted
+import im.toxi.domain.tox.MAX_AVATAR_SIZE
+import im.toxi.domain.tox.Tox
 import java.io.File
 import java.io.InputStream
 import java.io.RandomAccessFile
@@ -23,22 +39,6 @@ import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
-import ltd.evilcorp.core.repository.ContactRepository
-import ltd.evilcorp.core.repository.FileTransferRepository
-import ltd.evilcorp.core.repository.MessageRepository
-import ltd.evilcorp.core.vo.FT_NOT_STARTED
-import ltd.evilcorp.core.vo.FT_REJECTED
-import ltd.evilcorp.core.vo.FT_STARTED
-import ltd.evilcorp.core.vo.FileKind
-import ltd.evilcorp.core.vo.FileTransfer
-import ltd.evilcorp.core.vo.Message
-import ltd.evilcorp.core.vo.MessageType
-import ltd.evilcorp.core.vo.PublicKey
-import ltd.evilcorp.core.vo.Sender
-import ltd.evilcorp.core.vo.isComplete
-import ltd.evilcorp.core.vo.isStarted
-import ltd.evilcorp.domain.tox.MAX_AVATAR_SIZE
-import ltd.evilcorp.domain.tox.Tox
 
 private const val TAG = "FileTransferManager"
 

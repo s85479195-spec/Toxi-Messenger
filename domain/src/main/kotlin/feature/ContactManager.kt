@@ -2,17 +2,17 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.feature
+package im.toxi.domain.feature
 
+import im.toxi.core.repository.ContactRepository
+import im.toxi.core.vo.Contact
+import im.toxi.core.vo.PublicKey
+import im.toxi.domain.tox.Tox
+import im.toxi.domain.tox.ToxID
 import java.util.Date
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import ltd.evilcorp.core.repository.ContactRepository
-import ltd.evilcorp.core.vo.Contact
-import ltd.evilcorp.core.vo.PublicKey
-import ltd.evilcorp.domain.tox.Tox
-import ltd.evilcorp.domain.tox.ToxID
 
 class ContactManager @Inject constructor(
     private val scope: CoroutineScope,

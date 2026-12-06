@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2019-2025 Robin Lindén <dev@robinlinden.eu>
-// SPDX-FileCopyrightText: 2026 aTox Modern contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.tox
+package im.toxi.domain.tox
 
 import android.util.Log
 import im.tox.tox4j.av.data.ToxAvBitRate
@@ -25,11 +25,11 @@ import im.tox.tox4j.core.exceptions.ToxFriendAddException
 import im.tox.tox4j.core.exceptions.ToxFriendCustomPacketException
 import im.tox.tox4j.impl.jni.ToxAvImpl
 import im.tox.tox4j.impl.jni.ToxCoreImpl
+import im.toxi.core.vo.FileKind
+import im.toxi.core.vo.MessageType
+import im.toxi.core.vo.PublicKey
+import im.toxi.core.vo.UserStatus
 import kotlin.random.Random
-import ltd.evilcorp.core.vo.FileKind
-import ltd.evilcorp.core.vo.MessageType
-import ltd.evilcorp.core.vo.PublicKey
-import ltd.evilcorp.core.vo.UserStatus
 
 private const val TAG = "ToxWrapper"
 

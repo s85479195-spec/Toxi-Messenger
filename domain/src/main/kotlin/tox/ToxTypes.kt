@@ -2,9 +2,9 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.tox
+package im.toxi.domain.tox
 
-import ltd.evilcorp.core.vo.PublicKey
+import im.toxi.core.vo.PublicKey
 
 @JvmInline
 value class ToxID(private val value: String) {

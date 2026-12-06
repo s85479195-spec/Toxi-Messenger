@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2019-2024 Robin Lindén <dev@robinlinden.eu>
-// SPDX-FileCopyrightText: 2026 aTox Modern contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.tox
+package im.toxi.domain.tox
 
 import im.tox.tox4j.core.data.ToxPort
 import im.tox.tox4j.core.enums.ToxConnection
@@ -14,10 +14,10 @@ import im.tox.tox4j.core.exceptions.ToxNewException
 import im.tox.tox4j.core.options.ProxyOptions
 import im.tox.tox4j.core.options.SavedataOptions
 import im.tox.tox4j.core.options.ToxOptions
-import ltd.evilcorp.core.vo.ConnectionStatus
-import ltd.evilcorp.core.vo.FileKind
-import ltd.evilcorp.core.vo.MessageType
-import ltd.evilcorp.core.vo.UserStatus
+import im.toxi.core.vo.ConnectionStatus
+import im.toxi.core.vo.FileKind
+import im.toxi.core.vo.MessageType
+import im.toxi.core.vo.UserStatus
 
 fun String.hexToBytes(): ByteArray = chunked(2).map { it.uppercase().toInt(radix = 16).toByte() }.toByteArray()
 fun ByteArray.bytesToHex(): String = this.joinToString("") { "%02X".format(it) }

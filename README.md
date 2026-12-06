@@ -1,66 +1,47 @@
-# aTox
+# Toxi
 
-## This repository and aTox are unmaintained
+<img src="fastlane/metadata/android/en-US/images/icon.png" alt="Toxi icon" height="128">
 
-Thank you to everyone who contributed to aTox and helped make it as good as it
-was. It was a fun project, and I learned a lot.
+Toxi is a free, open-source Android messenger for the [Tox](https://tox.chat/) protocol:
+end-to-end encrypted, peer-to-peer, without accounts and without central servers.
 
-If you're looking to move to a different Tox client, there is
-[Toxic](https://github.com/TokTok/toxic/) and
-[qTox](https://github.com/TokTok/qTox/).
+> **Status:** in development, not released yet. There are no store listings and no signed builds.
 
-Special thanks to all the translators, as well as an anonymous contributor who
-did lots and lots of testing before every release and helped manage the
-translation side of things.
+## What Toxi talks to
 
-Best, [Robin](https://github.com/robinlinden/)
-
----
-
-[![IRC](https://img.shields.io/badge/libera-%23atox-brightgreen.svg)][libera]
-[![License](https://img.shields.io/github/license/evilcorpltd/aTox)][license]
-[![Last release](https://img.shields.io/github/v/release/evilcorpltd/aTox)][releases]
-[![Translation status](https://hosted.weblate.org/widgets/atox/-/app/svg-badge.svg)][weblate]
-
-[<img src="img/get-it-on-fdroid.png" alt="Get aTox on F-Droid" height="80">][fdroid]
-[<img src="img/get-it-on-google-play.png" alt="Get aTox on Google Play" height="80">][gplay]
-
-The reasonable Tox client for Android.
-
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" alt="chat screen" height="600"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="contact screen" height="600">
+Toxi speaks plain Tox (c-toxcore 0.2.25), so it interoperates with other Tox clients such as
+[qTox](https://github.com/TokTok/qTox/) and [toxic](https://github.com/TokTok/toxic/).
+It does not run or depend on any server of its own. See [PRIVACY](PRIVACY) for what the
+Tox network can and cannot see.
 
 ## Building
 
-### Clone!
-
-`git clone https://github.com/evilcorpltd/aTox.git`
-
-### Build tox4j!
-
-Until [#730][publish-tox4j] is closed, you'll have to build and publish tox4j to a local repository:
+Toxi needs a JDK 17, the Android SDK with NDK 29.0.14206865, and `cmake`, `ninja`, `nasm` and
+`git` for the native libraries. Only Linux x86_64 can build the native part.
 
 ```sh
-./scripts/build-host -j$(nproc)
-./scripts/build-aarch64-linux-android -j$(nproc) release
-./scripts/build-arm-linux-androideabi -j$(nproc) release
-./scripts/build-i686-linux-android -j$(nproc) release
-./scripts/build-x86_64-linux-android -j$(nproc) release
+git clone --recurse-submodules <repository-url> toxi
+cd toxi
+# c-toxcore, the JNI bindings and their dependencies, from the sources pinned in
+# scripts/native/versions.env; "host" is the Linux build for JVM tests.
+scripts/native/build-tox4j.sh arm64-v8a armeabi-v7a x86 x86_64 host
+./gradlew build
 ```
 
-### Build aTox!
+The tests that run real Tox instances need the host library. Without it they are skipped;
+`TOXI_REQUIRE_NATIVE_TESTS=1 ./gradlew test` makes a missing library an error, as in CI.
 
-`gradlew build`
+## License and origin
 
-## Translation
+Toxi is licensed under the [GNU General Public License v3.0](LICENSE) only.
 
-Want to see aTox in your language? Contribute a translation on [Weblate!][weblate]
+Toxi is a modified version of [aTox](https://github.com/evilcorpltd/aTox) by Robin Lindén and the
+aTox contributors, also GPL-3.0. Their copyright notices are kept in the source files, as the
+license requires; changes since the fork are marked with `Toxi contributors`.
 
-[![Translation status](https://hosted.weblate.org/widgets/atox/-/app/multi-auto.svg)][weblate]
-
-[publish-tox4j]: https://github.com/evilcorpltd/aTox/issues/730
-[fdroid]: https://f-droid.org/packages/ltd.evilcorp.atox
-[gplay]: https://play.google.com/store/apps/details?id=ltd.evilcorp.atox
-[libera]: https://kiwiirc.com/nextclient/irc.libera.chat/atox
-[license]: https://github.com/evilcorpltd/aTox/blob/master/LICENSE
-[releases]: https://github.com/evilcorpltd/aTox/releases
-[weblate]: https://hosted.weblate.org/engage/atox/
+Toxi bundles [c-toxcore](https://github.com/TokTok/c-toxcore) and
+[jvm-toxcore-c](https://github.com/TokTok/jvm-toxcore-c) (GPL-3.0),
+[libsodium](https://github.com/jedisct1/libsodium) (ISC), [Opus](https://opus-codec.org/) (BSD-3-Clause),
+[libvpx](https://chromium.googlesource.com/webm/libvpx) (BSD-3-Clause),
+[Protocol Buffers](https://github.com/protocolbuffers/protobuf) (BSD-3-Clause) and
+[Abseil](https://github.com/abseil/abseil-cpp) (Apache-2.0).

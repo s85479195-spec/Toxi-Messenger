@@ -1,1 +1,1 @@
-aTox, një klient i bukur dhe modern i Tox
+Toxi, një klient i bukur dhe modern i Tox

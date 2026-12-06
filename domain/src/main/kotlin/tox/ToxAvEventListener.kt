@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2020-2025 Robin Lindén <dev@robinlinden.eu>
-// SPDX-FileCopyrightText: 2026 aTox Modern contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.tox
+package im.toxi.domain.tox
 
 import android.util.Log
 import im.tox.tox4j.av.callbacks.ToxAvEventListener
@@ -13,8 +13,8 @@ import im.tox.tox4j.av.data.ToxAvHeight
 import im.tox.tox4j.av.data.ToxAvSamplingRate
 import im.tox.tox4j.av.data.ToxAvWidth
 import im.tox.tox4j.core.data.ToxFriendNumber
+import im.toxi.core.vo.PublicKey
 import javax.inject.Inject
-import ltd.evilcorp.core.vo.PublicKey
 
 typealias CallHandler = (pk: String, audioEnabled: Boolean, videoEnabled: Boolean) -> Unit
 

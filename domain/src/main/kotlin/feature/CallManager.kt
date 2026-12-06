@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2021-2025 Robin Lindén <dev@robinlinden.eu>
-// SPDX-FileCopyrightText: 2026 aTox Modern contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.feature
+package im.toxi.domain.feature
 
 import android.content.Context
 import android.media.AudioManager
@@ -11,6 +11,10 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
 import im.tox.tox4j.av.exceptions.ToxAvCallControlException
+import im.toxi.core.vo.Contact
+import im.toxi.core.vo.PublicKey
+import im.toxi.domain.av.AudioCapture
+import im.toxi.domain.tox.Tox
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -18,10 +22,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import ltd.evilcorp.core.vo.Contact
-import ltd.evilcorp.core.vo.PublicKey
-import ltd.evilcorp.domain.av.AudioCapture
-import ltd.evilcorp.domain.tox.Tox
 
 sealed class CallState {
     object NotInCall : CallState()

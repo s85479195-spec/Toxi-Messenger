@@ -1,1 +1,1 @@
-aTox, a szép és modern Tox kliens
+Toxi, a szép és modern Tox kliens

@@ -2,11 +2,16 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.tox
+package im.toxi.domain.tox
 
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import im.toxi.core.db.Database
+import im.toxi.core.repository.ContactRepository
+import im.toxi.core.repository.UserRepository
+import im.toxi.core.vo.ConnectionStatus
+import im.toxi.core.vo.PublicKey
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -15,11 +20,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
-import ltd.evilcorp.core.db.Database
-import ltd.evilcorp.core.repository.ContactRepository
-import ltd.evilcorp.core.repository.UserRepository
-import ltd.evilcorp.core.vo.ConnectionStatus
-import ltd.evilcorp.core.vo.PublicKey
 import org.junit.runner.RunWith
 
 class FakeBootstrapNodeRegistry(val nodes: List<BootstrapNode> = listOf()) : BootstrapNodeRegistry {

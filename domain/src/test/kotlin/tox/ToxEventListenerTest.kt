@@ -1,17 +1,17 @@
-// SPDX-FileCopyrightText: 2026 aTox Modern contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.tox
+package im.toxi.domain.tox
 
 import im.tox.tox4j.av.enums.ToxAvFriendCallState
 import im.tox.tox4j.core.data.ToxFriendNumber
 import im.tox.tox4j.core.data.ToxPublicKey
 import im.tox.tox4j.core.enums.ToxMessageType
+import im.toxi.core.vo.PublicKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import ltd.evilcorp.core.vo.PublicKey
 
 private val ALICE = PublicKey("76518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39")
 private val BOB = PublicKey("10C00EB250C3233E343E2AEBA07115A5C28920E9C8D29492F6D00B29049EDC7E")

@@ -1,1 +1,1 @@
-aTox, un bel e novo Tox cliente
+Toxi, un bel e novo Tox cliente

@@ -1,1 +1,1 @@
-aTox, güzel ve modern bir Tox istemcisi
+Toxi, güzel ve modern bir Tox istemcisi

@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.core.vo
+package im.toxi.core.vo
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
@@ -15,10 +15,10 @@ data class User(
     val publicKey: String,
 
     @ColumnInfo(name = "name")
-    var name: String = "aTox user",
+    var name: String = "Toxi user",
 
     @ColumnInfo(name = "status_message")
-    var statusMessage: String = "Brought to you live, by aTox",
+    var statusMessage: String = "Brought to you live, by Toxi",
 
     @ColumnInfo(name = "status")
     var status: UserStatus = UserStatus.None,

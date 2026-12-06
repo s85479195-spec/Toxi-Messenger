@@ -2,14 +2,14 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.core.repository
+package im.toxi.core.repository
 
+import im.toxi.core.db.MessageDao
+import im.toxi.core.vo.Message
 import java.util.Date
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
-import ltd.evilcorp.core.db.MessageDao
-import ltd.evilcorp.core.vo.Message
 
 @Singleton
 class MessageRepository @Inject internal constructor(

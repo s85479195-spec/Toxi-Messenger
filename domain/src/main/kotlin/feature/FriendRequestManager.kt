@@ -3,23 +3,23 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-package ltd.evilcorp.domain.feature
+package im.toxi.domain.feature
 
+import im.toxi.core.repository.ContactRepository
+import im.toxi.core.repository.FriendRequestRepository
+import im.toxi.core.repository.MessageRepository
+import im.toxi.core.vo.Contact
+import im.toxi.core.vo.FriendRequest
+import im.toxi.core.vo.Message
+import im.toxi.core.vo.MessageType
+import im.toxi.core.vo.PublicKey
+import im.toxi.core.vo.Sender
+import im.toxi.domain.tox.Tox
 import java.util.Date
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
-import ltd.evilcorp.core.repository.ContactRepository
-import ltd.evilcorp.core.repository.FriendRequestRepository
-import ltd.evilcorp.core.repository.MessageRepository
-import ltd.evilcorp.core.vo.Contact
-import ltd.evilcorp.core.vo.FriendRequest
-import ltd.evilcorp.core.vo.Message
-import ltd.evilcorp.core.vo.MessageType
-import ltd.evilcorp.core.vo.PublicKey
-import ltd.evilcorp.core.vo.Sender
-import ltd.evilcorp.domain.tox.Tox
 
 class FriendRequestManager @Inject constructor(
     private val scope: CoroutineScope,
