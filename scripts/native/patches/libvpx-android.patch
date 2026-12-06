@@ -1,11 +1,12 @@
 Build libvpx for Android with the NDK clang toolchain (no standalone
 toolchain, no -static) and let x86 assembly see __ANDROID__.
-Based on aTox scripts/patches/libvpx.patch; the x86_64 hunk of that patch
-is unreachable in libvpx 1.14 (x86* already matches) and was dropped.
+Based on the patch of the former make-based build; its x86_64 hunk
+is unreachable since libvpx 1.14 (x86* already matches) and was dropped.
+Regenerated for libvpx 1.17.0, whose android block also handles a clang AS.
 
 --- a/build/make/configure.sh
 +++ b/build/make/configure.sh
-@@ -1154,9 +1154,6 @@
+@@ -1167,9 +1167,6 @@ EOF
            ;;
  
          android*)
@@ -13,9 +14,9 @@ is unreachable in libvpx 1.14 (x86* already matches) and was dropped.
 -          echo "See build/make/Android.mk for details."
 -          check_add_ldflags -static
            soft_enable unit_tests
-           ;;
- 
-@@ -1343,6 +1340,7 @@
+           case "$AS" in
+             *clang)
+@@ -1367,6 +1364,7 @@ EOF
        case  ${tgt_os} in
          android)
            soft_enable realtime_only

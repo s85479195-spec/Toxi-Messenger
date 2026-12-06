@@ -6,19 +6,17 @@ ksp = "2.3.6"
 android-plugin = "9.0.1"
 
 coroutines = "1.10.2"
-# TODO(robinlinden): dagger 2.56.x (last tested 2.56.2) results in:
-#  java.lang.NoSuchMethodError:
-#   No direct method <init>(Lltd/evilcorp/atox/di/AndroidModule;Lltd/evilcorp/atox/di/AppModule;Lltd/evilcorp/atox/di/DatabaseModule;Lltd/evilcorp/atox/di/DaoModule;Landroid/content/Context;Lltd/evilcorp/atox/di/DaggerAppComponent-IA;)V
-#   in class Lltd/evilcorp/atox/di/DaggerAppComponent$AppComponentImpl; or its super classes (declaration of 'ltd.evilcorp.atox.di.DaggerAppComponent$AppComponentImpl'
-#   appears in /data/app/~~thc_LJkWCWx8397z9eqxhg==/ltd.evilcorp.atox.debug-Msb0l4sq9lyyE79UBO_1Tg==/base.apk!classes11.dex)
+# TODO(robinlinden): dagger 2.56.x (last tested 2.56.2) fails at runtime with
+#   java.lang.NoSuchMethodError: No direct method <init>(...) in the generated
+#   di.DaggerAppComponent$AppComponentImpl.
 dagger = "2.55"
 espresso = "3.7.0"
 lifecycle = "2.9.3"
 navigation = "2.9.4"
 room = "2.7.2" # >=2.8.0 needs minSdk 23.
 # protobuf-javalite runtime and the protoc that generates the matching Java code.
-# The native side uses protobuf 24.4 (scripts/native/versions.env); the wire format is the same.
-protobuf = "4.35.0"
+# Same protobuf release (36.2) as the native side in scripts/native/versions.env.
+protobuf = "4.36.2"
 
 [plugins]
 kotlinKsp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

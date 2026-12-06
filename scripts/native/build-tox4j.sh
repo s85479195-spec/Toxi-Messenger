@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 aTox Modern contributors
+# SPDX-FileCopyrightText: 2026 Toxi contributors
 # SPDX-License-Identifier: GPL-3.0-only
 #
 # Builds libtox4j-c.so, the native half of TokTok/jvm-toxcore-c, with c-toxcore,
@@ -33,7 +33,7 @@ set -euo pipefail
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root_dir=$(cd "$script_dir/../.." && pwd)
 
-names=(LIBSODIUM OPUS LIBVPX PROTOBUF TOXCORE TOX4J)
+names=(LIBSODIUM OPUS LIBVPX ABSEIL PROTOBUF TOXCORE TOX4J)
 declare -A url_override=()
 for name in "${names[@]}"; do
   var=${name}_URL
@@ -131,10 +131,21 @@ fetch_sources() {
   fetch LIBSODIUM libsodium
   fetch OPUS opus
   fetch LIBVPX libvpx
+  fetch ABSEIL abseil-cpp
   fetch PROTOBUF protobuf
   fetch TOXCORE c-toxcore
   apply_patch "$src_dir/libvpx" "$script_dir/patches/libvpx-android.patch"
 }
+
+# protobuf builds the pinned Abseil checkout as part of itself (and installs it
+# next to protobuf); never a system Abseil, never a download at configure time.
+protobuf_absl=(
+  -Dprotobuf_FORCE_FETCH_DEPENDENCIES=ON
+  -DFETCHCONTENT_SOURCE_DIR_ABSL="$src_dir/abseil-cpp"
+  -DFETCHCONTENT_FULLY_DISCONNECTED=ON
+  -DABSL_PROPAGATE_CXX_STD=ON
+  -DCMAKE_CXX_STANDARD=17
+)
 
 # Generated sources must come from the protoc that matches the runtime library.
 host_protoc() {
@@ -150,9 +161,8 @@ host_protoc() {
         -DCMAKE_BUILD_TYPE=Release \
         -Dprotobuf_BUILD_TESTS=OFF \
         -Dprotobuf_BUILD_SHARED_LIBS=OFF \
-        -Dprotobuf_ABSL_PROVIDER=module \
         -Dprotobuf_WITH_ZLIB=OFF \
-        -DABSL_PROPAGATE_CXX_STD=ON
+        "${protobuf_absl[@]}"
       run_logged "$build.log" cmake --build "$build" --target protoc -j "$jobs"
       install -D -m 0755 "$build/protoc" "$protoc"
     fi
@@ -288,9 +298,8 @@ build_target() {
     -Dprotobuf_BUILD_TESTS=OFF -Dprotobuf_BUILD_CONFORMANCE=OFF \
     -Dprotobuf_BUILD_EXAMPLES=OFF -Dprotobuf_BUILD_PROTOC_BINARIES=OFF \
     -Dprotobuf_BUILD_LIBPROTOC=OFF -Dprotobuf_BUILD_SHARED_LIBS=OFF \
-    -Dprotobuf_INSTALL=ON -Dprotobuf_ABSL_PROVIDER=module \
-    -Dprotobuf_WITH_ZLIB=OFF -DABSL_PROPAGATE_CXX_STD=ON \
-    -DCMAKE_CXX_STANDARD=17
+    -Dprotobuf_BUILD_LIBUPB=OFF -Dprotobuf_INSTALL=ON \
+    -Dprotobuf_WITH_ZLIB=OFF "${protobuf_absl[@]}"
 
   cmake_dep toxcore "$src_dir/c-toxcore" "$TOXCORE_COMMIT" \
     -DENABLE_STATIC=ON -DENABLE_SHARED=OFF -DBOOTSTRAP_DAEMON=OFF \
