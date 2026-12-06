@@ -14,24 +14,30 @@ never use it for anything else.
 
 ## Regenerating
 
-The generator refuses to run against anything but c-toxcore 0.2.20. The committed fixtures were made
-from the aTox native sources (`_git/toxcore` at v0.2.20) and the host libsodium 1.0.20 that
-`scripts/build-host` installs into `_install/host`:
+The generator refuses to run against anything but c-toxcore 0.2.20, the version aTox 0.8.0 shipped,
+built with libsodium 1.0.20. The committed fixtures were made from exactly those sources (at the time
+with aTox's former build scripts). To regenerate them from the repository root, with `$fx` a scratch
+directory:
 
 ```sh
-PKG_CONFIG_LIBDIR=$PWD/_install/host/lib/pkgconfig \
-cmake -S _git/toxcore -B /tmp/toxcore-0.2.20 -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_INSTALL_PREFIX=/tmp/toxcore-0.2.20/prefix -DENABLE_STATIC=ON -DENABLE_SHARED=OFF \
+fx=/tmp/legacy-savedata
+git clone --depth 1 --branch 1.0.20-RELEASE https://github.com/jedisct1/libsodium "$fx/libsodium"
+(cd "$fx/libsodium" && ./configure --prefix="$fx/prefix" --disable-shared --enable-static --with-pic &&
+  make -j"$(nproc)" install)
+git clone --depth 1 --branch v0.2.20 --recurse-submodules https://github.com/TokTok/c-toxcore "$fx/toxcore"
+PKG_CONFIG_LIBDIR=$fx/prefix/lib/pkgconfig \
+cmake -S "$fx/toxcore" -B "$fx/toxcore-build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_INSTALL_PREFIX="$fx/prefix" -DENABLE_STATIC=ON -DENABLE_SHARED=OFF \
   -DBOOTSTRAP_DAEMON=OFF -DDHT_BOOTSTRAP=OFF -DUNITTEST=OFF -DAUTOTEST=OFF -DBUILD_TOXAV=OFF \
   -DEXPERIMENTAL_API=ON
-cmake --build /tmp/toxcore-0.2.20 && cmake --install /tmp/toxcore-0.2.20
-cc -o /tmp/make-savedata scripts/fixtures/legacy-savedata/make-savedata.c \
-  -I/tmp/toxcore-0.2.20/prefix/include -I_install/host/include \
-  /tmp/toxcore-0.2.20/prefix/lib/libtoxcore.a _install/host/lib/libsodium.a -lpthread -lm
-/tmp/make-savedata domain/src/test/resources/savedata/toxcore-0.2.20
+cmake --build "$fx/toxcore-build" && cmake --install "$fx/toxcore-build"
+cc -o "$fx/make-savedata" scripts/fixtures/legacy-savedata/make-savedata.c -I"$fx/prefix/include" \
+  "$fx/prefix/lib/libtoxcore.a" "$fx/prefix/lib/libsodium.a" -lpthread -lm
+"$fx/make-savedata" domain/src/test/resources/savedata/toxcore-0.2.20
 ```
 
-The loader test that checks these fixtures against the new bindings is
-`docs/modernization/evidence/LegacySavedataCompatTest.kt` until the bindings are part of the build.
+`domain/src/test/kotlin/tox/LegacyProfileTest.kt` loads these fixtures through aTox's own loading
+code (`ToxSaveTester`, `ToxWrapper`, `Tox`); the first check against the bare bindings is kept in
+`docs/modernization/evidence/LegacySavedataCompatTest.kt`.
 
 Every run creates a new identity, so the three files must always be committed together.

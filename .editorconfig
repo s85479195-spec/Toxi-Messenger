@@ -27,3 +27,7 @@ insert_final_newline = false
 # ToxSaveTester.kt: Named after the testToxSave-function it contains. ktlint wants it to be named after the enum it returns.
 [{domain/src/main/kotlin/Extensions.kt,domain/src/main/kotlin/tox/ToxSaveTester.kt}]
 ktlint_standard_filename = disabled
+
+# Verbatim copies of test files that were run in other repositories, kept as evidence.
+[docs/modernization/evidence/**]
+ktlint_standard = disabled
