@@ -24,6 +24,28 @@ import im.toxi.app.R
  *
  * An icon never carries a state alone: give it a content description, or
  * `null` when a text next to it says the same.
+ *
+ * The filled icons of the XML screens stay in place until their screen is
+ * rebuilt. What replaces them then:
+ *
+ * | Old drawable | Accessor |
+ * |---|---|
+ * | `ic_attach_file` | [Paperclip] |
+ * | `ic_back`, `?attr/homeAsUpIndicator` | [Back] |
+ * | `ic_call`, `android.R.drawable.ic_menu_call` | [Phone] |
+ * | `ic_call_end` | [PhoneOff] |
+ * | `ic_chat`, `android.R.drawable.sym_action_chat` | [Chat] |
+ * | `ic_mic` | [Mic] |
+ * | `ic_mic_off` | [MicOff] |
+ * | `ic_not_interested` | [Ban] |
+ * | `ic_qr_code` | [QrCode] |
+ * | `ic_send` | [Send] |
+ * | `ic_speakerphone` | [Speaker] |
+ * | `ic_speakerphone_off` | [SpeakerOff] |
+ * | `android.R.drawable.btn_star_big_on` (friend request notification) | [UserPlus] |
+ *
+ * `ic_notification` (the brand silhouette in the status bar) has no
+ * counterpart here: it is a brand mark, not a line icon.
  */
 object ToxiIcons {
     /** Warning triangle: something failed or needs a decision (a broken proxy, a failed transfer). */
