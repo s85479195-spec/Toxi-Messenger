@@ -26,3 +26,28 @@
 
 # Tox profiles.
 *.tox binary
+
+# Fonts, audio, archives, keys and databases.
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.ogg binary
+*.opus binary
+*.mp3 binary
+*.m4a binary
+*.wav binary
+*.aar binary
+*.apk binary
+*.aab binary
+*.gz binary
+*.xz binary
+*.7z binary
+*.tar binary
+*.bin binary
+*.der binary
+*.p12 binary
+*.jks binary
+*.bks binary
+*.db binary
+*.sqlite binary
