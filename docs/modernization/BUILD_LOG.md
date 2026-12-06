@@ -276,3 +276,42 @@ Formate (WebP, GIF, ICO, Keystore, `.so`, ZIP, Tox-Profile, Medien/Dokumente) zu
 12 Dateien wieder her. Prüfung danach: Für **jede** versionierte Datei ist der Blob gleich
 `git hash-object --no-filters` der Arbeitskopie; alle 140 Icons dekodieren. Die beiden `.tox`-Fixtures und der
 Debug-Keystore waren nicht beschädigt (enthielten kein CRLF).
+
+### 11.1 Akzentfarbe und App-Symbol wählbar
+
+- Neun Akzentfarben als Theme-Overlays (`ThemeOverlay.Toxi.Accent.*`), angewendet in `MainActivity` vor
+  `super.onCreate`. Tag-Werte sind die Neonfarben der Vorlage, Richtung Schwarz abgedunkelt bis mindestens 4,5:1
+  auf Weiß; Nacht-Werte sind die gemessenen Neonfarben (Violett/Rot leicht aufgehellt für 4,5:1 auf der dunklen
+  Kartenfarbe). Text auf Akzent: Weiß bei Tag, Schwarz bei Nacht (jeweils ≥ 4,5:1).
+- Neun Launcher-Einträge als `<activity-alias>`, genau einer aktiv; `Settings.appIcon` liest und schreibt deren
+  Zustand über den `PackageManager` (erst den neuen aktivieren, dann die übrigen deaktivieren).
+- Gestaltung: Leisten schwarz, Nachtfarben fast schwarz, Karten eigene Fläche; gesendete Nachrichten, Senden-Knopf,
+  Ungelesen-Punkt usw. in der Akzentfarbe; Proxy-Warnung in eigener Warnfarbe statt Akzent. Profil-Erstellung mit
+  Logo (Variante der Akzentfarbe) und Akzent-Knopf. **Dunkel ist Standard** für neue Installationen.
+- Nachtmodus wird jetzt in `App.onCreate` gesetzt statt nach `super.onCreate` der Activity: vorher wurde die erste
+  Activity bei jedem Kaltstart, dessen Modus vom System abwich, einmal neu erzeugt (sichtbares Flackern).
+
+Neue JVM-Tests mit Robolectric 4.18.1 (nur Test-Abhängigkeit, nicht in der APK):
+
+| Test | prüft | Ergebnis |
+|---|---|---|
+| `ToxiVariantTest` (8) | Schlüssel eindeutig/Fallback, Overlays setzen Primär-/Akzentfarbe, Kontrast ≥ 4,5:1 für alle 9 Varianten bei Tag und Nacht, nach Installation genau ein Launcher-Eintrag, Umschalten durch alle 9 Varianten lässt genau den gewählten übrig (Icon-Ressource geprüft) | **8/8 grün** |
+| `AppearanceTest` (5) | echte `MainActivity` mit Dagger, Navigation, Room: Erststart dunkel + Cyan-Magenta auf Profil-Erstellung; heller Modus; Akzent im Einstellungs-Spinner wählen → Activity neu erzeugt, Farbe gewechselt, bleibt auf Einstellungen; App-Symbol wählen → genau `LauncherViolet` aktiv, Akzent unverändert; alle 9 Akzente anwendbar | **5/5 grün** |
+
+Die Bildschirme werden dabei mit Robolectrics nativer Grafik gerendert (`app/build/outputs/screenshots`), drei
+davon verkleinert unter `docs/modernization/evidence/t2/`. Das ist die echte Android-Zeichenlogik, aber kein Gerät:
+Schriften und Darstellung können auf Geräten abweichen.
+
+| Schritt | Ergebnis |
+|---|---|
+| `./gradlew build` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | **gebaut + getestet**: 47/47 Unit-Tests (app 13, core 4, domain 30) |
+| `assembleRelease` (unsigniert) | 8 870 666 Bytes; Manifest der Release-APK geprüft: 9 Aliase, nur `LauncherCyanMagenta` aktiv, Ziel `im.toxi.app.MainActivity` |
+| Lint | 0 Fehler, 41 Warnungen (die 24 `UnusedResources` der Icon-Varianten sind weg) |
+
+Umgebungshinweis: Maven Central begrenzt Downloads großer Robolectric-Dateien pro IP. Hier wurde
+`nativeruntime-dist-compat-1.0.20.jar` einmal per curl geladen (SHA-1 gegen Central geprüft) und über ein lokales
+Gradle-Init-Skript außerhalb des Repositories bereitgestellt. CI cacht dafür jetzt `~/.m2/repository/org/robolectric`.
+
+**Nicht verifiziert:** Verhalten echter Launcher beim Umschalten des Symbols (Verzögerung, entfernte
+Startbildschirm-Verknüpfungen – die App weist darauf hin), Darstellung auf Geräten, CI unter macOS/Windows mit
+Robolectric-Nativgrafik.

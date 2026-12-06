@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2020-2025 Robin Lindén <dev@robinlinden.eu>
 // SPDX-FileCopyrightText: 2022 aTox contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -12,6 +13,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import im.toxi.app.BootReceiver
+import im.toxi.app.MainActivity
 import im.toxi.domain.tox.ProxyType
 import javax.inject.Inject
 
@@ -30,11 +32,53 @@ class Settings @Inject constructor(private val ctx: Context) {
     private val preferences = PreferenceManager.getDefaultSharedPreferences(ctx)
 
     var theme: Int
-        get() = preferences.getInt("theme", AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+        // Dark by default: the Toxi design is built on black, like the icon.
+        get() = preferences.getInt("theme", AppCompatDelegate.MODE_NIGHT_YES)
         set(theme) {
             preferences.edit { putInt("theme", theme) }
             AppCompatDelegate.setDefaultNightMode(theme)
         }
+
+    var accent: ToxiVariant
+        get() = ToxiVariant.fromKey(preferences.getString("accent", null))
+        set(accent) = preferences.edit { putString("accent", accent.key) }
+
+    /**
+     * The launcher icon, read from and written to the enabled state of the
+     * launcher `<activity-alias>` entries, so it cannot drift from what the
+     * launcher shows.
+     */
+    var appIcon: ToxiVariant
+        get() = ToxiVariant.entries.firstOrNull { isLauncherAliasEnabled(it) } ?: ToxiVariant.Default
+        set(icon) {
+            // Enable the new entry before disabling the others so there is
+            // always at least one way to open the app from the launcher.
+            setLauncherAliasEnabled(icon, true)
+            ToxiVariant.entries.filter { it != icon }.forEach { setLauncherAliasEnabled(it, false) }
+        }
+
+    // The aliases sit next to MainActivity in the manifest namespace, which
+    // differs from the package name in debug builds (applicationIdSuffix).
+    private fun launcherAlias(variant: ToxiVariant) = ComponentName(
+        ctx.packageName,
+        "${MainActivity::class.java.name.substringBeforeLast('.')}.${variant.launcherAlias}",
+    )
+
+    private fun isLauncherAliasEnabled(variant: ToxiVariant): Boolean =
+        when (ctx.packageManager.getComponentEnabledSetting(launcherAlias(variant))) {
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> variant == ToxiVariant.Default
+            else -> false
+        }
+
+    private fun setLauncherAliasEnabled(variant: ToxiVariant, enabled: Boolean) {
+        val state = if (enabled) {
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        } else {
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        }
+        ctx.packageManager.setComponentEnabledSetting(launcherAlias(variant), state, PackageManager.DONT_KILL_APP)
+    }
 
     var udpEnabled: Boolean
         get() = preferences.getBoolean("udp_enabled", false)

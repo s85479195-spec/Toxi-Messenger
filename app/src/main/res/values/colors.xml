@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimaryLight">#1976D2</color>
-    <color name="colorPrimary">#1565C0</color>
-    <color name="colorPrimaryDark">#0D47A1</color>
-    <color name="colorAccent">#D81B60</color>
+    <!-- Toxi neutrals: bars are black like the icon tiles; the rest follows the day/night mode. -->
+    <color name="toxiBar">#000000</color>
+    <color name="toxiBarLight">#1A1A22</color>
+    <color name="toxiBarMid">#0B0B10</color>
+    <color name="toxiBackground">#FAFAFA</color>
+    <color name="toxiSurface">#FFFFFF</color>
+    <!-- Text and icons on an accent colour: white on the darkened day accents (all at least 4.5:1). -->
+    <color name="toxiOnAccent">#FFFFFF</color>
+    <color name="colorWarning">#C62828</color>
     <color name="colorGray">#555</color>
 
     <color name="statusOffline">@color/colorGray</color>

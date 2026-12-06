@@ -63,6 +63,9 @@ protobuf-protoc = { module = "com.google.protobuf:protoc", version.ref = "protob
 square-leakcanary = "com.squareup.leakcanary:leakcanary-android:2.14"
 square-picasso = "com.squareup.picasso:picasso:2.8"
 
+robolectric = "org.robolectric:robolectric:4.18.1"
+
+test-core = "androidx.test:core:1.7.0"
 test-espresso-contrib = { module = "androidx.test.espresso:espresso-contrib", version.ref = "espresso" }
 test-espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref = "espresso" }
 test-junit-ext = "androidx.test.ext:junit:1.3.0"

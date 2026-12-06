@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Toxi contributors
+
+SPDX-License-Identifier: GPL-3.0-only
+-->
+<resources>
+    <color name="toxiBackground">#0E0E13</color>
+    <color name="toxiSurface">#18181F</color>
+    <!-- Black text and icons on the neon accents (all at least 5.4:1). -->
+    <color name="toxiOnAccent">#000000</color>
+    <color name="colorWarning">#FF6E6E</color>
+    <color name="dividerColor">#2A2A33</color>
+</resources>

@@ -46,6 +46,15 @@ android {
     lint {
         disable += setOf("GoogleAppIndexingWarning", "MissingTranslation")
     }
+    testOptions {
+        unitTests {
+            // Robolectric tests read the merged manifest and resources.
+            isIncludeAndroidResources = true
+            all {
+                it.systemProperty("toxi.screenshotDir", layout.buildDirectory.dir("outputs/screenshots").get().asFile.path)
+            }
+        }
+    }
 }
 
 dependencies {
@@ -81,6 +90,11 @@ dependencies {
     implementation(libs.square.picasso)
 
     debugImplementation(libs.square.leakcanary)
+
+    testImplementation(kotlin("test-junit"))
+    testImplementation(libs.robolectric)
+    testImplementation(libs.test.core)
+    testImplementation(libs.test.junit.ext)
 
     androidTestImplementation(kotlin("test-junit"))
     androidTestImplementation(libs.test.rules)

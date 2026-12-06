@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2019-2024 Robin Lindén <dev@robinlinden.eu>
 // SPDX-FileCopyrightText: 2021-2022 aTox contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -27,6 +28,7 @@ import im.toxi.app.R
 import im.toxi.app.databinding.FragmentSettingsBinding
 import im.toxi.app.settings.BootstrapNodeSource
 import im.toxi.app.settings.FtAutoAccept
+import im.toxi.app.settings.ToxiVariant
 import im.toxi.app.ui.BaseFragment
 import im.toxi.app.vmFactory
 import im.toxi.domain.tox.ProxyType
@@ -115,6 +117,22 @@ class SettingsFragment : BaseFragment<FragmentSettingsBinding>(FragmentSettingsB
 
         theme.onItemSelectedListener {
             vm.setTheme(it)
+        }
+
+        // Spinners report their initial selection once; the view model ignores
+        // a selection that equals the current value.
+        accent.adapter = VariantAdapter(requireContext())
+        accent.setSelection(vm.getAccent().ordinal)
+        accent.onItemSelectedListener {
+            if (vm.setAccent(ToxiVariant.entries[it])) requireActivity().recreate()
+        }
+
+        appIcon.adapter = VariantAdapter(requireContext())
+        appIcon.setSelection(vm.getAppIcon().ordinal)
+        appIcon.onItemSelectedListener {
+            if (vm.setAppIcon(ToxiVariant.entries[it])) {
+                Toast.makeText(requireContext(), R.string.pref_app_icon_changed, Toast.LENGTH_LONG).show()
+            }
         }
 
         settingRunAtStartup.isChecked = vm.getRunAtStartup()

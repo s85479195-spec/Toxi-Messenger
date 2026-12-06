@@ -1,11 +1,62 @@
 <resources>
-    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/colorPrimary</item>
-        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
-        <item name="colorAccent">@color/colorAccent</item>
-
-        <item name="android:navigationBarColor">#B3777777</item>
+    <!-- Everything that differs between day and night is a colour resource with a night value. -->
+    <style name="Base.AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/accentCyanMagenta</item>
+        <item name="colorPrimaryDark">@color/toxiBar</item>
+        <item name="colorAccent">@color/accentCyanMagenta</item>
+        <item name="android:colorBackground">@color/toxiBackground</item>
+        <item name="android:windowBackground">@color/toxiBackground</item>
+        <item name="cardViewStyle">@style/Toxi.Card</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="AppTheme" parent="Base.AppTheme">
+        <item name="android:navigationBarColor">#B3777777</item>
+    </style>
+
+    <style name="Toxi.Card" parent="CardView">
+        <item name="cardBackgroundColor">@color/toxiSurface</item>
+    </style>
+
+    <!--
+    Accent colour overlays, one per icon variant. MainActivity applies the
+    one chosen in the settings before the first view is inflated.
+    -->
+    <style name="ThemeOverlay.Toxi.Accent.CyanMagenta" parent="">
+        <item name="colorPrimary">@color/accentCyanMagenta</item>
+        <item name="colorAccent">@color/accentCyanMagenta</item>
+    </style>
+    <style name="ThemeOverlay.Toxi.Accent.Cyan" parent="">
+        <item name="colorPrimary">@color/accentCyan</item>
+        <item name="colorAccent">@color/accentCyan</item>
+    </style>
+    <style name="ThemeOverlay.Toxi.Accent.Violet" parent="">
+        <item name="colorPrimary">@color/accentViolet</item>
+        <item name="colorAccent">@color/accentViolet</item>
+    </style>
+    <style name="ThemeOverlay.Toxi.Accent.Green" parent="">
+        <item name="colorPrimary">@color/accentGreen</item>
+        <item name="colorAccent">@color/accentGreen</item>
+    </style>
+    <style name="ThemeOverlay.Toxi.Accent.Blue" parent="">
+        <item name="colorPrimary">@color/accentBlue</item>
+        <item name="colorAccent">@color/accentBlue</item>
+    </style>
+    <style name="ThemeOverlay.Toxi.Accent.Magenta" parent="">
+        <item name="colorPrimary">@color/accentMagenta</item>
+        <item name="colorAccent">@color/accentMagenta</item>
+    </style>
+    <style name="ThemeOverlay.Toxi.Accent.Red" parent="">
+        <item name="colorPrimary">@color/accentRed</item>
+        <item name="colorAccent">@color/accentRed</item>
+    </style>
+    <style name="ThemeOverlay.Toxi.Accent.Yellow" parent="">
+        <item name="colorPrimary">@color/accentYellow</item>
+        <item name="colorAccent">@color/accentYellow</item>
+    </style>
+    <style name="ThemeOverlay.Toxi.Accent.White" parent="">
+        <item name="colorPrimary">@color/accentWhite</item>
+        <item name="colorAccent">@color/accentWhite</item>
     </style>
     <style name="AppTheme.AppBarOverlay" parent="ThemeOverlay.AppCompat.Dark.ActionBar"/>
     <style name="AppTheme.PopupOverlay" parent="ThemeOverlay.AppCompat.Light"/>

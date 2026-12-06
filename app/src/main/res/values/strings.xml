@@ -61,6 +61,18 @@
     <string name="pref_theme_follow_system">Follow system</string>
     <string name="pref_theme_light">Light</string>
     <string name="pref_theme_dark">Dark</string>
+    <string name="pref_heading_accent">Accent color</string>
+    <string name="pref_heading_app_icon">App icon</string>
+    <string name="pref_app_icon_changed">The launcher may take a moment to show the new icon. Home screen shortcuts may have to be added again.</string>
+    <string name="variant_cyanmagenta">Cyan-magenta</string>
+    <string name="variant_cyan">Cyan</string>
+    <string name="variant_violet">Violet</string>
+    <string name="variant_green">Green</string>
+    <string name="variant_blue">Blue</string>
+    <string name="variant_magenta">Magenta</string>
+    <string name="variant_red">Red</string>
+    <string name="variant_yellow">Yellow</string>
+    <string name="variant_white">White</string>
     <string-array name="pref_theme_options">
         <item>@string/pref_theme_follow_system</item>
         <item>@string/pref_theme_light</item>

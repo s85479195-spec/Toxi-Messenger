@@ -17,7 +17,7 @@
                 android:id="@+id/toolbar"
                 android:layout_width="match_parent"
                 android:layout_height="?attr/actionBarSize"
-                android:background="@color/colorPrimary"
+                android:background="@color/toxiBar"
                 android:elevation="16dp"
                 android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
                 app:navigationIcon="?attr/homeAsUpIndicator">
@@ -113,7 +113,7 @@
                 android:paddingHorizontal="4dp"
                 android:src="@drawable/ic_send"
                 android:visibility="gone"
-                app:tint="@color/colorPrimary"/>
+                app:tint="?attr/colorAccent"/>
 
         <ImageButton android:id="@+id/attach"
                 android:layout_width="wrap_content"

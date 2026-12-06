@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2019-2022 aTox contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -15,6 +16,7 @@ import androidx.lifecycle.viewModelScope
 import im.toxi.app.settings.BootstrapNodeSource
 import im.toxi.app.settings.FtAutoAccept
 import im.toxi.app.settings.Settings
+import im.toxi.app.settings.ToxiVariant
 import im.toxi.app.tox.ToxStarter
 import im.toxi.domain.tox.BootstrapNodeJsonParser
 import im.toxi.domain.tox.BootstrapNodeRegistry
@@ -76,6 +78,24 @@ class SettingsViewModel @Inject constructor(
             2 -> AppCompatDelegate.MODE_NIGHT_YES
             else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
         }
+    }
+
+    fun getAccent(): ToxiVariant = settings.accent
+
+    /** Returns whether the accent changed, in which case the activity has to be recreated. */
+    fun setAccent(accent: ToxiVariant): Boolean {
+        if (settings.accent == accent) return false
+        settings.accent = accent
+        return true
+    }
+
+    fun getAppIcon(): ToxiVariant = settings.appIcon
+
+    /** Returns whether the launcher icon changed. */
+    fun setAppIcon(icon: ToxiVariant): Boolean {
+        if (settings.appIcon == icon) return false
+        settings.appIcon = icon
+        return true
     }
 
     fun getFtAutoAccept(): FtAutoAccept = settings.ftAutoAccept

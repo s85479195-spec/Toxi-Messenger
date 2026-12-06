@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2019-2025 Robin Lindén <dev@robinlinden.eu>
 // SPDX-FileCopyrightText: 2021-2022 aTox contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -35,6 +36,7 @@ import androidx.core.view.updatePadding
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.viewModels
 import androidx.navigation.fragment.findNavController
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.math.MathUtils.lerp
 import im.toxi.app.BuildConfig
 import im.toxi.app.R
@@ -435,10 +437,11 @@ class ChatFragment : BaseFragment<FragmentChatBinding>(FragmentChatBinding::infl
         attach.visibility = if (send.isVisible) View.GONE else View.VISIBLE
         attach.isEnabled = viewModel.contactOnline
         attach.setColorFilter(
-            ContextCompat.getColor(
-                requireContext(),
-                if (attach.isEnabled) R.color.colorPrimary else android.R.color.darker_gray,
-            ),
+            if (attach.isEnabled) {
+                MaterialColors.getColor(attach, androidx.appcompat.R.attr.colorAccent)
+            } else {
+                ContextCompat.getColor(requireContext(), android.R.color.darker_gray)
+            },
         )
     }
 

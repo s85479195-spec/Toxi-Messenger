@@ -163,4 +163,16 @@
     <string name="export_history_success">Nachrichtenverlauf exportiert</string>
     <string name="call_confirm">Bist du sicher, dass du anrufen willst\?</string>
     <string name="pref_confirm_calling">Anruf bestätigen</string>
+    <string name="pref_heading_accent">Akzentfarbe</string>
+    <string name="pref_heading_app_icon">App-Symbol</string>
+    <string name="pref_app_icon_changed">Der Launcher zeigt das neue Symbol eventuell erst nach einigen Sekunden an. Verknüpfungen auf dem Startbildschirm müssen eventuell neu angelegt werden.</string>
+    <string name="variant_cyanmagenta">Cyan-Magenta</string>
+    <string name="variant_cyan">Cyan</string>
+    <string name="variant_violet">Violett</string>
+    <string name="variant_green">Grün</string>
+    <string name="variant_blue">Blau</string>
+    <string name="variant_magenta">Magenta</string>
+    <string name="variant_red">Rot</string>
+    <string name="variant_yellow">Gelb</string>
+    <string name="variant_white">Weiß</string>
 </resources>

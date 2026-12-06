@@ -86,6 +86,13 @@ jobs:
           # https://github.com/gradle/actions/blob/11d4d83c63a6ce61b32d8a9c4faddbdb04fe9917/docs/setup-gradle.md
           cache-provider: basic
           cache-read-only: ${{ github.ref != 'refs/heads/master' }}
+      # Robolectric fetches its Android SDK jars into ~/.m2 when the unit tests run.
+      # Maven Central limits downloads of these large files per IP, so keep them.
+      - name: Cache Robolectric SDK jars
+        uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
       # The host library is Linux x86_64 only: the tests that need it are skipped elsewhere,
       # and must run on Linux.
       - name: Require native tests

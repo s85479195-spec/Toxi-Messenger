@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2019-2025 Robin Lindén <dev@robinlinden.eu>
 // SPDX-FileCopyrightText: 2022 aTox contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -87,6 +88,8 @@ class CreateProfileFragment : BaseFragment<FragmentProfileBinding>(FragmentProfi
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner) {
             activity?.finish()
         }
+
+        logo.setImageResource(viewModel.logo)
 
         btnCreate.setOnClickListener {
             btnCreate.isEnabled = false

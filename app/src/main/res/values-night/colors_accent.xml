@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Toxi contributors
+
+SPDX-License-Identifier: GPL-3.0-only
+
+Neon accent colours of the nine icon variants for the night theme.
+Violet and red are lightened slightly (17 % and 8 % toward white) to
+reach 4.5:1 on the night surface colour; the others are unchanged.
+-->
+<resources>
+    <color name="accentCyanMagenta">#0FF1FB</color>
+    <color name="accentCyan">#05EFF5</color>
+    <color name="accentViolet">#AC55F8</color>
+    <color name="accentGreen">#A0F705</color>
+    <color name="accentBlue">#0EB2F8</color>
+    <color name="accentMagenta">#FA28DD</color>
+    <color name="accentRed">#F92A35</color>
+    <color name="accentYellow">#FADD07</color>
+    <color name="accentWhite">#FFFFFF</color>
+</resources>

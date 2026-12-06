@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2019-2025 Robin Lindén <dev@robinlinden.eu>
 // SPDX-FileCopyrightText: 2021-2022 aTox contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -21,6 +22,7 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import im.toxi.app.settings.Settings
 import im.toxi.app.tox.ToxStarter
 import im.toxi.core.repository.UserRepository
 import im.toxi.core.vo.ConnectionStatus
@@ -70,6 +72,9 @@ class ToxService : LifecycleService() {
     @Inject
     lateinit var proximityScreenOff: ProximityScreenOff
 
+    @Inject
+    lateinit var settings: Settings
+
     private fun createNotificationChannel() {
         val channel = NotificationChannelCompat.Builder(channelId, NotificationManagerCompat.IMPORTANCE_LOW)
             .setName("Tox Service")
@@ -92,7 +97,7 @@ class ToxService : LifecycleService() {
 
         val builder = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(ResourcesCompat.getColor(resources, R.color.colorPrimary, null))
+            .setColor(ResourcesCompat.getColor(resources, settings.accent.accentColor, null))
             .setContentIntent(pendingIntent)
             .setContentTitle(getString(R.string.tox_service_running))
 

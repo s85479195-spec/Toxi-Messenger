@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Toxi contributors
+
+SPDX-License-Identifier: GPL-3.0-only
+
+Accent colours of the nine icon variants for the day theme. The neon
+colours of the artwork are darkened toward black until they reach a
+contrast of at least 4.5:1 on white, so they also work as text colour.
+The night values (values-night/colors_accent.xml) are the neon colours
+as measured in branding/toxi-icon-variants.png.
+-->
+<resources>
+    <color name="accentCyanMagenta">#088288</color>
+    <color name="accentCyan">#038387</color>
+    <color name="accentViolet">#9B32F7</color>
+    <color name="accentGreen">#558303</color>
+    <color name="accentBlue">#0A7EB0</color>
+    <color name="accentMagenta">#D021B7</color>
+    <color name="accentRed">#E91721</color>
+    <color name="accentYellow">#847504</color>
+    <color name="accentWhite">#757575</color>
+</resources>

@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2019-2025 Robin Lindén <dev@robinlinden.eu>
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -9,7 +10,6 @@ import android.os.Bundle
 import android.util.Log
 import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.bundleOf
 import androidx.core.view.WindowCompat
 import androidx.navigation.fragment.findNavController
@@ -36,6 +36,9 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         (application as App).component.inject(this)
 
+        // Before super.onCreate so that AppCompat and every view see the accent colour.
+        theme.applyStyle(settings.accent.accentOverlay, true)
+
         super.onCreate(savedInstanceState)
 
         if (settings.disableScreenshots) {
@@ -43,8 +46,6 @@ class MainActivity : AppCompatActivity() {
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
-
-        AppCompatDelegate.setDefaultNightMode(settings.theme)
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
 

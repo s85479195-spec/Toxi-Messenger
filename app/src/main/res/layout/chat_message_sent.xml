@@ -12,8 +12,8 @@
             android:autoLink="all"
             android:background="@drawable/sent_message_bubble"
             android:padding="8dp"
-            android:textColor="@android:color/white"
-            android:textColorLink="@android:color/holo_orange_light"
+            android:textColor="@color/toxiOnAccent"
+            android:textColorLink="@color/toxiOnAccent"
             tools:text="Message I sent"/>
 
     <TextView android:id="@+id/timestamp"

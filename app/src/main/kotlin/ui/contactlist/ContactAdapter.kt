@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2019-2024 Robin Lindén <dev@robinlinden.eu>
 // SPDX-FileCopyrightText: 2021-2022 aTox contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -12,7 +13,7 @@ import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.core.content.ContextCompat
+import com.google.android.material.color.MaterialColors
 import im.toxi.app.R
 import im.toxi.app.databinding.ContactListViewItemBinding
 import im.toxi.app.databinding.FriendRequestItemBinding
@@ -98,7 +99,7 @@ class ContactAdapter(private val inflater: LayoutInflater, private val context: 
                         draftMessage.isNotEmpty() -> {
                             vh.statusMessage.text = context.getString(R.string.draft_message, draftMessage)
                             vh.statusMessage.setTextColor(
-                                ContextCompat.getColor(context, R.color.colorAccent),
+                                MaterialColors.getColor(vh.statusMessage, androidx.appcompat.R.attr.colorAccent),
                             )
                         }
                         else -> {
