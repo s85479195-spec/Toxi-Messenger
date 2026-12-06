@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="im.tox.tox4j.compat.LegacySavedataCompatTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-06T14:27:51" hostname="vm" time="0.215">
+  <properties/>
+  <testcase name="resavedProfile_keepsIdentityAndFriends()" classname="im.tox.tox4j.compat.LegacySavedataCompatTest" time="0.068"/>
+  <testcase name="encryptedProfile_withoutPassphrase_reportsLoadEncrypted()" classname="im.tox.tox4j.compat.LegacySavedataCompatTest" time="0.008"/>
+  <testcase name="plainProfile_keepsIdentityAndFriends()" classname="im.tox.tox4j.compat.LegacySavedataCompatTest" time="0.002"/>
+  <testcase name="encryptedProfile_wrongPassphrase_failsToDecrypt()" classname="im.tox.tox4j.compat.LegacySavedataCompatTest" time="0.071"/>
+  <testcase name="fixture_isFromToxcore0220()" classname="im.tox.tox4j.compat.LegacySavedataCompatTest" time="0.001"/>
+  <testcase name="encryptedProfile_decryptsTheWayATox08Does()" classname="im.tox.tox4j.compat.LegacySavedataCompatTest" time="0.058"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -125,3 +125,66 @@ in 2 min 13 s.
 
 - `atox-release-unsigned.apk` (R8 aktiv): 16 632 205 Bytes – unsigniert, da kein Release-Schlüssel existiert.
 - Lint: 0 Fehler, 44 Warnungen (atox 42, core 1, domain 1). Die Warnungen wurden nicht einzeln bewertet.
+
+## 7. Phase B3a: neue Bindings für Android (vier ABIs)
+
+Skript: `scripts/native/build-tox4j-android.sh`, Versionen und Commit-Pins: `scripts/native/versions.env`
+(jede Quelle muss exakt auf dem gepinnten Commit stehen, sonst bricht das Skript ab). Toolchain: NDK
+29.0.14206865 mit dessen eigener CMake-Toolchain-Datei bzw. den NDK-Clang-Wrappern (API 21 = aktuelles
+minSdk), `c++_static`. Abhängigkeiten werden pro ABI out-of-tree gebaut (der alte Make-Ablauf führte
+`autoreconf` im gemeinsamen Quellbaum aus, siehe §4).
+
+Gegenüber dem Upstream-Ablauf (`jvm-toxcore-c/scripts/android.mk`, NDK r21) geändert:
+
+- `protobuf_generate()` braucht beim Cross-Kompilieren ein Host-`protoc`; das Skript baut es aus denselben
+  gepinnten protobuf-Quellen (oder nimmt `HOST_PROTOC`) und prüft die Version (24.4).
+- libvpx 1.14.1 mit `--disable-vp9`: toxav nutzt nur VP8 (`toxav/video.c`: `vpx_codec_vp8_cx/dx`), das
+  Tox-Protokoll ist davon nicht berührt. armv7: `--disable-neon-asm` (wie bisher in aTox), die NEON-Intrinsics
+  bleiben aktiv.
+- libvpx-Patch neu gegen 1.14.1 erzeugt (`scripts/native/patches/libvpx-android.patch`); der x86_64-Hunk des
+  alten Patches war in libvpx 1.14 unerreichbarer Code und entfällt.
+- `-ffile-prefix-map`, damit keine absoluten Build-Pfade in den Bibliotheken landen.
+
+| ABI | Ergebnis | Größe (gestrippt) | alt 0.2.20 (gestrippt) | LOAD-Ausrichtung | NEEDED | JNI-Funktionen (davon NGC) |
+|---|---|---|---|---|---|---|
+| arm64-v8a | **gebaut**, Prüfungen bestanden | 2 688 872 | 4 367 776 | 0x4000 (16 KB) | libm, liblog, libdl, libc | 121 (41) |
+| armeabi-v7a | **gebaut**, Prüfungen bestanden | 2 137 464 | 3 930 620 | 0x1000 | libm, liblog, libdl, libc | 121 (41) |
+| x86 | **gebaut**, Prüfungen bestanden | 3 185 412 | 5 124 976 | 0x1000 | libm, liblog, libdl, libc | 121 (41) |
+| x86_64 | **gebaut**, Prüfungen bestanden | 3 007 824 | 4 758 536 | 0x4000 (16 KB) | libm, liblog, libdl, libc | 121 (41) |
+
+Das Skript prüft jede Bibliothek mit `llvm-readelf`/`llvm-nm`: Zielarchitektur, keine Text-Relocations
+(würde Android ablehnen), 16-KB-Ausrichtung für die 64-Bit-ABIs, exportierte NGC-Funktionen. Gelinkt wird mit
+`-Wl,-z,defs`, nicht aufgelöste Symbole wären also schon ein Linkfehler. Die alten Bibliotheken exportieren
+**keine** NGC-Funktion. Zusätzlich geprüft: keine absoluten Pfade (`/home/`, `/opt/android`) in den Binärdateien.
+
+Zweiter Lauf für arm64-v8a ohne `HOST_PROTOC` (Skript baut `protoc` selbst, danach Neubau von libtox4j-c):
+**bitidentisch** (SHA-256 `62156081…3e24f`). Das ist ein Teilnachweis der Reproduzierbarkeit (gleicher Pfad,
+Abhängigkeiten nicht neu gebaut); ein Neubau in einem anderen Verzeichnis steht noch aus.
+
+**Nicht verifiziert:** Laden und Ausführen auf einem Android-Gerät oder Emulator – in dieser Umgebung gibt es
+weder KVM noch ein Gerät. Erst die Instrumentierungstests aus B3c/B4 belegen das.
+
+## 8. Phase B3b: Kompatibilität bestehender Profile
+
+Frage: Lädt ein von aTox 0.8.0 (c-toxcore 0.2.20) gespeichertes Profil mit den neuen Bindings (c-toxcore
+0.2.25) mit derselben Identität?
+
+- Generator `scripts/fixtures/legacy-savedata/make-savedata.c`, gelinkt gegen c-toxcore **0.2.20** (prüft die
+  Version zur Laufzeit). Er schreibt ein Profil mit Name (inkl. Nicht-ASCII), Statusnachricht, Status AWAY,
+  festem Nospam und zwei Freunden – unverschlüsselt und so verschlüsselt, wie aTox es tut
+  (`tox_pass_key_derive_with_salt` + `tox_pass_key_encrypt`).
+- Fixtures: `domain/src/test/resources/savedata/toxcore-0.2.20/` (Wegwerf-Identität, nur für Tests).
+- Test: [evidence/LegacySavedataCompatTest.kt](evidence/LegacySavedataCompatTest.kt), ausgeführt in
+  jvm-toxcore-c gegen die Host-Bibliothek aus §5.
+
+| Test | Ergebnis |
+|---|---|
+| unverschlüsseltes Profil: Public Key, Tox-ID, Nospam, Name, Statusnachricht, Status, Freundesliste identisch | **getestet** |
+| verschlüsseltes Profil: Entschlüsseln wie aTox (`getSalt` → `passKeyDeriveWithSalt` → `decrypt`) ergibt exakt `plain.tox`, Profil identisch | **getestet** |
+| verschlüsseltes Profil ohne Passwort → `ToxNewException.LOAD_ENCRYPTED` (aTox fragt dann nach dem Passwort) | **getestet** |
+| falsches Passwort → `ToxDecryptionException` | **getestet** |
+| mit 0.2.25 neu gespeichertes Profil lädt wieder mit identischen Daten | **getestet** |
+
+**6/6 grün** ([JUnit-Ergebnis](evidence/TEST-im.tox.tox4j.compat.LegacySavedataCompatTest.xml)). Nicht geprüft:
+Rückweg (mit 0.2.25 gespeichertes Profil in aTox 0.8.0 laden) – für die Migration nicht nötig, aber relevant,
+falls Nutzer zurückwechseln.
