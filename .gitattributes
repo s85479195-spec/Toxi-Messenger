@@ -3,7 +3,26 @@
 # Windows wants .bat-files to use CRLF.
 *.bat text eof=crlf
 
+# Everything not listed here is normalized as text, so every binary format has to be.
 *.jpg binary
 *.png binary
+*.webp binary
+*.gif binary
+*.ico binary
 
 *.jar binary
+*.keystore binary
+*.so binary
+*.zip binary
+
+# Media and documents (test samples for metadata removal).
+*.pdf binary
+*.mp4 binary
+*.webm binary
+*.docx binary
+*.xlsx binary
+*.pptx binary
+*.odt binary
+
+# Tox profiles.
+*.tox binary
