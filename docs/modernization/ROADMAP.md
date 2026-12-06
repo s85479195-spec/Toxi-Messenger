@@ -54,7 +54,7 @@ Schritte das DB-Schema ändern; C1/C2 berühren die DB nicht.
 | Schritt | Inhalt | Stand |
 |---|---|---|
 | C1 | Designsystem in Code: Compose + Material 3, Tokens (Farbe aus `ToxiVariant`, Schrift (OFL, mitgeliefert), Abstände, Formen, Bewegung, Haptik), Bausteine (Knöpfe, Eingaben, Karten, Avatare, Blasen, Dialoge, Sheets, leere/Lade-/Fehlerzustände); gerenderte Tests hell/dunkel | **Grundstock erledigt** (Tokens, Schriften, Knöpfe, Felder, Avatar, Blasen, Zeilen, leerer/Lade-Zustand; gerendert getestet). Offen: Dialoge, Sheets, Haptik – mit dem ersten Bildschirm, der sie braucht |
-| C2 | Splash (SplashScreen-API), Onboarding, Profil erstellen/importieren/entsperren, Navigation (Chats, Kontakte, Anrufe, Einstellungen; NavigationRail auf Tablets) | offen |
+| C2 | Splash (SplashScreen-API), Onboarding, Profil erstellen/importieren/entsperren, Navigation (Chats, Kontakte, Anrufe, Einstellungen; NavigationRail auf Tablets) | **teilweise**: Profil erstellen/importieren in Compose (BUILD_LOG §14). Offen: Splash, Entsperrdialog der Kontaktliste, Navigation |
 | C3 | Startseite/Chatliste: Suche, Filter, Anheften, Favoriten, Stumm, Schnellaktionen, Ungelesen-Zähler (DB-Migration) | offen |
 | C4 | Chat: Paging, Blasen mit Gruppierung und Datumstrennern, ehrlicher Status (wartend/gesendet/gelesen), Antworten als `>`-Zitat, Weiterleiten, Kopieren, „Für mich löschen“, Markieren, Suche, Sprachnachrichten, Anhang-Sheet. Keine Reaktionen/Bearbeiten (E12) | offen |
 | C5 | Kontaktprofil mit Verifizierung (QR/Fingerabdruck), eigenes Profil, Einstellungen neu gegliedert (Darstellung, Datenschutz & Sicherheit, Netzwerk/VPN, Benachrichtigungen, Speicher, Über/Lizenzen), App-Sperre | offen |

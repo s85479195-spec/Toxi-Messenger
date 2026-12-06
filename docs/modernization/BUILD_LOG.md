@@ -394,3 +394,44 @@ bekam Schwarz statt der Themenfarbe.
 Compose-Code deshalb fast vollständig, die APK wächst erst mit den Bildschirmen (C2 ff.). Dialoge, Sheets und
 Haptik sind noch nicht gebaut; sie entstehen mit dem ersten Bildschirm, der sie braucht. Darstellung der Schriften,
 Animationen und TalkBack auf einem echten Gerät sind nicht geprüft.
+
+## 14. C2 (Teil 1): Erststart-Bildschirm in Compose
+
+Der Bildschirm „Profil erstellen / importieren“ ist der erste auf dem Designsystem (Commit `bd9d6995`). Das
+Fragment bleibt und hält eine `ComposeView`; Navigation, ViewModel-Fabrik und Dagger sind unverändert. Neue
+gemeinsame Teile: `composeScreen { }` für Fragmente, `ToxiScaffold` (Kopfzeile, Systemleisten-Abstände),
+`ToxiDialog`, `maxUtf8Bytes()` für die Längengrenzen von Tox.
+
+Was sich für Nutzer ändert:
+- kurze, zutreffende Einleitung: keine Telefonnummer, keine E-Mail, kein Konto – das Profil ist ein Schlüssel
+  auf diesem Gerät;
+- sichtbarer Ladezustand, solange Tox startet; Importfehler stehen auf dem Bildschirm (live vorgelesen) statt
+  als Toast; ein falsches Passwort beim Import kann erneut eingegeben werden, ohne die Datei neu zu wählen;
+- der Zustand liegt im ViewModel und übersteht Drehen; „Erstellen“ blockiert den Hauptthread nicht mehr
+  (`runBlocking` entfernt);
+- der Name ist auf 128 **Bytes** begrenzt (die Einheit des Protokolls); das alte Feld zählte Zeichen und ließ
+  mit Umlauten oder Emoji zu lange Namen zu;
+- der Zurück-Pfeil wird in Rechts-nach-links-Sprachen gespiegelt.
+
+Nebenbefund: Die Unit-Tests der App bekommen jetzt die native Host-Bibliothek (`java.library.path`). Die
+Proxy-Prüfung des Einstellungsbildschirms lädt sie; der `UnsatisfiedLinkError` erschien sonst als Fehler im
+jeweils nächsten Compose-Test.
+
+| Test (`CreateProfileScreenTest`, 8) | prüft |
+|---|---|
+| Name | wird getrimmt übergeben; Grenze 128 Bytes auch bei Mehrbyte-Zeichen (64 × „é“) |
+| Laden | während des Starts sind Name, „Erstellen“ und „Importieren“ gesperrt, nichts wird ausgelöst |
+| Import | öffnet die Dateiauswahl genau einmal, Fehlertext auf dem Bildschirm; Passwortdialog bei verschlüsseltem Profil, „OK“ erst mit Eingabe, falsches Passwort wird gemeldet, Abbrechen schließt |
+| Darstellung | dunkel, hell, Entsperrdialog gerendert; kleiner Bildschirm (320×480 dp) mit Schriftgröße 200 %: beide Knöpfe vorhanden |
+
+| Schritt | Ergebnis |
+|---|---|
+| `./gradlew build` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | **gebaut + getestet**: 65/65 Unit-Tests (app 31, core 4, domain 30) |
+| `assembleRelease` (unsigniert) | 10 525 360 Bytes (vorher 9 690 984) – Compose wird jetzt genutzt und von R8 nicht mehr entfernt |
+| Lint (app) | 0 Fehler, 20 Warnungen |
+| ktlint | sauber |
+
+Bilder: `docs/modernization/evidence/c2/`.
+
+**Nicht verifiziert:** Erstellen und Importieren gegen eine echte Tox-Instanz sind durch JVM-Tests nicht
+abgedeckt; nichts wurde auf einem Gerät oder Emulator ausgeführt (TalkBack, Tastatur, Systemleisten).
