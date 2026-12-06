@@ -1,0 +1,18 @@
+{
+  "brand": "TOXI",
+  "colors": {
+    "background": "#08090D",
+    "surface": "#151622",
+    "surface_alt": "#202033",
+    "text": "#F7F7FC",
+    "muted": "#A8A8BC",
+    "purple": "#A020F0",
+    "magenta": "#E62BFF",
+    "cyan": "#20DDF5",
+    "lime": "#9AF52A",
+    "pink": "#FF3DAE",
+    "paper_bag": "#D99A5B",
+    "paper_shadow": "#6F452D"
+  },
+  "notes": "Palette sampled/approximated from the generated TOXI concept artwork."
+}
