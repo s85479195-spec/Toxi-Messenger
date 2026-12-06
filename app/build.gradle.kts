@@ -65,6 +65,9 @@ android {
             all {
                 val screenshots = layout.buildDirectory.dir("outputs/screenshots").get().asFile
                 it.systemProperty("toxi.screenshotDir", screenshots.path)
+                // libtox4j-c for the build machine (scripts/native/build-tox4j.sh host): screens that start
+                // or probe Tox, like the proxy check in the settings, load it.
+                it.systemProperty("java.library.path", rootProject.file("build/native/host/lib").path)
             }
         }
     }
@@ -76,6 +79,7 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity)
+    implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.fragment)
@@ -85,6 +89,7 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.runtime.livedata)
     implementation(libs.androidx.compose.ui)
 
     implementation(libs.kotlinx.coroutines.core)
@@ -96,6 +101,7 @@ dependencies {
     implementation(libs.androidx.preference)
 
     implementation(libs.androidx.lifecycle.livedata.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.service)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)

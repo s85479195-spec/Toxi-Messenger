@@ -7,109 +7,66 @@
 package im.toxi.app.ui.createprofile
 
 import android.os.Bundle
-import android.text.method.PasswordTransformationMethod
 import android.util.Log
+import android.view.LayoutInflater
 import android.view.View
-import android.view.inputmethod.EditorInfo
-import android.widget.EditText
-import android.widget.Toast
+import android.view.ViewGroup
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePadding
+import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import im.toxi.app.R
-import im.toxi.app.databinding.FragmentProfileBinding
-import im.toxi.app.ui.BaseFragment
+import im.toxi.app.ui.design.composeScreen
 import im.toxi.app.vmFactory
 import im.toxi.core.vo.User
-import im.toxi.domain.tox.ToxSaveStatus
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.android.awaitFrame
+import kotlinx.coroutines.launch
 
-class CreateProfileFragment : BaseFragment<FragmentProfileBinding>(FragmentProfileBinding::inflate) {
+class CreateProfileFragment : Fragment() {
     private val viewModel: CreateProfileViewModel by viewModels { vmFactory }
 
     private val importLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@registerForActivityResult
 
-        Log.i("ProfileFragment", "Importing file $uri")
-        viewModel.tryImportToxSave(uri)?.also { save ->
-            when (val startStatus = viewModel.startTox(save)) {
-                ToxSaveStatus.Ok -> {
-                    viewModel.verifyUserExists(viewModel.publicKey)
-                    findNavController().popBackStack()
-                }
-                ToxSaveStatus.Encrypted -> {
-                    val passwordEdit = EditText(requireContext()).apply {
-                        hint = getString(R.string.password)
-                        inputType = EditorInfo.TYPE_TEXT_VARIATION_PASSWORD
-                        setSingleLine()
-                        transformationMethod = PasswordTransformationMethod()
-                    }
-                    AlertDialog.Builder(requireContext())
-                        .setTitle(R.string.unlock_profile)
-                        .setView(passwordEdit)
-                        .setPositiveButton(android.R.string.ok) { _, _ ->
-                            val password = passwordEdit.text.toString()
-                            if (viewModel.startTox(save, password) == ToxSaveStatus.Ok) {
-                                viewModel.verifyUserExists(viewModel.publicKey)
-                                findNavController().popBackStack()
-                            } else {
-                                Toast.makeText(
-                                    requireContext(),
-                                    getString(R.string.incorrect_password),
-                                    Toast.LENGTH_LONG,
-                                ).show()
-                            }
-                        }
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show()
-                }
-                else -> Toast.makeText(
-                    requireContext(),
-                    resources.getString(R.string.import_tox_save_failed, startStatus.name),
-                    Toast.LENGTH_LONG,
-                ).show()
-            }
-        }
+        Log.i("ProfileFragment", "Importing a profile")
+        if (viewModel.import(uri)) findNavController().popBackStack()
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) = binding.run {
-        ViewCompat.setOnApplyWindowInsetsListener(view) { _, compat ->
-            val insets = compat.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
-            toolbar.updatePadding(left = insets.left, top = insets.top, right = insets.right)
-            content.updatePadding(left = insets.left, right = insets.right)
-            compat
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        composeScreen {
+            CreateProfileScreen(
+                state = viewModel.state,
+                onCreate = ::create,
+                onImport = { importLauncher.launch(arrayOf("*/*")) },
+                onUnlock = { password -> if (viewModel.unlock(password)) findNavController().popBackStack() },
+                onDismissUnlock = viewModel::dismissUnlock,
+            )
         }
 
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        // Without a profile there is nothing to go back to.
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner) {
             activity?.finish()
         }
+    }
 
-        logo.setImageResource(viewModel.logo)
+    private fun create(name: String) {
+        if (viewModel.state.creating) return
+        viewModel.onCreating()
 
-        btnCreate.setOnClickListener {
-            btnCreate.isEnabled = false
-
+        viewLifecycleOwner.lifecycleScope.launch {
+            // Starting Tox blocks this thread for a moment; let the button show that it is working first.
+            awaitFrame()
             viewModel.startTox()
             val user = User(
                 publicKey = viewModel.publicKey.string(),
-                name = if (username.text.isNotEmpty()) username.text.toString() else getString(R.string.name_default),
+                name = name.ifEmpty { getString(R.string.name_default) },
                 statusMessage = getString(R.string.status_message_default),
             )
-
-            runBlocking {
-                viewModel.create(user).join()
-            }
-
+            viewModel.create(user).join()
             findNavController().popBackStack()
-        }
-
-        btnImport.setOnClickListener {
-            importLauncher.launch(arrayOf("*/*"))
         }
     }
 }

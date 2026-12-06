@@ -8,8 +8,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.os.Looper
 import android.widget.Spinner
 import androidx.appcompat.app.AppCompatActivity
@@ -24,7 +22,6 @@ import im.toxi.app.MainActivity
 import im.toxi.app.R
 import im.toxi.app.settings.Settings
 import im.toxi.app.settings.ToxiVariant
-import java.io.File
 import kotlin.test.assertEquals
 import org.junit.After
 import org.junit.Test
@@ -152,12 +149,5 @@ class AppearanceTest {
     private fun accentOf(activity: Activity) =
         MaterialColors.getColor(activity, androidx.appcompat.R.attr.colorAccent, "accent")
 
-    private fun screenshot(activity: Activity, name: String) {
-        val dir = System.getProperty("toxi.screenshotDir") ?: return
-        val view = activity.window.decorView
-        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        view.draw(Canvas(bitmap))
-        File(dir).mkdirs()
-        File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
+    private fun screenshot(activity: Activity, name: String) = saveScreenshot(activity.window.decorView, name)
 }

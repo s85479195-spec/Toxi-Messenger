@@ -13,11 +13,15 @@
     <string name="action_copy">Copy</string>
     <string name="create">Create</string>
     <string name="create_a_tox_profile">Create a Tox profile</string>
+    <string name="create_profile_intro">No phone number, no e-mail address, no account. Your profile is a key that is stored only on this device.</string>
+    <string name="create_profile_name_hint">Shown to your contacts. You can change it later.</string>
+    <string name="create_profile_creating">Creating profile…</string>
     <string name="delete_contact">Delete contact</string>
     <string name="message">Message</string>
     <string name="messages">Messages</string>
     <string name="messages_incoming">Incoming messages</string>
     <string name="name">Name</string>
+    <string name="navigate_back">Back</string>
     <string name="name_default">Toxi user</string>
     <string name="no_contacts_call_to_action">What are you waiting for? Add a contact to get started!</string>
     <string name="navigation_drawer_close">Close navigation drawer</string>

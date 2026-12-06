@@ -11,11 +11,15 @@
     <string name="action_copy">Kopieren</string>
     <string name="create">Erstellen</string>
     <string name="create_a_tox_profile">Tox-Profil erstellen</string>
+    <string name="create_profile_intro">Keine Telefonnummer, keine E-Mail-Adresse, kein Konto. Dein Profil ist ein Schlüssel, der nur auf diesem Gerät liegt.</string>
+    <string name="create_profile_name_hint">Wird deinen Kontakten angezeigt. Du kannst ihn später ändern.</string>
+    <string name="create_profile_creating">Profil wird erstellt …</string>
     <string name="delete_contact">Kontakt löschen</string>
     <string name="message">Nachricht</string>
     <string name="messages">Nachrichten</string>
     <string name="messages_incoming">Eingehende Nachrichten</string>
     <string name="name">Name</string>
+    <string name="navigate_back">Zurück</string>
     <string name="name_default">Toxi Benutzer</string>
     <string name="no_contacts_call_to_action">Worauf wartest du? Füge einen Freund hinzu und starte sofort!</string>
     <string name="navigation_drawer_close">Navigationsschublade schließen</string>

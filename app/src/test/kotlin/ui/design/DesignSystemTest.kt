@@ -4,8 +4,6 @@
 
 package im.toxi.app.ui.design
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,10 +36,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.app.settings.ToxiVariant
+import im.toxi.app.ui.saveScreenshot
 import im.toxi.app.ui.theme.Radius
 import im.toxi.app.ui.theme.Spacing
 import im.toxi.app.ui.theme.ToxiTheme
-import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -161,12 +159,7 @@ class DesignSystemTest {
         rule.setContent { ToxiTheme(variant) { Catalog() } }
         rule.waitForIdle()
         rule.onNodeWithText("Neon Noir").assertExists()
-        val dir = System.getProperty("toxi.screenshotDir") ?: return
-        val view = rule.activity.window.decorView
-        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        view.draw(Canvas(bitmap))
-        File(dir).mkdirs()
-        File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        saveScreenshot(rule.activity.window.decorView, name)
     }
 }
 

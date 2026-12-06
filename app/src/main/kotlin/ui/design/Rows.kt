@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.delete
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
@@ -95,11 +97,15 @@ fun ToxiTextField(
     modifier: Modifier = Modifier,
     hint: String? = null,
     error: String? = null,
+    enabled: Boolean = true,
+    inputTransformation: InputTransformation? = null,
     lineLimits: TextFieldLineLimits = TextFieldLineLimits.SingleLine,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
     OutlinedTextField(
         state = state,
+        enabled = enabled,
+        inputTransformation = inputTransformation,
         label = { Text(label) },
         supportingText = (error ?: hint)?.let { { Text(it) } },
         isError = error != null,
@@ -121,9 +127,11 @@ fun ToxiPasswordField(
     modifier: Modifier = Modifier,
     hint: String? = null,
     error: String? = null,
+    enabled: Boolean = true,
 ) {
     OutlinedSecureTextField(
         state = state,
+        enabled = enabled,
         label = { Text(label) },
         supportingText = (error ?: hint)?.let { { Text(it) } },
         isError = error != null,
@@ -131,4 +139,28 @@ fun ToxiPasswordField(
         shape = MaterialTheme.shapes.medium,
         modifier = modifier.fillMaxWidth(),
     )
+}
+
+/**
+ * Keeps a text within [maxBytes] of UTF-8, the unit of Tox's length limits
+ * (names, status messages, messages). Input beyond the limit is cut at a
+ * whole character.
+ */
+fun maxUtf8Bytes(maxBytes: Int): InputTransformation = InputTransformation {
+    val text = asCharSequence()
+    var bytes = 0
+    var end = 0
+    while (end < text.length) {
+        val codePoint = Character.codePointAt(text, end)
+        val size = when {
+            codePoint < 0x80 -> 1
+            codePoint < 0x800 -> 2
+            codePoint < 0x10000 -> 3
+            else -> 4
+        }
+        if (bytes + size > maxBytes) break
+        bytes += size
+        end += Character.charCount(codePoint)
+    }
+    if (end < length) delete(end, length)
 }
