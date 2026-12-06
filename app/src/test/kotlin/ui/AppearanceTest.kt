@@ -51,7 +51,7 @@ class AppearanceTest {
             Configuration.UI_MODE_NIGHT_YES,
             activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK,
         )
-        assertEquals(0xFF0FF1FB.toInt(), accentOf(activity))
+        assertEquals(0xFFBB5FF4.toInt(), accentOf(activity))
         screenshot(activity, "profile-dark-cyanmagenta")
     }
 
@@ -63,7 +63,7 @@ class AppearanceTest {
                 Configuration.UI_MODE_NIGHT_NO,
                 activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK,
             )
-            assertEquals(0xFF088288.toInt(), accentOf(activity))
+            assertEquals(0xFF961EE2.toInt(), accentOf(activity))
             screenshot(activity, "profile-light-cyanmagenta")
         }
     }

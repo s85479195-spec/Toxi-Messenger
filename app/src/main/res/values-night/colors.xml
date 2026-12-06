@@ -3,21 +3,35 @@
 SPDX-FileCopyrightText: 2026 Toxi contributors
 
 SPDX-License-Identifier: GPL-3.0-only
+
+Night neutrals of the asset pack (branding/asset-pack/colors.json): background #08090D, surfaces
+#151622 and #202033, text #F7F7FC, muted text #A8A8BC. The container levels between and below them,
+the outline and the divider are derived from those five.
 -->
 <resources>
-    <color name="toxiBackground">#0E0E13</color>
-    <color name="toxiSurface">#18181F</color>
-    <!-- Black text and icons on the neon accents (all at least 5.4:1). -->
-    <color name="toxiOnAccent">#000000</color>
+    <color name="toxiBackground">#08090D</color>
+    <color name="toxiSurface">#151622</color>
     <color name="colorWarning">#FF6E6E</color>
-    <color name="dividerColor">#2A2A33</color>
-    <color name="toxiOnBackground">#F2F2F5</color>
-    <color name="toxiOnSurfaceVariant">#A6A6B3</color>
-    <color name="toxiOutline">#70707D</color>
-    <color name="toxiOutlineVariant">#2A2A33</color>
-    <color name="toxiContainerLowest">#08080B</color>
-    <color name="toxiContainerLow">#121218</color>
-    <color name="toxiContainer">#18181F</color>
-    <color name="toxiContainerHigh">#1F1F27</color>
-    <color name="toxiContainerHighest">#26262F</color>
+    <color name="dividerColor">#2B2C42</color>
+    <color name="toxiOnBackground">#F7F7FC</color>
+    <color name="toxiOnSurfaceVariant">#A8A8BC</color>
+    <!-- At least 4:1 on every container level (3:1 is required for the edge of a control). -->
+    <color name="toxiOutline">#7E7E98</color>
+    <!-- Decorative hairlines only. -->
+    <color name="toxiOutlineVariant">#2B2C42</color>
+    <color name="toxiContainerLowest">#050609</color>
+    <color name="toxiContainerLow">#0E0F17</color>
+    <color name="toxiContainer">#151622</color>
+    <color name="toxiContainerHigh">#1A1B2B</color>
+    <color name="toxiContainerHighest">#202033</color>
+    <color name="toxiProgressTrack">#151622</color>
+    <color name="toxiHighlight">#FF3DAE</color>
+    <color name="toxiOnline">#9AF52A</color>
+    <color name="toxiAway">#FFC83D</color>
+    <color name="toxiBusy">#FF5C5C</color>
+    <color name="toxiOffline">#8686A0</color>
+    <!-- Presence dots of the remaining XML screens: the day values are too dark for the night background. -->
+    <color name="statusOffline">#8686A0</color>
+    <color name="statusBusy">#FF5C5C</color>
+    <color name="statusAway">#FFC83D</color>
 </resources>

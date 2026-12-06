@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tokens_loading">Wird geladen …</string>
+    <string name="tokens_clear_text">Text löschen</string>
+    <string name="tokens_badge_more_than">Mehr als %1$d</string>
+</resources>

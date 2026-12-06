@@ -14,13 +14,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,11 +33,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import im.toxi.app.ui.theme.LocalReduceMotion
 import im.toxi.app.ui.theme.Spacing
+import im.toxi.app.ui.theme.toxiColors
 
 /**
  * Shown where a list has nothing in it yet: what is missing and, if there
@@ -60,6 +70,49 @@ fun EmptyState(
             textAlign = TextAlign.Center,
         )
         action?.let { (label, onClick) -> PrimaryButton(label, onClick, Modifier.padding(top = Spacing.s)) }
+    }
+}
+
+/** What a [Banner] is about; it sets the colour of its edge. The text says what is the matter. */
+enum class BannerTone { Info, Warning, Error }
+
+/**
+ * A line across the screen about the state of the app, e.g. "Not
+ * connected" while Tox has no connection, with an optional [action]
+ * ("Retry"). It stays as long as the state lasts; for things that happen
+ * once, use a snackbar. Screen readers announce it when it appears.
+ * [icon] is a decoration in front of the text.
+ */
+@Composable
+fun Banner(
+    text: String,
+    modifier: Modifier = Modifier,
+    tone: BannerTone = BannerTone.Info,
+    icon: Painter? = null,
+    action: Pair<String, () -> Unit>? = null,
+) {
+    val edge = when (tone) {
+        BannerTone.Info -> MaterialTheme.toxiColors.second
+        BannerTone.Warning -> MaterialTheme.toxiColors.away
+        BannerTone.Error -> MaterialTheme.colorScheme.error
+    }
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.fillMaxHeight().width(Spacing.xs).background(edge))
+            if (icon != null) {
+                Icon(icon, contentDescription = null, modifier = Modifier.padding(start = Spacing.m).size(Spacing.xl))
+            }
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f).padding(horizontal = Spacing.m, vertical = Spacing.m),
+            )
+            action?.let { (label, onClick) -> QuietButton(label, onClick, Modifier.padding(end = Spacing.xs)) }
+        }
     }
 }
 

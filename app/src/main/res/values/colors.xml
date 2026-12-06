@@ -4,26 +4,45 @@
     <color name="toxiBar">#000000</color>
     <color name="toxiBarLight">#1A1A22</color>
     <color name="toxiBarMid">#0B0B10</color>
-    <color name="toxiBackground">#FAFAFA</color>
+    <!--
+    Day neutrals, derived from the night ones (values-night/colors.xml): the same cool tint, mirrored
+    in lightness. Text, muted text and outline keep their contrast on every container level; the
+    test settings/ToxiVariantTest computes all of it from these resources.
+    -->
+    <color name="toxiBackground">#FAFAFD</color>
     <color name="toxiSurface">#FFFFFF</color>
-    <!-- Text and icons on an accent colour: white on the darkened day accents (all at least 4.5:1). -->
-    <color name="toxiOnAccent">#FFFFFF</color>
-    <color name="colorWarning">#C62828</color>
+    <color name="colorWarning">#B3261E</color>
     <!-- Material 3 roles of the Toxi design system (night values in values-night/colors.xml). -->
-    <color name="toxiOnBackground">#121216</color>
-    <color name="toxiOnSurfaceVariant">#5C5C66</color>
-    <color name="toxiOutline">#767680</color>
-    <color name="toxiOutlineVariant">#E0E0E6</color>
+    <color name="toxiOnBackground">#12121A</color>
+    <color name="toxiOnSurfaceVariant">#565668</color>
+    <color name="toxiOutline">#6C6C84</color>
+    <color name="toxiOutlineVariant">#DCDCE8</color>
     <color name="toxiContainerLowest">#FFFFFF</color>
-    <color name="toxiContainerLow">#F7F7F9</color>
-    <color name="toxiContainer">#F1F1F4</color>
-    <color name="toxiContainerHigh">#EBEBEF</color>
-    <color name="toxiContainerHighest">#E5E5EA</color>
+    <color name="toxiContainerLow">#F5F5FA</color>
+    <color name="toxiContainer">#EFEFF6</color>
+    <color name="toxiContainerHigh">#E9E9F2</color>
+    <color name="toxiContainerHighest">#E3E3EE</color>
+    <!-- The empty part of a progress bar; every fill colour keeps 3:1 against it. -->
+    <color name="toxiProgressTrack">#E3E3EE</color>
+    <!-- Highlight for small labels such as "Beta": the pink of the asset pack, darkened for the day. Not an error colour. -->
+    <color name="toxiHighlight">#B42B7B</color>
+    <!--
+    Presence in Compose screens: each state also has its own shape (ui/design/Avatar.kt).
+    Lime, amber, red and grey, at least 3:1 on every surface level.
+    -->
+    <color name="toxiOnline">#3D8A12</color>
+    <color name="toxiAway">#AD6800</color>
+    <color name="toxiBusy">#C62828</color>
+    <color name="toxiOffline">#6C6C84</color>
     <color name="colorGray">#555</color>
 
+    <!--
+    Presence dots of the remaining XML screens. The status dialog has the same dark background by day
+    and by night, so "away" by day is the one amber that keeps 3:1 on the day background and on it.
+    -->
     <color name="statusOffline">@color/colorGray</color>
     <color name="statusBusy">@android:color/holo_red_dark</color>
-    <color name="statusAway">@android:color/holo_orange_light</color>
+    <color name="statusAway">#D07D00</color>
     <color name="statusAvailable">@android:color/holo_green_dark</color>
 
     <item name="dividerColor" type="color">#E0E0E0</item>
