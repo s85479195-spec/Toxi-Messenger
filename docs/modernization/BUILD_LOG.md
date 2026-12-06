@@ -128,7 +128,8 @@ in 2 min 13 s.
 
 ## 7. Phase B3a: neue Bindings für Android (vier ABIs)
 
-Skript: `scripts/native/build-tox4j-android.sh`, Versionen und Commit-Pins: `scripts/native/versions.env`
+Skript: `scripts/native/build-tox4j-android.sh` (seit B3c `scripts/native/build-tox4j.sh`, siehe §9),
+Versionen und Commit-Pins: `scripts/native/versions.env`
 (jede Quelle muss exakt auf dem gepinnten Commit stehen, sonst bricht das Skript ab). Toolchain: NDK
 29.0.14206865 mit dessen eigener CMake-Toolchain-Datei bzw. den NDK-Clang-Wrappern (API 21 = aktuelles
 minSdk), `c++_static`. Abhängigkeiten werden pro ABI out-of-tree gebaut (der alte Make-Ablauf führte
@@ -188,3 +189,90 @@ Frage: Lädt ein von aTox 0.8.0 (c-toxcore 0.2.20) gespeichertes Profil mit den 
 **6/6 grün** ([JUnit-Ergebnis](evidence/TEST-im.tox.tox4j.compat.LegacySavedataCompatTest.xml)). Nicht geprüft:
 Rückweg (mit 0.2.25 gespeichertes Profil in aTox 0.8.0 laden) – für die Migration nicht nötig, aber relevant,
 falls Nutzer zurückwechseln.
+
+## 9. Phase B3c: neue Bindings im App-Build
+
+- Die Bindings kommen als Git-Submodul `third_party/jvm-toxcore-c` (Commit `7c6b9a6f`, vom Skript gegen
+  `TOX4J_COMMIT` geprüft). Das neue Gradle-Modul `:tox4j` kompiliert daraus die Kotlin-/Java-Quellen und die
+  protobuf-lite-Klassen und packt die von `scripts/native/build-tox4j.sh` gebauten Bibliotheken ein. Das
+  Skript baut zusätzlich `host` (Linux x86_64) für JVM-Tests. `mavenLocal()` ist entfernt.
+- `domain/tox` und die App sind auf die neue API portiert (Wertklassen, Anrufstatus als Bitmaske, PassKey als
+  native Ressource mit `close()`). R8 behält Exception-Klassen, deren `Code`-Enums und JNI-Methoden, die der
+  native Code per Name sucht.
+- Bazel-Build und die alten make/sbt-Skripte sind entfernt (Roadmap E6). Die Anleitung zum Neuerzeugen der
+  Altprofil-Fixtures baut c-toxcore 0.2.20 jetzt direkt aus den Upstream-Quellen; die Befehle wurden
+  ausgeführt und erzeugen einen gültigen Profilsatz.
+- CI: neuer Job `native` (vier ABIs + Host, Cache über `scripts/native/**`), Gradle-Jobs mit Submodul und
+  heruntergeladenen Bibliotheken; unter Linux sind die nativen Tests Pflicht.
+
+| Schritt | Ergebnis |
+|---|---|
+| `./gradlew build` (Debug + Release/R8, Unit-Tests, Lint) | **gebaut + getestet** |
+| Unit-Tests | **34/34 grün** (core 4, domain 30) |
+| davon `LegacyProfileTest`: 0.2.20-Profile (unverschlüsselt/verschlüsselt/falsches Passwort/ohne Passwort) über aTox' eigenen Ladecode (`ToxSaveTester`, `ToxWrapper`), Identität, Name, Status, Freunde, Neuspeichern | **7/7 grün** |
+| davon `ToxWrapperIntegrationTest`: zwei echte Tox-Instanzen über 127.0.0.1 – Freundschaftsanfrage, Annahme, Verbindung, normale und Aktions-Nachricht, Lesebestätigungen, Namensänderung, Kontakte nach Neuladen | **3/3 grün** (32 s) |
+| `assembleDebug` | 15 573 539 Bytes (Baseline 37 523 713) |
+| `assembleRelease` (unsigniert) | 8 269 042 Bytes (Baseline 16 632 205); R8-Mapping: 133 Exception-Klassen erhalten, keine umbenannt |
+| Lint | 0 Fehler, 45 Warnungen |
+| ktlint 1.7.1 (ohne `third_party/`; Kopien unter `docs/modernization/evidence/` ausgenommen) | ohne Befund |
+| `connectedCheck` | **nicht ausgeführt** – kein Emulator (kein KVM) |
+
+**Nicht verifiziert:** Start der App und Laden von `libtox4j-c.so` auf einem Gerät/Emulator.
+
+## 10. T1: native Abhängigkeiten auf aktuelle Releases
+
+Geprüft per `git ls-remote` gegen die Upstream-Repositories (2026-12-06):
+
+| Quelle | vorher | jetzt | Bemerkung |
+|---|---|---|---|
+| c-toxcore | 0.2.25 | 0.2.25 | bereits aktuell |
+| jvm-toxcore-c | `7c6b9a6f` | `7c6b9a6f` | = `master` |
+| libsodium | 1.0.20 | **1.0.22** | |
+| Opus | 1.4 | **1.6.1** | DRED/OSCE (ML-Modelle) bleiben aus (Upstream-Standard) |
+| libvpx | 1.14.1 | **1.17.0** | Android-Patch neu erzeugt (Upstream behandelt jetzt einen Clang-Assembler selbst) |
+| protobuf (C++) | 3.24.4 | **36.2** | Java-Seite ebenfalls 4.36.2 (`protobuf-javalite` + `protoc`) |
+| Abseil | Submodul von protobuf | **20250512.1**, eigener Pin | protobuf ≥ 30 lädt Abseil sonst zur Konfigurationszeit aus dem Netz; jetzt fest gepinnt, Download abgeschaltet (`FETCHCONTENT_FULLY_DISCONNECTED`) |
+
+Neubau aller fünf Ziele (frisches `build/native`, inkl. Host-`protoc` 36.2): **gebaut**, alle Prüfungen
+bestanden, 13 min 07 s.
+
+| Ziel | B3c (Submodul-Stand) | jetzt | LOAD-Ausrichtung | JNI (NGC) |
+|---|---|---|---|---|
+| arm64-v8a | 2 688 680 | 2 682 920 | 0x4000 | 121 (41) |
+| armeabi-v7a | 2 137 272 | 2 120 728 | 0x1000 | 121 (41) |
+| x86 | 3 185 156 | 3 177 212 | 0x1000 | 121 (41) |
+| x86_64 | 3 007 632 | 2 996 160 | 0x4000 | 121 (41) |
+| host | 4 453 712 | 4 759 336 | 0x1000 | 121 (41) |
+
+Mit den neuen Bibliotheken: `./gradlew build` **gebaut + getestet**, 34/34 Unit-Tests grün (inkl. Altprofil- und
+Zwei-Instanzen-Tests gegen die neue Host-Bibliothek). Nicht verifiziert: Lauf auf Gerät/Emulator.
+
+Die Gradle-Abhängigkeiten (AndroidX, Room, Coroutines, Dagger, SDK 36) sind noch nicht aktualisiert; Lint meldet
+dafür neuere Versionen. Room ≥ 2.8 setzt minSdk 23 voraus (Roadmap E5).
+
+## 11. T2: Umbenennung in Toxi, neues Icon
+
+- App-Name „Toxi“, `applicationId`/Namespace `im.toxi.app`, Module `im.toxi.core`/`im.toxi.domain`,
+  Modulverzeichnis `atox/` → `app/`, `versionCode` 1 / `versionName` 0.1.0 (Roadmap E7). Alle sichtbaren
+  Texte in allen Sprachen angepasst (Beugungsformen je Sprache von Hand). Hinweise auf aTox bleiben dort, wo sie
+  Herkunft oder Lizenz belegen (Copyright-Zeilen, README „License and origin“, Altprofil-Fixtures).
+- Icon aus der Vorlage des Nutzers (`branding/toxi-icon-variants.png`), erzeugt mit `branding/make_icons.py`
+  (deterministisch): neun Varianten als adaptive Icons (API 26+, mit Monochrom-Ebene für API 33) und als
+  Bitmap für ältere Geräte; Standard Cyan-Magenta. WebP verlustbehaftet q90: 140 Dateien, 610 882 Bytes
+  (verlustfrei wären es 1,84 MB gewesen).
+
+| Schritt | Ergebnis |
+|---|---|
+| `./gradlew build` | **gebaut + getestet**, 34/34 Unit-Tests grün |
+| `assembleRelease` (unsigniert) | 8 858 402 Bytes (vorher 8 269 042; Zuwachs = Icons) |
+| Lint | 0 Fehler, 65 Warnungen (24 `UnusedResources` = noch nicht angebundene Icon-Varianten, 17 `GradleDependency`, 7 `NewerVersionAvailable`) |
+
+**Fehler im Repository gefunden und behoben:** Die geerbte `.gitattributes` erklärte mit `* text eol=lf`
+jede nicht ausdrücklich ausgenommene Datei zu Text. Git hat dadurch im Commit `16a0c12e` CRLF-Bytefolgen in
+12 WebP-Icons zu LF umgeschrieben; diese Dateien ließen sich danach nicht mehr dekodieren (geprüft mit Pillow:
+„could not create decoder object“). Der Build war nicht betroffen, weil er die korrekten Dateien der
+Arbeitskopie nutzte – ein frischer Clone hätte kaputte Icons gebaut. Commit `7a5e4900` erklärt alle binären
+Formate (WebP, GIF, ICO, Keystore, `.so`, ZIP, Tox-Profile, Medien/Dokumente) zu `binary` und stellt die
+12 Dateien wieder her. Prüfung danach: Für **jede** versionierte Datei ist der Blob gleich
+`git hash-object --no-filters` der Arbeitskopie; alle 140 Icons dekodieren. Die beiden `.tox`-Fixtures und der
+Debug-Keystore waren nicht beschädigt (enthielten kein CRLF).
