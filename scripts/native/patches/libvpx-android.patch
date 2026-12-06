@@ -1,0 +1,25 @@
+Build libvpx for Android with the NDK clang toolchain (no standalone
+toolchain, no -static) and let x86 assembly see __ANDROID__.
+Based on aTox scripts/patches/libvpx.patch; the x86_64 hunk of that patch
+is unreachable in libvpx 1.14 (x86* already matches) and was dropped.
+
+--- a/build/make/configure.sh
++++ b/build/make/configure.sh
+@@ -1154,9 +1154,6 @@
+           ;;
+ 
+         android*)
+-          echo "Assuming standalone build with NDK toolchain."
+-          echo "See build/make/Android.mk for details."
+-          check_add_ldflags -static
+           soft_enable unit_tests
+           ;;
+ 
+@@ -1343,6 +1340,7 @@
+       case  ${tgt_os} in
+         android)
+           soft_enable realtime_only
++          add_asflags -D__ANDROID__
+           ;;
+         win*)
+           enabled gcc && add_cflags -fno-common
