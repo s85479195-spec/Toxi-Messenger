@@ -74,8 +74,7 @@
 
     <fragment android:id="@+id/chatFragment"
             android:name="im.toxi.app.ui.chat.ChatFragment"
-            android:label="ChatFragment"
-            tools:layout="@layout/fragment_chat">
+            android:label="ChatFragment">
         <argument android:name="contactPublicKey" app:argType="string"/>
 
         <action android:id="@+id/action_chatFragment_to_contactProfileFragment"

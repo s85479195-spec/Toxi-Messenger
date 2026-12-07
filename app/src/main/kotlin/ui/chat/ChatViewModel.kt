@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2019-2025 Robin Lindén <dev@robinlinden.eu>
 // SPDX-FileCopyrightText: 2022 aTox contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -10,10 +11,12 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import android.widget.Toast
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.core.net.toUri
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
+import androidx.lifecycle.viewModelScope
 import com.squareup.picasso.Picasso
 import im.toxi.app.R
 import im.toxi.app.settings.Settings
@@ -21,7 +24,6 @@ import im.toxi.app.ui.NotificationHelper
 import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.FileTransfer
-import im.toxi.core.vo.Message
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.PublicKey
 import im.toxi.domain.feature.CallManager
@@ -35,15 +37,22 @@ import java.io.FileInputStream
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.take
-import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val TAG = "ChatViewModel"
+private const val STOP_TIMEOUT_MS = 5_000L
 
 enum class CallAvailability {
     Unavailable,
@@ -66,33 +75,51 @@ class ChatViewModel @Inject constructor(
     private var publicKey = PublicKey("")
     private var sentTyping = false
 
+    /** The text being written. It lives here so that it outlasts the view (rotation, a visit to the call screen). */
+    val input = TextFieldState()
+
+    // These read the public key when first used, which is after setActiveChat.
     val contact: LiveData<Contact> by lazy { contactManager.get(publicKey).asLiveData() }
-    val messages: LiveData<List<Message>> by lazy {
-        chatManager.messagesFor(publicKey).distinctUntilChanged().asLiveData()
+
+    /**
+     * The rows of the conversation, `null` until the first load. As before, the whole conversation is read
+     * from the database at once and again after every change; the rows are put together off the main thread,
+     * and only for the latest state when changes come faster than that (file transfer progress).
+     */
+    val items: StateFlow<List<ChatItem>?> by lazy {
+        combine(
+            chatManager.messagesFor(publicKey).distinctUntilChanged(),
+            fileTransferManager.transfersFor(publicKey),
+            ::Pair,
+        )
+            .conflate()
+            .map { (messages, transfers) -> buildChatItems(messages, transfers) }
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
     }
-    val fileTransfers: LiveData<List<FileTransfer>> by lazy { fileTransferManager.transfersFor(publicKey).asLiveData() }
 
     fun callingNeedsConfirmation(): Boolean = settings.confirmCalling
     val ongoingCall = callManager.inCall.asLiveData()
 
-    val callState get() = contactManager.get(publicKey)
-        .filterNotNull()
-        .transform { emit(it.connectionStatus != ConnectionStatus.None) }
-        .combine(callManager.inCall) { contactOnline, callState ->
-            if (!contactOnline) return@combine CallAvailability.Unavailable
-            when (callState) {
-                CallState.NotInCall -> CallAvailability.Available
-                is CallState.InCall -> {
-                    if (callState.publicKey == publicKey) {
-                        CallAvailability.Active
-                    } else {
-                        CallAvailability.Unavailable
+    val callState: LiveData<CallAvailability> by lazy {
+        val pk = publicKey
+        contactManager.get(pk)
+            .filterNotNull()
+            .map { it.connectionStatus != ConnectionStatus.None }
+            .combine(callManager.inCall) { contactOnline, callState ->
+                if (!contactOnline) return@combine CallAvailability.Unavailable
+                when (callState) {
+                    CallState.NotInCall -> CallAvailability.Available
+                    is CallState.InCall -> {
+                        if (callState.publicKey == pk) {
+                            CallAvailability.Active
+                        } else {
+                            CallAvailability.Unavailable
+                        }
                     }
                 }
-            }
-        }.asLiveData()
-
-    var contactOnline = false
+            }.asLiveData()
+    }
 
     fun send(message: String, type: MessageType) = chatManager.sendMessage(publicKey, message, type)
 
@@ -137,12 +164,19 @@ class ChatViewModel @Inject constructor(
         fileTransferManager.create(publicKey, file)
     }
 
-    fun delete(msg: Message) = scope.launch {
-        if (msg.type == MessageType.FileTransfer) {
-            fileTransferManager.delete(msg.correlationId)
+    /** Deletes the message with this id and, if it stands for a file transfer, the transfer with its file. */
+    fun delete(messageId: Long) {
+        val item = items.value?.find { it.key == messageId } ?: return
+        scope.launch {
+            if (item is TransferItem) {
+                fileTransferManager.delete(item.transferId)
+            }
+            chatManager.deleteMessage(messageId)
         }
-        chatManager.deleteMessage(msg.id)
     }
+
+    /** The record of a transfer as it is now, or null if it is gone. */
+    suspend fun fileTransfer(id: Int): FileTransfer? = fileTransferManager.get(id).firstOrNull()
 
     fun exportFt(id: Int, dest: Uri) = scope.launch {
         fileTransferManager.get(id).take(1).collect { ft ->
