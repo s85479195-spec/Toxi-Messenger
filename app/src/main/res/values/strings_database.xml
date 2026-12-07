@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Strings about the encrypted message database: the start-up screens and the note in the settings. -->
+    <string name="database_working_migrating_title">Encrypting your message history</string>
+    <string name="database_working_migrating_body">Toxi is encrypting the database with your messages and contacts on this device. This happens once and can take a moment. Please keep Toxi open.</string>
+    <string name="database_working_title">Opening the message database…</string>
+
+    <string name="database_unreadable_title">Toxi cannot read your message history</string>
+    <string name="database_unreadable_body">The database with your messages on this device is encrypted. Its key is kept in this device\'s key storage, and Toxi cannot open the database with it: the key is missing, does not fit, or the database is damaged. This happens, for example, when app data was copied to another device or the key storage was reset. Toxi has not changed or deleted anything.</string>
+    <string name="database_unreadable_profile">Your Tox profile (your identity and your contact list) is stored in a separate file and is not affected.</string>
+    <string name="database_unreadable_options">You can try again, for example after restarting the device. If the history stays unreadable, you can delete it and continue with your profile.</string>
+    <string name="database_delete_history">Delete message history</string>
+    <string name="database_delete_history_title">Delete message history?</string>
+    <string name="database_delete_history_text">The unreadable database is deleted from this device: messages, drafts and the list of file transfers. This cannot be undone. Your Tox profile with your contact list is kept; names and pictures of your contacts appear again once they are online.</string>
+    <string name="database_delete_failed">The database could not be deleted.</string>
+
+    <string name="database_not_encrypted_title">The message history could not be encrypted</string>
+    <string name="database_not_encrypted_body">Toxi encrypts the database with your messages and contacts on this device. Setting this up failed. Nothing was deleted; a history that was already there is unchanged and still stored unencrypted.</string>
+    <string name="database_not_encrypted_options">You can try again, or continue without this encryption for now. Toxi tries again every time it starts.</string>
+    <string name="database_continue_unencrypted">Continue without encryption</string>
+    <string name="database_try_again">Try again</string>
+    <string name="database_details">Details for a bug report: %1$s</string>
+
+    <string name="database_boot_not_started">Toxi was not started</string>
+    <string name="database_boot_channel">Sent when Toxi could not start by itself after the device started</string>
+    <string name="database_boot_open_toxi">Open Toxi to continue</string>
+
+    <string name="settings_database_title">Messages on this device</string>
+    <string name="settings_database_encrypted">Messages, contacts and friend requests are stored in a database that Toxi encrypts. The key is bound to this device and needs no password: it protects against someone who gets a copy of the files, not against someone who uses this device unlocked. The history is not part of backups and cannot be moved to another device. Received files and avatars are stored unencrypted.</string>
+    <string name="settings_database_leftover">Messages, contacts and friend requests are stored in a database that Toxi encrypts with a key bound to this device. An older, unencrypted copy of the database could not be deleted yet; Toxi tries again when it starts. Received files and avatars are stored unencrypted.</string>
+    <string name="settings_database_not_encrypted">Messages, contacts and friend requests are stored unencrypted on this device, because the encryption could not be set up. Toxi tries again when it starts. Received files and avatars are stored unencrypted too.</string>
+</resources>

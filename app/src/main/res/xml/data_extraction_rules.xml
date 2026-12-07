@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Toxi contributors
+SPDX-License-Identifier: GPL-3.0-only
+
+Android 12 and later. android:allowBackup="false" keeps the app out of cloud
+backups, but a device-to-device transfer can still copy its data. The message
+database is encrypted with a key that never leaves this device's keystore, so
+a copy of it on another device could not be opened; it is therefore left out,
+plaintext leftovers of older versions included. The wrapped key is in the
+no-backup directory, which is never copied. Everything else (the Tox profile
+file, the preferences) is handled as before.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="." />
+    </device-transfer>
+</data-extraction-rules>

@@ -69,7 +69,12 @@ class ActionReceiver : BroadcastReceiver() {
     lateinit var scope: CoroutineScope
 
     override fun onReceive(context: Context, intent: Intent) {
-        (context.applicationContext as App).component.inject(this)
+        val app = context.applicationContext as App
+        if (!app.databaseStartup.readyInBackground()) {
+            Log.e(TAG, "Ignoring a notification action: the database is not ready")
+            return
+        }
+        app.component.inject(this)
 
         scope.launch {
             val pk = intent.getStringExtra(KEY_CONTACT_PK)?.let { PublicKey(it) }
