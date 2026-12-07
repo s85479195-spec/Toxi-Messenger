@@ -287,9 +287,15 @@ class SettingsViewModel @Inject constructor(
 
     fun isCurrentPassword(maybeCurrentPassword: String) = tox.password == maybeCurrentPassword.ifEmpty { null }
 
-    fun setPassword(newPassword: String) {
+    /**
+     * Returns whether the password was changed: not while Tox is being restarted by [commit], when the
+     * profile it would be written with is on its way out.
+     */
+    fun setPassword(newPassword: String): Boolean {
+        if (committing) return false
         tox.changePassword(newPassword.ifEmpty { null })
-        refresh()
+        state = state.copy(hasPassword = newPassword.isNotEmpty())
+        return true
     }
 
     fun getBootstrapNodeSource(): BootstrapNodeSource = settings.bootstrapNodeSource

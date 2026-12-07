@@ -9,8 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
@@ -436,6 +436,28 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `while Tox restarts the password and the NoSpam cannot be changed`() {
+        var state by mutableStateOf(defaults)
+        show { state }
+        rule.onNodeWithText("NoSpam").performScrollTo().performClick()
+        rule.onNodeWithText("Save").assertExists()
+
+        state = defaults.copy(applying = true)
+        rule.waitForIdle()
+        // The dialog that was open is gone with the restart.
+        rule.onNodeWithText("Save").assertDoesNotExist()
+        rule.onNodeWithText(
+            "NoSpam",
+        ).assertIsNotEnabled().assertTextContains("12AB34CD", substring = true).performClick()
+        rule.onNodeWithText("Set password").assertIsNotEnabled().performClick()
+        rule.onNodeWithText("Save").assertDoesNotExist()
+        rule.onNodeWithText("New password").assertDoesNotExist()
+        rule.onNodeWithText("Disabled due to an error starting Tox").assertDoesNotExist()
+        // Settings that have nothing to do with Tox stay usable.
+        rule.onNodeWithText("Block screenshots of Toxi").assertIsEnabled()
+    }
+
+    @Test
     @Config(qualifiers = "+night")
     fun `settings in the dark theme`() = render("settings-dark", defaults)
 
@@ -493,6 +515,11 @@ class SettingsScreenTest {
         rule.waitForIdle()
         rule.onAllNodesWithText("Settings")[0].assertIsDisplayed()
         saveScreenshot(rule.activity.window.decorView, name)
+    }
+
+    private fun show(state: () -> SettingsState) {
+        rule.setContent { ToxiTheme { SettingsScreen(state(), recording) } }
+        rule.waitForIdle()
     }
 
     private fun show(state: SettingsState, actions: SettingsActions = recording) {

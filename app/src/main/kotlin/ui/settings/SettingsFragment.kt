@@ -73,10 +73,7 @@ class SettingsFragment : Fragment() {
         onAccent = { if (vm.setAccent(it)) requireActivity().recreate() },
         onAppIcon = { if (vm.setAppIcon(it)) say(R.string.pref_app_icon_changed) },
         isCurrentPassword = { vm.isCurrentPassword(it) },
-        onPassword = {
-            vm.setPassword(it)
-            say(R.string.password_updated)
-        },
+        onPassword = { if (vm.setPassword(it)) say(R.string.password_updated) },
         // "Saved" is said from nospamSaved, once the profile is written.
         onNospam = { vm.setNospam(it) },
         onDisableScreenshots = { disable ->

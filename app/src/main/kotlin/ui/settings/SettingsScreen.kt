@@ -220,7 +220,9 @@ fun SettingsScreen(
     }
 
     val close = { overlay = Overlay.None }
-    when (overlay) {
+    // The dialogs that change Tox are not shown while it is being restarted; their rows are disabled then.
+    val changesTox = overlay == Overlay.Password || overlay == Overlay.Nospam
+    when (if (state.applying && changesTox) Overlay.None else overlay) {
         Overlay.None -> Unit
 
         Overlay.Password -> PasswordDialog(state.hasPassword, actions.isCurrentPassword, onDismiss = close) {
@@ -331,6 +333,8 @@ private fun PrivacySection(
             leading = { RowIcon(ToxiIcons.Key) },
             trailing = { RowIcon(ToxiIcons.ChevronRight) },
             onClick = onPassword,
+            // Not while Tox is being restarted: the password and the NoSpam are changed in the running Tox.
+            enabled = !state.applying,
         )
         ListRow(
             stringResource(R.string.pref_nospam),
@@ -342,7 +346,7 @@ private fun PrivacySection(
             leading = { RowIcon(ToxiIcons.Ban) },
             trailing = { RowIcon(ToxiIcons.ChevronRight) },
             onClick = onNospam,
-            enabled = state.nospam != null,
+            enabled = state.nospam != null && !state.applying,
         )
         SwitchRow(
             stringResource(R.string.pref_block_screenshots),
