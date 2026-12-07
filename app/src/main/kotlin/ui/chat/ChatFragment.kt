@@ -141,6 +141,7 @@ class ChatFragment : Fragment() {
                     canAttach = contact != null && contact?.connectionStatus != ConnectionStatus.None,
                     preparingFiles = preparing,
                     uncleanable = uncleanable.map { it.displayName },
+                    wakeOffer = contact?.pushUrlOffered != null,
                 ),
                 input = viewModel.input,
                 actions = actions,

@@ -19,4 +19,7 @@
     <string name="wake_declined_intro">Du hast diese Adresse von %1$s abgelehnt. Toxi ruft sie nicht auf und fragt nicht wieder, wenn %1$s sie erneut schickt:</string>
     <string name="wake_declined_consequence">Mit „Wieder fragen“ fragt Toxi dich, wenn %1$s diese Adresse das nächste Mal schickt. Aufgerufen wird sie erst nach deiner Zustimmung.</string>
     <string name="wake_ask_again">Wieder fragen</string>
+
+    <string name="wake_offer_banner">%1$s bietet eine Aufweck-Adresse an – prüfe sie im Profil.</string>
+    <string name="wake_offer_review">Prüfen</string>
 </resources>

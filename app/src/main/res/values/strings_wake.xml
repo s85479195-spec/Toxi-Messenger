@@ -21,4 +21,8 @@
     <string name="wake_declined_intro">You declined this address of %1$s. Toxi does not call it and does not ask again when %1$s sends it again:</string>
     <string name="wake_declined_consequence">With “Ask again”, Toxi asks you the next time %1$s sends this address. It is not called before you agree.</string>
     <string name="wake_ask_again">Ask again</string>
+
+    <!-- Chat: a push address on offer, answered in the contact profile -->
+    <string name="wake_offer_banner">%1$s offers a wake-up address – review it in the profile.</string>
+    <string name="wake_offer_review">Review</string>
 </resources>

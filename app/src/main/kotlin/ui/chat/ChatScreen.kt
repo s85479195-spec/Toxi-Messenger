@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import im.toxi.app.R
 import im.toxi.app.truncated
 import im.toxi.app.ui.design.Avatar
+import im.toxi.app.ui.design.Banner
 import im.toxi.app.ui.design.DateSeparator
 import im.toxi.app.ui.design.EmptyState
 import im.toxi.app.ui.design.ListRow
@@ -141,6 +142,11 @@ data class ChatState(
     val preparingFiles: Int = 0,
     /** The names of picked files whose metadata cannot be removed: the user is asked whether to send them. */
     val uncleanable: List<String> = emptyList(),
+    /**
+     * The contact sent a push URL to be woken with and the user has not answered yet. The chat only points
+     * to the contact profile, where the address and what agreeing means are shown; it decides nothing.
+     */
+    val wakeOffer: Boolean = false,
 )
 
 /** What the user can do on the chat screen. */
@@ -219,6 +225,13 @@ fun ChatScreen(
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             if (state.callStartedAt != null) {
                 OngoingCallBar(state.name, state.callStartedAt, elapsedRealtime, actions.onCall, actions.onEndCall)
+            }
+            if (state.wakeOffer) {
+                Banner(
+                    stringResource(R.string.wake_offer_banner, state.name),
+                    icon = ToxiIcons.Bell,
+                    action = stringResource(R.string.wake_offer_review) to actions.onOpenProfile,
+                )
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val items = state.items
