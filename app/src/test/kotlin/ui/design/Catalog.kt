@@ -112,7 +112,7 @@ private fun ActionsPage() {
         PlainIconButton(painterResource(R.drawable.ic_attach_file), "Attach file", onClick = {})
         PlainIconButton(painterResource(R.drawable.ic_call), "Call", onClick = {}, tile = true)
         PrimaryIconButton(send, "Send", onClick = {}, enabled = false)
-        PlainIconButton(painterResource(R.drawable.ic_mic), "Microphone", onClick = {}, enabled = false)
+        PlainIconButton(painterResource(R.drawable.ic_tx_mic), "Microphone", onClick = {}, enabled = false)
     }
     Caption("Switch, checkbox, radio button: on, off, disabled")
     Line {

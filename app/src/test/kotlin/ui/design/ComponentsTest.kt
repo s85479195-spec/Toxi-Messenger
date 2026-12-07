@@ -145,7 +145,7 @@ class ComponentsTest {
                 PlainIconButton(painterResource(R.drawable.ic_attach_file), "Attach file", { attached++ })
                 PlainIconButton(painterResource(R.drawable.ic_call), "Call", {}, tile = true)
                 PrimaryIconButton(painterResource(R.drawable.ic_send), "Send later", { off++ }, enabled = false)
-                PlainIconButton(painterResource(R.drawable.ic_mic), "Record", { off++ }, enabled = false)
+                PlainIconButton(painterResource(R.drawable.ic_tx_mic), "Record", { off++ }, enabled = false)
             }
         }
         for (name in listOf("Send", "Attach file", "Call", "Send later", "Record")) {
