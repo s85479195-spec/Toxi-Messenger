@@ -98,6 +98,8 @@ open class Tox @Inject constructor(
         old?.close()
     }
 
+    // Replaced by switchNetwork while other threads call into it.
+    @Volatile
     private lateinit var tox: ToxWrapper
     private lateinit var listener: ToxEventListener
     private lateinit var avListener: ToxAvEventListener
