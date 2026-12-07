@@ -30,37 +30,48 @@ import kotlin.concurrent.thread
 private val PASSWORD = "test-only".toCharArray()
 
 /**
- * A certificate for 127.0.0.1 made for this test run by the JDK's keytool, and TLS contexts for a server
- * that presents it and a client that trusts it (and nothing else). Nothing of it is stored in the
+ * Certificates made for this test run by the JDK's keytool, and TLS contexts: [server] presents one for
+ * `localhost` (and 127.0.0.1), [wrongHostServer] one for `wrong.example`; [client] trusts both and nothing
+ * else, so that a wrong host name is the only thing wrong with the second. Nothing of it is stored in the
  * repository.
  */
 object TestTls {
-    private val keyStore: KeyStore by lazy {
-        val file = File(Files.createTempDirectory("wake-tls").toFile(), "server.p12")
+    private fun keyStore(alias: String, names: String): KeyStore {
+        val dir = Files.createTempDirectory("wake-tls").toFile()
+        val file = File(dir, "$alias.p12")
         val keytool = File(System.getProperty("java.home"), "bin/keytool")
         val process = ProcessBuilder(
-            keytool.path, "-genkeypair", "-alias", "server", "-keyalg", "EC", "-groupname", "secp256r1",
-            "-dname", "CN=127.0.0.1", "-ext", "SAN=ip:127.0.0.1", "-validity", "2",
+            keytool.path, "-genkeypair", "-alias", alias, "-keyalg", "EC", "-groupname", "secp256r1",
+            "-dname", "CN=$alias", "-ext", "SAN=$names", "-validity", "2",
             "-keystore", file.path, "-storetype", "PKCS12", "-storepass", String(PASSWORD), "-noprompt",
         ).redirectErrorStream(true).start()
         val output = process.inputStream.bufferedReader().readText()
         check(process.waitFor(60, TimeUnit.SECONDS) && process.exitValue() == 0) { "keytool failed: $output" }
-        KeyStore.getInstance("PKCS12").apply { file.inputStream().use { load(it, PASSWORD) } }.also {
-            file.parentFile?.deleteRecursively()
+        return KeyStore.getInstance("PKCS12").apply { file.inputStream().use { load(it, PASSWORD) } }.also {
+            dir.deleteRecursively()
         }
     }
 
-    val server: SSLContext by lazy {
+    private val localhost by lazy { keyStore("localhost", "dns:localhost,ip:127.0.0.1") }
+    private val wrongHost by lazy { keyStore("wrong", "dns:wrong.example") }
+
+    private fun serverContext(keyStore: KeyStore): SSLContext {
         val keys = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply {
             init(keyStore, PASSWORD)
         }
-        SSLContext.getInstance("TLS").apply { init(keys.keyManagers, null, null) }
+        return SSLContext.getInstance("TLS").apply { init(keys.keyManagers, null, null) }
     }
 
+    val server: SSLContext by lazy { serverContext(localhost) }
+    val wrongHostServer: SSLContext by lazy { serverContext(wrongHost) }
+
     val client: SSLContext by lazy {
-        val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply {
-            init(keyStore)
+        val trusted = KeyStore.getInstance("PKCS12").apply {
+            load(null, null)
+            setCertificateEntry("localhost", localhost.getCertificate("localhost"))
+            setCertificateEntry("wrong", wrongHost.getCertificate("wrong"))
         }
+        val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(trusted) }
         SSLContext.getInstance("TLS").apply { init(null, trust.trustManagers, null) }
     }
 }
@@ -69,23 +80,23 @@ object TestTls {
 data class SeenRequest(val method: String, val target: String, val headers: Map<String, String>, val body: String)
 
 /**
- * An HTTPS server on 127.0.0.1 (or plain HTTP with [tls] false) that writes down every request and
- * answers by path: `/moved` with a redirect to `/elsewhere`, `/error` with 500, `/big` with 1 MiB, and
- * everything else with 200.
+ * An HTTPS server on 127.0.0.1, called by the name `localhost` (or plain HTTP with [tls] false), that writes
+ * down every request and answers by path: `/moved` with a redirect to `/elsewhere`, `/error` with 500, `/big`
+ * with 1 MiB, and everything else with 200. [context] decides which certificate it shows.
  */
-class RecordingServer(tls: Boolean = true) : Closeable {
+class RecordingServer(tls: Boolean = true, context: SSLContext = TestTls.server) : Closeable {
     val requests = CopyOnWriteArrayList<SeenRequest>()
 
     private val server: HttpServer = if (tls) {
         HttpsServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
-            httpsConfigurator = HttpsConfigurator(TestTls.server)
+            httpsConfigurator = HttpsConfigurator(context)
         }
     } else {
         HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
     }
 
     val port: Int get() = server.address.port
-    val base = "${if (tls) "https" else "http"}://127.0.0.1"
+    val base = "${if (tls) "https" else "http"}://localhost"
 
     init {
         server.createContext("/") { exchange ->
@@ -133,47 +144,84 @@ class RecordingServer(tls: Boolean = true) : Closeable {
 }
 
 /**
- * A TLS server that takes one request and then answers so slowly that only a deadline ends the reading:
- * one byte of a long body every 100 ms.
+ * A TLS server (certificate for `localhost`) that reads the head and body of one request at a time, writes
+ * the head down, and lets [answer] write whatever it likes: for answers a proper HTTP server does not give.
  */
-class DrippingServer : Closeable {
-    private val socket = TestTls.server.serverSocketFactory.createServerSocket(0, 1, InetAddress.getLoopbackAddress())
+class RawTlsServer(private val answer: (InputStream, OutputStream) -> Unit) : Closeable {
+    private val socket = TestTls.server.serverSocketFactory.createServerSocket(0, 5, InetAddress.getLoopbackAddress())
     val port: Int get() = socket.localPort
 
+    /** The head of each request, lines separated by CRLF. */
+    val heads = CopyOnWriteArrayList<String>()
+
     init {
-        thread(isDaemon = true, name = "dripping-server") {
-            try {
-                socket.accept().use { client ->
-                    val input = BufferedInputStream(client.getInputStream())
-                    readHead(input)
-                    input.readNBytes(WAKE_BODY.length)
-                    val out = client.getOutputStream()
-                    out.write("HTTP/1.1 200 OK\r\nContent-Length: 100000\r\n\r\n".toByteArray())
-                    out.flush()
-                    while (true) {
-                        out.write('.'.code)
-                        out.flush()
-                        Thread.sleep(100)
+        thread(isDaemon = true, name = "raw-tls-server") {
+            while (!socket.isClosed) {
+                val client = try {
+                    socket.accept()
+                } catch (_: Exception) {
+                    break
+                }
+                thread(isDaemon = true) {
+                    try {
+                        client.use {
+                            val input = BufferedInputStream(it.getInputStream())
+                            heads += readHead(input)
+                            input.readNBytes(WAKE_BODY.length)
+                            answer(input, it.getOutputStream())
+                        }
+                    } catch (_: Exception) {
+                        // The client hung up.
                     }
                 }
-            } catch (_: Exception) {
-                // The client hung up.
             }
         }
     }
 
     override fun close() = socket.close()
+
+    companion object {
+        /** The status, then one byte of a long body every 100 ms: only a deadline ends the reading. */
+        fun dripping() = RawTlsServer { _, out ->
+            out.write("HTTP/1.1 200 OK\r\nContent-Length: 100000\r\n\r\n".toByteArray())
+            out.flush()
+            while (true) {
+                out.write('.'.code)
+                out.flush()
+                Thread.sleep(100)
+            }
+        }
+
+        /** Never answers; waits until the client hangs up. */
+        fun silent() = RawTlsServer { input, _ -> while (input.read() >= 0) Unit }
+
+        /** Answers with [text] as it is, and hangs up. */
+        fun answering(text: String) = RawTlsServer { _, out ->
+            out.write(text.toByteArray())
+            out.flush()
+        }
+
+        /** Answers with [text] and keeps the connection open until the client hangs up (ignores `Connection: close`). */
+        fun answeringAndStaying(text: String) = RawTlsServer { input, out ->
+            out.write(text.toByteArray())
+            out.flush()
+            while (input.read() >= 0) Unit
+        }
+    }
 }
 
 /**
- * A proxy on 127.0.0.1 that tunnels each connection to where the client asks: an HTTP proxy that takes
- * `CONNECT host:port`, or a SOCKS5 proxy. It writes down what it was asked for.
+ * A proxy on 127.0.0.1 that tunnels each connection to where the client asks, resolving names itself: an HTTP
+ * proxy that takes `CONNECT host:port`, or a SOCKS5 proxy. It writes down what it was asked for.
  */
 class TunnelProxy(private val socks: Boolean) : Closeable {
     private val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
     val port: Int get() = server.localPort
 
-    /** "CONNECT 127.0.0.1:443 HTTP/1.1" for HTTP, "SOCKS5 127.0.0.1:443" for SOCKS. */
+    /**
+     * "CONNECT localhost:443 HTTP/1.1" for HTTP; for SOCKS the address type and the address, e.g.
+     * "SOCKS5 name localhost:443" (type 3, a name the proxy resolves) or "SOCKS5 IPv4 127.0.0.1:443".
+     */
     val asked = CopyOnWriteArrayList<String>()
 
     init {
@@ -200,7 +248,7 @@ class TunnelProxy(private val socks: Boolean) : Closeable {
                 write("HTTP/1.1 200 Connection established\r\n\r\n".toByteArray())
                 flush()
             }
-            pipe(input, client.getOutputStream(), target)
+            pipe(input, client, target)
         }
     }
 
@@ -213,25 +261,27 @@ class TunnelProxy(private val socks: Boolean) : Closeable {
         out.flush()
         check(input.readUnsignedByte() == 5 && input.readUnsignedByte() == 1)
         input.readUnsignedByte()
-        val host = when (input.readUnsignedByte()) {
-            1 -> InetAddress.getByAddress(input.readNBytes(4)).hostAddress
-            3 -> String(input.readNBytes(input.readUnsignedByte()))
-            4 -> InetAddress.getByAddress(input.readNBytes(16)).hostAddress
+        val (type, host) = when (input.readUnsignedByte()) {
+            1 -> "IPv4" to InetAddress.getByAddress(input.readNBytes(4)).hostAddress
+            3 -> "name" to String(input.readNBytes(input.readUnsignedByte()))
+            4 -> "IPv6" to InetAddress.getByAddress(input.readNBytes(16)).hostAddress
             else -> error("bad address type")
         }
         val port = input.readUnsignedShort()
-        asked += "SOCKS5 $host:$port"
+        asked += "SOCKS5 $type $host:$port"
         Socket(host, port).use { target ->
             out.write(byteArrayOf(5, 0, 0, 1, 0, 0, 0, 0, 0, 0))
             out.flush()
-            pipe(input, out, target)
+            pipe(input, client, target)
         }
     }
 
-    private fun pipe(fromClient: InputStream, toClient: OutputStream, target: Socket) {
+    /** Copies both ways; when the server hangs up, the client is told so (half close), as a real proxy does. */
+    private fun pipe(fromClient: InputStream, client: Socket, target: Socket) {
         val back = thread(isDaemon = true) {
             try {
-                target.getInputStream().copyTo(toClient)
+                target.getInputStream().copyTo(client.getOutputStream())
+                client.shutdownOutput()
             } catch (_: Exception) {
                 // Either side closed.
             }
