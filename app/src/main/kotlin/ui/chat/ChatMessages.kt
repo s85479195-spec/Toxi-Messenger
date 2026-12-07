@@ -245,6 +245,8 @@ class TransferActions(
     val onReject: (transferId: Int) -> Unit = {},
     val onOpen: (transferId: Int) -> Unit = {},
     val loadImage: ImageLoader = { _, _ -> null },
+    /** The picture [loadImage] would return, if it is at hand without loading; it is then shown at once. */
+    val cachedImage: (location: String, widthPx: Int) -> ImageBitmap? = { _, _ -> null },
 )
 
 /**
@@ -308,7 +310,7 @@ fun TransferMessage(
                     .semantics { if (own != null) stateDescription = own },
             ) {
                 Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                    if (item.preview) Preview(item, actions.loadImage, aspectRatios)
+                    if (item.preview) Preview(item, actions, aspectRatios)
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
                         verticalAlignment = Alignment.CenterVertically,
@@ -367,11 +369,11 @@ fun TransferMessage(
 
 /** The picture of an image transfer, as wide as the row. Nothing is drawn until it is loaded, or if it cannot be. */
 @Composable
-private fun Preview(item: TransferItem, loadImage: ImageLoader, aspectRatios: SnapshotStateMap<Long, Float>) {
+private fun Preview(item: TransferItem, actions: TransferActions, aspectRatios: SnapshotStateMap<Long, Float>) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val widthPx = with(LocalDensity.current) { maxWidth.roundToPx() }
-        val image by produceState<ImageBitmap?>(null, item.location, widthPx) {
-            value = loadImage(item.location, widthPx)
+        val image by produceState(actions.cachedImage(item.location, widthPx), item.location, widthPx) {
+            value = actions.loadImage(item.location, widthPx)
             value?.let { if (it.height > 0) aspectRatios[item.key] = it.width.toFloat() / it.height }
         }
         val ratio = aspectRatios[item.key]
@@ -388,7 +390,7 @@ private fun Preview(item: TransferItem, loadImage: ImageLoader, aspectRatios: Sn
                     .clip(MaterialTheme.shapes.small),
             )
         } else if (ratio != null) {
-            // Loaded before and scrolled back in: keep the place while the picture comes from the cache.
+            // Loaded before and scrolled back in, but no longer cached: keep the place while it is decoded again.
             Box(Modifier.fillMaxWidth().aspectRatio(ratio))
         }
     }

@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
@@ -285,6 +286,11 @@ class SettingsScreenTest {
     @Config(qualifiers = "+night")
     fun `changing the password needs the current one and the new one twice`() {
         show(defaults.copy(hasPassword = true))
+        // The password protects the profile file and nothing else, and the screen says so.
+        rule.onNodeWithText(
+            "Encrypts your Tox profile file on this device: your keys, name and contact list. Toxi asks for the " +
+                "password when it starts. Messages and received files on this device are not encrypted by Toxi.",
+        ).assertExists()
         rule.onNodeWithText("Change password").performScrollTo().performClick()
 
         rule.onNodeWithText("Current password").performTextInput("wrong")
@@ -315,7 +321,10 @@ class SettingsScreenTest {
 
         rule.onNodeWithText("Remove password").assertIsNotEnabled()
         rule.onNodeWithText("Current password").performTextInput("old")
-        rule.onNodeWithText("Without a password your profile is stored unencrypted on this device.").assertIsDisplayed()
+        rule.onNodeWithText(
+            "Without a password your Tox profile file (your keys, name and contact list) is stored unencrypted on " +
+                "this device.",
+        ).assertIsDisplayed()
         saveScreenshot(checkNotNull(ShadowDialog.getLatestDialog().window).decorView, "settings-password-remove-light")
         rule.onNodeWithText("Remove password").assertIsEnabled().performClick()
 
@@ -325,7 +334,11 @@ class SettingsScreenTest {
     @Test
     fun `without a password one is set by typing it twice`() {
         show(defaults.copy(hasPassword = false), recording.copy(isCurrentPassword = { it.isEmpty() }))
-        rule.onNodeWithText("No password: your profile is stored unencrypted on this device.").assertExists()
+        // What a password would and would not protect is said before one is set.
+        rule.onNodeWithText(
+            "No password: your Tox profile file (your keys, name and contact list) is stored unencrypted on this " +
+                "device. A password would encrypt that file only, not your messages or received files.",
+        ).assertExists()
         rule.onNodeWithText("Set password").performScrollTo().performClick()
 
         rule.onNodeWithText("Current password").assertDoesNotExist()
@@ -411,9 +424,37 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `while Tox restarts the screen says so`() {
+    fun `while Tox restarts the screen says so wherever it is scrolled to`() {
         show(defaults.copy(applying = true))
         rule.onNodeWithText("Reconnecting with the new network settings…").assertIsDisplayed()
+
+        // Where the user is after changing the network settings, which cause the restart.
+        rule.onNodeWithText("UDP enabled").performScrollTo()
+        rule.onNodeWithText("Version").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Reconnecting with the new network settings…").assertIsDisplayed()
+        rule.onNodeWithText("Appearance").assertIsNotDisplayed()
+    }
+
+    @Test
+    fun `while Tox restarts the password and the NoSpam cannot be changed`() {
+        var state by mutableStateOf(defaults)
+        show { state }
+        rule.onNodeWithText("NoSpam").performScrollTo().performClick()
+        rule.onNodeWithText("Save").assertExists()
+
+        state = defaults.copy(applying = true)
+        rule.waitForIdle()
+        // The dialog that was open is gone with the restart.
+        rule.onNodeWithText("Save").assertDoesNotExist()
+        rule.onNodeWithText(
+            "NoSpam",
+        ).assertIsNotEnabled().assertTextContains("12AB34CD", substring = true).performClick()
+        rule.onNodeWithText("Set password").assertIsNotEnabled().performClick()
+        rule.onNodeWithText("Save").assertDoesNotExist()
+        rule.onNodeWithText("New password").assertDoesNotExist()
+        rule.onNodeWithText("Disabled due to an error starting Tox").assertDoesNotExist()
+        // Settings that have nothing to do with Tox stay usable.
+        rule.onNodeWithText("Block screenshots of Toxi").assertIsEnabled()
     }
 
     @Test
@@ -474,6 +515,11 @@ class SettingsScreenTest {
         rule.waitForIdle()
         rule.onAllNodesWithText("Settings")[0].assertIsDisplayed()
         saveScreenshot(rule.activity.window.decorView, name)
+    }
+
+    private fun show(state: () -> SettingsState) {
+        rule.setContent { ToxiTheme { SettingsScreen(state(), recording) } }
+        rule.waitForIdle()
     }
 
     private fun show(state: SettingsState, actions: SettingsActions = recording) {

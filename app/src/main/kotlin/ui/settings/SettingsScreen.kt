@@ -5,6 +5,8 @@ package im.toxi.app.ui.settings
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -36,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -156,60 +159,70 @@ fun SettingsScreen(
         onBack = actions.onBack,
         snackbarState = snackbarState,
     ) { padding ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Column(
-                Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(padding)
-                    .padding(bottom = Spacing.xl)
-                    .widthIn(max = 600.dp)
-                    .fillMaxWidth(),
-            ) {
-                if (state.applying) Banner(stringResource(R.string.settings_applying), icon = ToxiIcons.Refresh)
-                AppearanceSection(state, actions)
-                PrivacySection(state, actions, onPassword = { overlay = Overlay.Password }) {
-                    overlay = Overlay.Nospam
-                }
-                ChatsSection(state, actions) { overlay = Overlay.FtAutoAccept }
-                Section(stringResource(R.string.settings_section_calls)) {
-                    SwitchRow(
-                        stringResource(R.string.pref_confirm_calling),
-                        state.confirmCalling,
-                        actions.onConfirmCalling,
-                        supporting = stringResource(R.string.settings_confirm_call_hint),
-                        leading = { RowIcon(ToxiIcons.Phone) },
-                    )
-                }
-                Section(stringResource(R.string.pref_heading_general)) {
-                    SwitchRow(
-                        stringResource(R.string.pref_run_at_startup),
-                        state.runAtStartup,
-                        actions.onRunAtStartup,
-                        supporting = stringResource(R.string.settings_run_at_boot_hint),
-                        leading = { RowIcon(ToxiIcons.Play) },
-                    )
-                    SwitchRow(
-                        stringResource(R.string.pref_confirm_quitting),
-                        state.confirmQuitting,
-                        actions.onConfirmQuitting,
-                        supporting = stringResource(R.string.settings_confirm_quit_hint),
-                        leading = { RowIcon(ToxiIcons.LogOut) },
-                    )
-                }
-                NetworkSection(state, actions) { overlay = Overlay.ProxyType }
-                Section(stringResource(R.string.settings_section_about)) {
-                    ListRow(
-                        stringResource(R.string.settings_version),
-                        supporting = state.version,
-                        leading = { RowIcon(ToxiIcons.Info) },
-                    )
+        // The notice of the restart stands above the scrolling settings, not in them: the network settings
+        // that cause it are at the far end, and that is where the user is when it shows.
+        val direction = LocalLayoutDirection.current
+        Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
+            if (state.applying) Banner(stringResource(R.string.settings_applying), icon = ToxiIcons.Refresh)
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            start = padding.calculateStartPadding(direction),
+                            end = padding.calculateEndPadding(direction),
+                            bottom = padding.calculateBottomPadding() + Spacing.xl,
+                        )
+                        .widthIn(max = 600.dp)
+                        .fillMaxWidth(),
+                ) {
+                    AppearanceSection(state, actions)
+                    PrivacySection(state, actions, onPassword = { overlay = Overlay.Password }) {
+                        overlay = Overlay.Nospam
+                    }
+                    ChatsSection(state, actions) { overlay = Overlay.FtAutoAccept }
+                    Section(stringResource(R.string.settings_section_calls)) {
+                        SwitchRow(
+                            stringResource(R.string.pref_confirm_calling),
+                            state.confirmCalling,
+                            actions.onConfirmCalling,
+                            supporting = stringResource(R.string.settings_confirm_call_hint),
+                            leading = { RowIcon(ToxiIcons.Phone) },
+                        )
+                    }
+                    Section(stringResource(R.string.pref_heading_general)) {
+                        SwitchRow(
+                            stringResource(R.string.pref_run_at_startup),
+                            state.runAtStartup,
+                            actions.onRunAtStartup,
+                            supporting = stringResource(R.string.settings_run_at_boot_hint),
+                            leading = { RowIcon(ToxiIcons.Play) },
+                        )
+                        SwitchRow(
+                            stringResource(R.string.pref_confirm_quitting),
+                            state.confirmQuitting,
+                            actions.onConfirmQuitting,
+                            supporting = stringResource(R.string.settings_confirm_quit_hint),
+                            leading = { RowIcon(ToxiIcons.LogOut) },
+                        )
+                    }
+                    NetworkSection(state, actions) { overlay = Overlay.ProxyType }
+                    Section(stringResource(R.string.settings_section_about)) {
+                        ListRow(
+                            stringResource(R.string.settings_version),
+                            supporting = state.version,
+                            leading = { RowIcon(ToxiIcons.Info) },
+                        )
+                    }
                 }
             }
         }
     }
 
     val close = { overlay = Overlay.None }
-    when (overlay) {
+    // The dialogs that change Tox are not shown while it is being restarted; their rows are disabled then.
+    val changesTox = overlay == Overlay.Password || overlay == Overlay.Nospam
+    when (if (state.applying && changesTox) Overlay.None else overlay) {
         Overlay.None -> Unit
 
         Overlay.Password -> PasswordDialog(state.hasPassword, actions.isCurrentPassword, onDismiss = close) {
@@ -320,6 +333,8 @@ private fun PrivacySection(
             leading = { RowIcon(ToxiIcons.Key) },
             trailing = { RowIcon(ToxiIcons.ChevronRight) },
             onClick = onPassword,
+            // Not while Tox is being restarted: the password and the NoSpam are changed in the running Tox.
+            enabled = !state.applying,
         )
         ListRow(
             stringResource(R.string.pref_nospam),
@@ -331,7 +346,7 @@ private fun PrivacySection(
             leading = { RowIcon(ToxiIcons.Ban) },
             trailing = { RowIcon(ToxiIcons.ChevronRight) },
             onClick = onNospam,
-            enabled = state.nospam != null,
+            enabled = state.nospam != null && !state.applying,
         )
         SwitchRow(
             stringResource(R.string.pref_block_screenshots),

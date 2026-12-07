@@ -19,7 +19,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,7 +39,6 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
-import com.squareup.picasso.Picasso
 import im.toxi.app.BuildConfig
 import im.toxi.app.R
 import im.toxi.app.requireStringArg
@@ -154,10 +152,7 @@ class ChatFragment : Fragment() {
                 return@observe
             }
 
-            if (contact.draftMessage.isNotEmpty() && viewModel.input.text.isEmpty()) {
-                viewModel.input.setTextAndPlaceCursorAtEnd(contact.draftMessage)
-                viewModel.clearDraft()
-            }
+            viewModel.restoreDraft(contact)
         }
     }
 
@@ -218,7 +213,8 @@ class ChatFragment : Fragment() {
             onAccept = { viewModel.acceptFt(it) },
             onReject = { viewModel.rejectFt(it) },
             onOpen = ::openTransfer,
-            loadImage = ::loadPreview,
+            loadImage = viewModel::preview,
+            cachedImage = viewModel::cachedPreview,
         ),
     )
 
@@ -269,16 +265,6 @@ class ChatFragment : Fragment() {
                     Toast.LENGTH_LONG,
                 ).show()
             }
-        }
-    }
-
-    /** The picture of an image transfer, scaled down to the width it is shown at. */
-    private suspend fun loadPreview(location: String, widthPx: Int): ImageBitmap? = withContext(Dispatchers.IO) {
-        try {
-            Picasso.get().load(location).resize(widthPx, 0).onlyScaleDown().get()?.asImageBitmap()
-        } catch (e: Exception) {
-            Log.w(TAG, "No preview: $e")
-            null
         }
     }
 
