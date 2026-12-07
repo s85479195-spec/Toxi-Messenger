@@ -133,6 +133,7 @@ class ContactListFragment : Fragment() {
 
     override fun onStart() {
         super.onStart()
+        viewModel.recheckVpn()
         if (viewModel.isToxRunning()) return
         when (val status = viewModel.tryLoadTox(null)) {
             ToxSaveStatus.BadProxyHost, ToxSaveStatus.BadProxyPort,
