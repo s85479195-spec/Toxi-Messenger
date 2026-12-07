@@ -1,0 +1,207 @@
+// SPDX-FileCopyrightText: 2026 Toxi contributors
+// SPDX-License-Identifier: GPL-3.0-only
+
+package im.toxi.app.ui.settings
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import im.toxi.app.ui.TestGraph
+import im.toxi.app.ui.awaitUntil
+import im.toxi.domain.tox.BootstrapNodeJsonParser
+import im.toxi.domain.tox.ProxyType
+import im.toxi.domain.tox.SaveOptions
+import im.toxi.domain.tox.ToxAvEventListener
+import im.toxi.domain.tox.ToxEventListener
+import im.toxi.domain.tox.ToxWrapper
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.runner.RunWith
+import org.robolectric.annotation.GraphicsMode
+
+private const val NEW_NOSPAM = 0x1234ABCD
+
+/**
+ * The view model of the settings over the real settings, the real [im.toxi.domain.tox.Tox] (on toxcore
+ * for the build machine where a test needs it running) and a save manager that records what is written.
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class SettingsViewModelTest {
+    private lateinit var graph: TestGraph
+    private val jobs = mutableListOf<Job>()
+
+    @BeforeTest
+    fun setUp() {
+        graph = TestGraph()
+    }
+
+    @AfterTest
+    fun tearDown() {
+        jobs.forEach { it.cancel() }
+        graph.close()
+    }
+
+    private fun viewModel() = graph.run {
+        SettingsViewModel(
+            context,
+            context.contentResolver,
+            settings,
+            toxStarter,
+            tox,
+            BootstrapNodeJsonParser(),
+            nodeRegistry,
+        )
+    }
+
+    /** The NoSpam in a profile as it was written. */
+    private fun nospamIn(saveData: ByteArray): Int {
+        val options = SaveOptions(saveData, udpEnabled = false, ProxyType.None, "", 0, ipv6Enabled = false)
+        val wrapper = ToxWrapper(ToxEventListener(), ToxAvEventListener(), options)
+        return try {
+            wrapper.getNospam()
+        } finally {
+            wrapper.stop()
+        }
+    }
+
+    private fun countSaved(vm: SettingsViewModel): AtomicInteger {
+        val count = AtomicInteger()
+        jobs += CoroutineScope(Dispatchers.Unconfined).launch { vm.nospamSaved.collect { count.incrementAndGet() } }
+        return count
+    }
+
+    @Test
+    fun `a change updates its own value without reading the other settings again`() {
+        val vm = viewModel()
+        assertTrue(vm.state.confirmQuitting)
+
+        // Changed behind the view model: only a full read of the settings would bring it into the state.
+        graph.settings.confirmQuitting = false
+        vm.setAutoAwaySeconds(42)
+        vm.setProxyAddress("localhost")
+        vm.setConfirmCalling(false)
+
+        assertEquals(42, vm.state.autoAwaySeconds)
+        assertEquals("localhost", vm.state.proxyAddress)
+        assertFalse(vm.state.confirmCalling)
+        assertTrue(vm.state.confirmQuitting, "the settings were read again")
+        assertEquals(42, graph.settings.autoAwaySeconds)
+        assertEquals("localhost", graph.settings.proxyAddress)
+        assertFalse(graph.settings.confirmCalling)
+    }
+
+    @Test
+    fun `every switch and choice reaches the settings and the state`() {
+        val vm = viewModel()
+
+        vm.setTheme(1)
+        vm.setAutoAwayEnabled(true)
+        vm.setRunAtStartup(true)
+        vm.setConfirmQuitting(false)
+        vm.setDisableScreenshots(true)
+        vm.setUdpEnabled(true)
+
+        assertEquals(1, vm.state.theme)
+        assertTrue(vm.state.autoAwayEnabled && graph.settings.autoAwayEnabled)
+        assertTrue(vm.state.runAtStartup && graph.settings.runAtStartup)
+        assertFalse(vm.state.confirmQuitting || graph.settings.confirmQuitting)
+        assertTrue(vm.state.disableScreenshots && graph.settings.disableScreenshots)
+        assertTrue(vm.state.udpEnabled && graph.settings.udpEnabled)
+        assertEquals(vm.state, viewModel().state.copy(proxyStatus = vm.state.proxyStatus))
+    }
+
+    @Test
+    fun `a proxy turns UDP off, when it is chosen and when the screen opens`() {
+        graph.settings.udpEnabled = true
+        val vm = viewModel()
+        assertTrue(vm.state.udpEnabled)
+
+        vm.setProxyType(ProxyType.SOCKS5)
+        assertEquals(ProxyType.SOCKS5, vm.state.proxyType)
+        assertFalse(vm.state.udpEnabled)
+        assertFalse(graph.settings.udpEnabled)
+
+        graph.settings.udpEnabled = true
+        assertFalse(viewModel().state.udpEnabled)
+        assertFalse(graph.settings.udpEnabled)
+    }
+
+    @Test
+    fun `leaving without a change to the network closes the screen at once`() {
+        val vm = viewModel()
+        vm.setConfirmCalling(false)
+
+        vm.commit()
+
+        assertEquals(true, vm.committed.value)
+        assertFalse(vm.state.applying)
+    }
+
+    @Test
+    fun `without Tox the NoSpam is not offered`() {
+        assertNull(viewModel().state.nospam)
+    }
+
+    @Test
+    fun `saved is only said once the profile with the new NoSpam is written`() {
+        graph.startTox()
+        val vm = viewModel()
+        val saved = countSaved(vm)
+        val old = graph.tox.nospam
+        assertEquals(old, vm.state.nospam)
+        assertNotEquals(NEW_NOSPAM, old)
+        val savesBefore = graph.saveManager.saves.size
+
+        vm.setNospam(NEW_NOSPAM)
+
+        awaitUntil("saved to be said") { saved.get() > 0 }
+        assertTrue(graph.saveManager.saves.size > savesBefore, "nothing was written before Saved was said")
+        assertEquals(NEW_NOSPAM, nospamIn(graph.saveManager.saves.last()))
+        assertEquals(NEW_NOSPAM, vm.state.nospam)
+        assertEquals(1, saved.get())
+    }
+
+    @Test
+    fun `while Tox restarts nothing is changed in it and the screen closes when it is back`() {
+        graph.startTox()
+        val vm = viewModel()
+        val saved = countSaved(vm)
+        val nospam = graph.tox.nospam
+
+        vm.setUdpEnabled(true)
+        vm.commit()
+        assertTrue(vm.state.applying)
+        assertEquals(false, vm.committed.value)
+
+        // Nothing stops Tox in this test until further down, so this is the time of the restart.
+        vm.setNospam(NEW_NOSPAM)
+        assertFalse(vm.setPassword("secret"))
+        vm.setConfirmCalling(false)
+        vm.commit()
+        awaitUntil("the switch to be stored") { !graph.settings.confirmCalling }
+
+        assertEquals(nospam, graph.tox.nospam)
+        assertNull(graph.tox.password)
+        assertEquals(nospam, vm.state.nospam, "the NoSpam row must not turn into the error of a failed start")
+        assertFalse(vm.state.hasPassword)
+        assertTrue(vm.state.applying)
+        assertEquals(false, vm.committed.value)
+        assertEquals(0, saved.get())
+
+        // What the service does when it is stopped.
+        runBlocking { graph.tox.stop().join() }
+        awaitUntil("the screen to be closed") { vm.committed.value == true }
+        assertEquals(emptyList(), graph.failures.toList())
+    }
+}

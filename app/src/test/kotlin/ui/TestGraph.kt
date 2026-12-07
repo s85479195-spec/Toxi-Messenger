@@ -1,0 +1,168 @@
+// SPDX-FileCopyrightText: 2026 Toxi contributors
+// SPDX-License-Identifier: GPL-3.0-only
+
+package im.toxi.app.ui
+
+import android.content.Context
+import android.os.Looper
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import im.toxi.app.settings.Settings
+import im.toxi.app.tox.EventListenerCallbacks
+import im.toxi.app.tox.ToxStarter
+import im.toxi.core.db.Database
+import im.toxi.core.repository.ContactRepository
+import im.toxi.core.repository.FileTransferRepository
+import im.toxi.core.repository.FriendRequestRepository
+import im.toxi.core.repository.MessageRepository
+import im.toxi.core.repository.UserRepository
+import im.toxi.core.vo.PublicKey
+import im.toxi.domain.feature.CallManager
+import im.toxi.domain.feature.ChatManager
+import im.toxi.domain.feature.ContactManager
+import im.toxi.domain.feature.ExportManager
+import im.toxi.domain.feature.FileTransferManager
+import im.toxi.domain.feature.UserManager
+import im.toxi.domain.tox.BootstrapNode
+import im.toxi.domain.tox.BootstrapNodeRegistry
+import im.toxi.domain.tox.ProxyType
+import im.toxi.domain.tox.SaveManager
+import im.toxi.domain.tox.SaveOptions
+import im.toxi.domain.tox.Tox
+import im.toxi.domain.tox.ToxAvEventListener
+import im.toxi.domain.tox.ToxEventListener
+import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
+import org.robolectric.Shadows.shadowOf
+
+private const val POLL_MS = 10L
+private const val TIMEOUT_MS = 20_000L
+
+/** The profiles that were written, newest last, in place of files. */
+class RecordingSaveManager : SaveManager {
+    private val current = ConcurrentHashMap<String, ByteArray>()
+    val saves = CopyOnWriteArrayList<ByteArray>()
+
+    override fun list(): List<String> = current.keys.toList()
+
+    override fun save(pk: PublicKey, saveData: ByteArray) {
+        current[pk.string()] = saveData
+        saves += saveData
+    }
+
+    override fun load(pk: PublicKey): ByteArray? = current[pk.string()]
+}
+
+/**
+ * The real classes behind the view models, wired by hand the way Dagger wires them in the app, over a
+ * database in memory. Nothing is faked but the two interfaces at the edge: where profiles are written
+ * ([saveManager]) and the bootstrap nodes (none, so that Tox stays off the network).
+ *
+ * What fails in a coroutine of the app's scope ends up in [failures] instead of ending the process.
+ */
+class TestGraph {
+    val context: Context = ApplicationProvider.getApplicationContext()
+    val failures = CopyOnWriteArrayList<Throwable>()
+    val scope = CoroutineScope(
+        Dispatchers.Default + SupervisorJob() + CoroutineExceptionHandler { _, e -> failures += e },
+    )
+    val db: Database = Room.inMemoryDatabaseBuilder(context, Database::class.java).allowMainThreadQueries().build()
+    val saveManager = RecordingSaveManager()
+    val nodeRegistry = object : BootstrapNodeRegistry {
+        override fun get(n: Int): List<BootstrapNode> = emptyList()
+        override fun reset() = Unit
+    }
+
+    val contactRepository = ContactRepository(db.contactDao())
+    val userRepository = UserRepository(db.userDao())
+
+    // These three keep their constructors to their module; Dagger reaches them through generated code.
+    val messageRepository: MessageRepository = moduleInternal(db.messageDao(), contactRepository)
+    val fileTransferRepository: FileTransferRepository = moduleInternal(db.fileTransferDao())
+    val friendRequestRepository: FriendRequestRepository = moduleInternal(db.friendRequestDao())
+
+    val settings = Settings(context)
+    val tox = Tox(scope, contactRepository, userRepository, saveManager, nodeRegistry)
+    val callManager = CallManager(tox, scope, context)
+    val chatManager = ChatManager(scope, contactRepository, messageRepository, tox)
+    val contactManager = ContactManager(scope, contactRepository, tox)
+    val exportManager = ExportManager(messageRepository)
+    val fileTransferManager = FileTransferManager(
+        scope,
+        context,
+        context.contentResolver,
+        contactRepository,
+        messageRepository,
+        fileTransferRepository,
+        tox,
+    )
+    val notificationHelper = NotificationHelper(context)
+    val toxStarter = ToxStarter(
+        fileTransferManager,
+        saveManager,
+        UserManager(scope, userRepository, tox),
+        EventListenerCallbacks(
+            context,
+            contactRepository,
+            friendRequestRepository,
+            messageRepository,
+            userRepository,
+            callManager,
+            chatManager,
+            fileTransferManager,
+            notificationHelper,
+            tox,
+            settings,
+        ),
+        tox,
+        ToxEventListener(),
+        ToxAvEventListener(),
+        context,
+        settings,
+    )
+
+    /**
+     * Starts a new profile on real toxcore, without a password. Needs libtox4j-c for the build machine
+     * (`scripts/native/build-tox4j.sh host`): without it the test is skipped, unless
+     * TOXI_REQUIRE_NATIVE_TESTS=1 makes that a failure, as in the domain module.
+     */
+    fun startTox() {
+        val options = SaveOptions(saveData = null, udpEnabled = false, ProxyType.None, "", 0, ipv6Enabled = false)
+        try {
+            tox.start(options, null, ToxEventListener(), ToxAvEventListener())
+        } catch (e: UnsatisfiedLinkError) {
+            check(System.getenv("TOXI_REQUIRE_NATIVE_TESTS") != "1") { "libtox4j-c is required but missing: $e" }
+            assumeTrue("libtox4j-c not built for this machine: $e", false)
+        }
+        // Starting writes the profile once.
+        awaitUntil("the first save") { saveManager.saves.isNotEmpty() }
+    }
+
+    fun close() {
+        if (tox.started) runBlocking { tox.stop().join() }
+        scope.cancel()
+        db.close()
+    }
+
+    private inline fun <reified T> moduleInternal(vararg args: Any): T =
+        T::class.java.declaredConstructors.single().apply { isAccessible = true }.newInstance(*args) as T
+}
+
+/** Lets the main thread and the background work run until [condition] holds. */
+fun awaitUntil(what: String, condition: () -> Boolean) {
+    val end = System.nanoTime() + Duration.ofMillis(TIMEOUT_MS).toNanos()
+    while (true) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(POLL_MS))
+        if (condition()) return
+        check(System.nanoTime() < end) { "Timed out waiting for: $what" }
+        Thread.sleep(POLL_MS)
+    }
+}
