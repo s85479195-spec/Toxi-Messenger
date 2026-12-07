@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Strings about what Toxi sends along with files and messages: settings, the question in the chat, the note on a transfer. -->
+    <string name="privacy_remove_metadata">Remove metadata from files I send</string>
+    <string name="privacy_remove_metadata_hint">Toxi sends a copy without metadata; your own file is not changed.
+
+Pictures (JPEG, PNG, WebP, GIF): location, camera, date, comments and other added data are removed. The picture is not recompressed and keeps its rotation.
+
+Documents (Word, Excel, PowerPoint, OpenDocument): author, company, dates and other document properties are removed, also from pictures of those four formats inside. Names on comments and tracked changes stay.
+
+Videos, PDF, HEIC and all other files cannot be cleaned: Toxi asks before it sends one as it is.</string>
+    <string name="privacy_anonymise_names">Anonymise file names</string>
+    <string name="privacy_anonymise_names_hint">Sends every file under a random name that keeps only the ending, such as k3v9x2ab.jpg. A file name can give away a date or what the file is about. Only the contact you send the file to sees the name, and they will no longer see what the file was called.</string>
+    <string name="privacy_send_typing">Send typing notifications</string>
+    <string name="privacy_send_typing_hint">Shows a contact that you are writing while there is text in the message field of their chat. When off, Toxi does not send this. You still see when contacts are writing.</string>
+
+    <!-- Title of the question shown before files are sent whose metadata Toxi cannot remove. -->
+    <string name="chat_unclean_title">Send with metadata?</string>
+    <!-- %1$d is the number of files; their names are listed below this text. -->
+    <plurals name="chat_unclean_body">
+        <item quantity="one">Toxi cannot remove metadata from this file. It may contain details such as a location, an author or the device it was made with, and would be sent as it is.</item>
+        <item quantity="other">Toxi cannot remove metadata from these %1$d files. They may contain details such as a location, an author or the device they were made with, and would be sent as they are.</item>
+    </plurals>
+    <string name="chat_unclean_send">Send anyway</string>
+    <!-- Shown above the message field while picked files are copied without their metadata. -->
+    <string name="chat_removing_metadata">Removing metadata…</string>
+    <!-- Note on a file the user sends: what is sent is a copy without metadata. -->
+    <string name="chat_transfer_metadata_removed">Metadata removed</string>
+</resources>

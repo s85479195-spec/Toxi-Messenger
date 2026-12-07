@@ -141,4 +141,26 @@ class Settings @Inject constructor(private val ctx: Context) {
     var confirmCalling: Boolean
         get() = preferences.getBoolean("confirm_calling", true)
         set(confirm) = preferences.edit { putBoolean("confirm_calling", confirm) }
+
+    /**
+     * Send a copy without metadata where Toxi can make one, and ask before sending a file where it
+     * cannot. On unless turned off: what a picture says about where and with what it was taken is rarely
+     * meant to be sent along.
+     */
+    var removeMetadata: Boolean
+        get() = preferences.getBoolean("remove_metadata", true)
+        set(remove) = preferences.edit { putBoolean("remove_metadata", remove) }
+
+    /**
+     * Announce files under a random name. Off unless turned on: only the contact the file goes to sees
+     * the name, and for a document the name is usually part of what the sender wants to say.
+     */
+    var anonymiseFileNames: Boolean
+        get() = preferences.getBoolean("anonymise_file_names", false)
+        set(anonymise) = preferences.edit { putBoolean("anonymise_file_names", anonymise) }
+
+    /** Tell the contact when text is being written in their chat. On, as it has always been. */
+    var sendTypingNotifications: Boolean
+        get() = preferences.getBoolean("send_typing_notifications", true)
+        set(send) = preferences.edit { putBoolean("send_typing_notifications", send) }
 }

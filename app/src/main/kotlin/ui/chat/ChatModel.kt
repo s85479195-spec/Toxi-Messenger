@@ -91,6 +91,8 @@ data class TransferItem(
     val stored: Boolean,
     val timestamp: Long,
     val showMeta: Boolean,
+    /** What is sent is a copy of the file that Toxi took the metadata out of. Known until the app restarts. */
+    val metadataRemoved: Boolean = false,
 ) : ChatItem {
     /** Between 0 and 1 while [TransferState.Running]. */
     val fraction: Float get() = if (fileSize > 0) (progress.toFloat() / fileSize).coerceIn(0f, 1f) else 0f
@@ -124,12 +126,14 @@ internal fun epochDay(time: Long, zone: TimeZone): Long = Math.floorDiv(time + z
  *   sender and less than a minute later; a message that is being sent
  *   always shows its state.
  * - Text bubbles that share a time line that way are joined in shape.
+ * - [cleaned] holds the ids of the transfers that send a copy without metadata.
  */
 fun buildChatItems(
     messages: List<Message>,
     transfers: List<FileTransfer>,
     now: Long = System.currentTimeMillis(),
     zone: TimeZone = TimeZone.getDefault(),
+    cleaned: Set<Int> = emptySet(),
 ): List<ChatItem> {
     if (messages.isEmpty()) return emptyList()
     val byId = HashMap<Int, FileTransfer>(transfers.size * 2)
@@ -175,6 +179,7 @@ fun buildChatItems(
                 stored = stored,
                 timestamp = message.timestamp,
                 showMeta = !closeToNext,
+                metadataRemoved = ft != null && ft.outgoing && ft.id in cleaned,
             )
             joinedAbove = false
             continue

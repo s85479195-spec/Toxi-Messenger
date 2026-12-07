@@ -63,6 +63,9 @@ class SettingsScreenTest {
         onPassword = { calls += "password=$it" },
         onNospam = { calls += "nospam=%08X".format(it) },
         onDisableScreenshots = { calls += "screenshots=$it" },
+        onRemoveMetadata = { calls += "metadata=$it" },
+        onAnonymiseFileNames = { calls += "names=$it" },
+        onSendTyping = { calls += "typing=$it" },
         onAutoAway = { calls += "away=$it" },
         onAutoAwaySeconds = { calls += "seconds=$it" },
         onFtAutoAccept = { calls += "ft=$it" },
@@ -87,6 +90,9 @@ class SettingsScreenTest {
 
         for ((title, call) in listOf(
             "Block screenshots of Toxi" to "screenshots=true",
+            "Remove metadata from files I send" to "metadata=false",
+            "Anonymise file names" to "names=true",
+            "Send typing notifications" to "typing=false",
             "Auto away" to "away=true",
             "Confirm call" to "confirmCall=false",
             "Run at boot" to "boot=false",
@@ -97,6 +103,34 @@ class SettingsScreenTest {
             rule.onNodeWithText(title).performScrollTo().performClick()
             assertEquals(listOf(call), calls, title)
         }
+    }
+
+    @Test
+    fun `the metadata switches are on, off and on unless set otherwise, and say what they do`() {
+        var state by mutableStateOf(defaults)
+        show { state }
+
+        rule.onNodeWithText("Remove metadata from files I send").performScrollTo().assertIsOn()
+        rule.onNodeWithText("Anonymise file names").assertIsOff()
+        rule.onNodeWithText("Send typing notifications").assertIsOn()
+        // The formats that are cleaned, what stays, and what is asked about.
+        for (said in listOf(
+            "Pictures (JPEG, PNG, WebP, GIF)",
+            "Documents (Word, Excel, PowerPoint, OpenDocument)",
+            "Names on comments and tracked changes stay",
+            "Videos, PDF, HEIC and all other files cannot be cleaned: Toxi asks",
+            "Only the contact you send the file to sees the name",
+            "When off, Toxi does not send this.",
+        )) {
+            rule.onNodeWithText(said, substring = true).assertExists()
+        }
+        saveScreenshot(rule.activity.window.decorView, "settings-privacy-metadata-dark")
+
+        state = defaults.copy(removeMetadata = false, anonymiseFileNames = true, sendTyping = false)
+        rule.waitForIdle()
+        rule.onNodeWithText("Remove metadata from files I send").assertIsOff()
+        rule.onNodeWithText("Anonymise file names").assertIsOn()
+        rule.onNodeWithText("Send typing notifications").assertIsOff()
     }
 
     @Test
@@ -501,7 +535,7 @@ class SettingsScreenTest {
         render("settings-light-green-full", busy.copy(accent = ToxiVariant.Green), ToxiVariant.Green)
 
     @Test
-    @Config(qualifiers = "w360dp-h8000dp-night-xhdpi", fontScale = 2f)
+    @Config(qualifiers = "w360dp-h12000dp-night-xhdpi", fontScale = 2f)
     fun `all settings with the largest font`() {
         render("settings-dark-large-font-full", busy)
         // Nothing is cut off: the pickers wrap and the last row is still there.

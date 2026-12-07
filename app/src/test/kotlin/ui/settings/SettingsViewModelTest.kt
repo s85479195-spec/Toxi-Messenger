@@ -122,6 +122,23 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `the metadata settings have their defaults and are stored`() {
+        val vm = viewModel()
+        assertTrue(vm.state.removeMetadata && graph.settings.removeMetadata)
+        assertFalse(vm.state.anonymiseFileNames || graph.settings.anonymiseFileNames)
+        assertTrue(vm.state.sendTyping && graph.settings.sendTypingNotifications)
+
+        vm.setRemoveMetadata(false)
+        vm.setAnonymiseFileNames(true)
+        vm.setSendTyping(false)
+
+        assertFalse(vm.state.removeMetadata || graph.settings.removeMetadata)
+        assertTrue(vm.state.anonymiseFileNames && graph.settings.anonymiseFileNames)
+        assertFalse(vm.state.sendTyping || graph.settings.sendTypingNotifications)
+        assertEquals(vm.state, viewModel().state.copy(proxyStatus = vm.state.proxyStatus))
+    }
+
+    @Test
     fun `a proxy turns UDP off, when it is chosen and when the screen opens`() {
         graph.settings.udpEnabled = true
         val vm = viewModel()

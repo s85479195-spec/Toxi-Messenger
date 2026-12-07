@@ -69,6 +69,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -136,6 +137,10 @@ data class ChatState(
     val confirmCall: Boolean = false,
     /** Files can only be offered while the contact is online. */
     val canAttach: Boolean = false,
+    /** How many picked files are being copied without their metadata before they are offered. */
+    val preparingFiles: Int = 0,
+    /** The names of picked files whose metadata cannot be removed: the user is asked whether to send them. */
+    val uncleanable: List<String> = emptyList(),
 )
 
 /** What the user can do on the chat screen. */
@@ -151,6 +156,9 @@ class ChatActions(
     /** The trimmed, non-blank text; the field has been cleared. */
     val onSend: (text: String, type: MessageType) -> Unit = { _, _ -> },
     val onAttach: () -> Unit = {},
+    /** The answers to the question about [ChatState.uncleanable]. */
+    val onSendUncleaned: () -> Unit = {},
+    val onCancelUncleaned: () -> Unit = {},
     val onCopy: (text: String) -> Unit = {},
     /** After the confirmation; the id of the message. */
     val onDelete: (messageId: Long) -> Unit = {},
@@ -226,8 +234,20 @@ fun ChatScreen(
                     )
                 }
             }
+            if (state.preparingFiles > 0) {
+                Text(
+                    stringResource(R.string.chat_removing_metadata),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.xs),
+                )
+            }
             InputBar(input, state.canAttach, focusInput, actions.onAttach, actions.onSend)
         }
+    }
+
+    if (state.uncleanable.isNotEmpty()) {
+        UncleanableDialog(state.uncleanable, actions.onSendUncleaned, actions.onCancelUncleaned)
     }
 
     val cancel = stringResource(android.R.string.cancel)
@@ -721,6 +741,34 @@ private fun InputBar(
                         menu = false
                         send(MessageType.Action)
                     },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Asks before files go out with whatever metadata they hold. Closing the dialog any other way than with
+ * "Send anyway" sends nothing.
+ */
+@Composable
+private fun UncleanableDialog(names: List<String>, onSend: () -> Unit, onCancel: () -> Unit) {
+    ToxiDialog(
+        title = stringResource(R.string.chat_unclean_title),
+        confirmText = stringResource(R.string.chat_unclean_send),
+        onConfirm = onSend,
+        dismissText = stringResource(android.R.string.cancel),
+        onDismiss = onCancel,
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            Text(pluralStringResource(R.plurals.chat_unclean_body, names.size, names.size))
+            for (name in names) {
+                Text(
+                    name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.MiddleEllipsis,
                 )
             }
         }

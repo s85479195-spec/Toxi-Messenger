@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.Looper
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.squareup.picasso.Picasso
 import im.toxi.app.settings.Settings
 import im.toxi.app.tox.EventListenerCallbacks
 import im.toxi.app.tox.ToxStarter
@@ -16,6 +17,7 @@ import im.toxi.core.repository.FileTransferRepository
 import im.toxi.core.repository.FriendRequestRepository
 import im.toxi.core.repository.MessageRepository
 import im.toxi.core.repository.UserRepository
+import im.toxi.core.vo.FileKind
 import im.toxi.core.vo.PublicKey
 import im.toxi.domain.feature.CallManager
 import im.toxi.domain.feature.ChatManager
@@ -23,6 +25,7 @@ import im.toxi.domain.feature.ContactManager
 import im.toxi.domain.feature.ExportManager
 import im.toxi.domain.feature.FileTransferManager
 import im.toxi.domain.feature.UserManager
+import im.toxi.domain.metadata.MetadataScrubber
 import im.toxi.domain.tox.BootstrapNode
 import im.toxi.domain.tox.BootstrapNodeRegistry
 import im.toxi.domain.tox.ProxyType
@@ -62,6 +65,53 @@ class RecordingSaveManager : SaveManager {
 }
 
 /**
+ * Tox with a tap on what goes to a contact. Sending a file or a typing notification needs a friend who is
+ * connected, which no test here has. With [recording] set, those calls are written down instead of handed
+ * to toxcore; everything else is the real thing.
+ */
+class RecordingTox(
+    scope: CoroutineScope,
+    contactRepository: ContactRepository,
+    userRepository: UserRepository,
+    saveManager: SaveManager,
+    nodeRegistry: BootstrapNodeRegistry,
+) : Tox(scope, contactRepository, userRepository, saveManager, nodeRegistry) {
+    class OfferedFile(val contact: PublicKey, val size: Long, val name: String) {
+        /** The chunks that were sent, by position. */
+        val chunks = ConcurrentHashMap<Long, ByteArray>()
+        fun bytes(): ByteArray = chunks.toSortedMap().values.fold(ByteArray(0)) { all, chunk -> all + chunk }
+    }
+
+    @Volatile
+    var recording = false
+    val files = CopyOnWriteArrayList<OfferedFile>()
+    val stopped = CopyOnWriteArrayList<Int>()
+    val typing = CopyOnWriteArrayList<Pair<PublicKey, Boolean>>()
+
+    override fun sendFile(pk: PublicKey, fileKind: FileKind, fileSize: Long, fileName: String): Int {
+        if (!recording) return super.sendFile(pk, fileKind, fileSize, fileName)
+        files += OfferedFile(pk, fileSize, fileName)
+        return files.size - 1
+    }
+
+    override fun sendFileChunk(pk: PublicKey, fileNo: Int, pos: Long, data: ByteArray): Result<Unit> {
+        if (!recording) return super.sendFileChunk(pk, fileNo, pos, data)
+        files[fileNo].chunks[pos] = data
+        return Result.success(Unit)
+    }
+
+    override fun stopFileTransfer(pk: PublicKey, fileNumber: Int) {
+        if (!recording) return super.stopFileTransfer(pk, fileNumber)
+        stopped += fileNumber
+    }
+
+    override fun setTyping(publicKey: PublicKey, typing: Boolean) {
+        if (!recording) return super.setTyping(publicKey, typing)
+        this.typing += publicKey to typing
+    }
+}
+
+/**
  * The real classes behind the view models, wired by hand the way Dagger wires them in the app, over a
  * database in memory. Nothing is faked but the two interfaces at the edge: where profiles are written
  * ([saveManager]) and the bootstrap nodes (none, so that Tox stays off the network).
@@ -90,7 +140,7 @@ class TestGraph {
     val friendRequestRepository: FriendRequestRepository = moduleInternal(db.friendRequestDao())
 
     val settings = Settings(context)
-    val tox = Tox(scope, contactRepository, userRepository, saveManager, nodeRegistry)
+    val tox = RecordingTox(scope, contactRepository, userRepository, saveManager, nodeRegistry)
     val callManager = CallManager(tox, scope, context)
     val chatManager = ChatManager(scope, contactRepository, messageRepository, tox)
     val contactManager = ContactManager(scope, contactRepository, tox)
@@ -104,6 +154,7 @@ class TestGraph {
         fileTransferRepository,
         tox,
     )
+    val metadataScrubber = MetadataScrubber(context)
     val notificationHelper = NotificationHelper(context)
     val toxStarter = ToxStarter(
         fileTransferManager,
@@ -154,6 +205,19 @@ class TestGraph {
 
     private inline fun <reified T> moduleInternal(vararg args: Any): T =
         T::class.java.declaredConstructors.single().apply { isAccessible = true }.newInstance(*args) as T
+}
+
+/**
+ * Picasso finds its context through a content provider that does not run in these tests, and it takes an
+ * instance only once per class loader, which Robolectric shares between test classes: the first test that
+ * needs one sets it.
+ */
+fun ensurePicasso(context: Context) {
+    try {
+        Picasso.setSingletonInstance(Picasso.Builder(context).build())
+    } catch (_: IllegalStateException) {
+        // An earlier test set it.
+    }
 }
 
 /** Lets the main thread and the background work run until [condition] holds. */

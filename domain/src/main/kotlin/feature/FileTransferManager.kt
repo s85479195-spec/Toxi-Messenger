@@ -89,7 +89,7 @@ class FileTransferManager @Inject constructor(
         MetadataScrubber.clearStale(context)
         File(context.filesDir, "ft").mkdir()
         File(context.filesDir, "avatar").mkdir()
-        resolver.persistedUriPermissions.kForEach {
+        resolver.persistedUriPermissions.toList().kForEach {
             Log.w(TAG, "Clearing leftover permission for ${it.uri}")
             releaseFilePermission(it.uri)
         }

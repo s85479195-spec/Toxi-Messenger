@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="privacy_remove_metadata">Metadaten aus gesendeten Dateien entfernen</string>
+    <string name="privacy_remove_metadata_hint">Toxi sendet eine Kopie ohne Metadaten; deine eigene Datei wird nicht verändert.
+
+Bilder (JPEG, PNG, WebP, GIF): Standort, Kamera, Datum, Kommentare und andere Zusatzdaten werden entfernt. Das Bild wird nicht neu komprimiert und behält seine Drehung.
+
+Dokumente (Word, Excel, PowerPoint, OpenDocument): Autor, Firma, Datumsangaben und andere Dokumenteigenschaften werden entfernt, auch aus enthaltenen Bildern dieser vier Formate. Namen an Kommentaren und nachverfolgten Änderungen bleiben erhalten.
+
+Videos, PDF, HEIC und alle anderen Dateien können nicht bereinigt werden: Toxi fragt nach, bevor es eine davon unverändert sendet.</string>
+    <string name="privacy_anonymise_names">Dateinamen anonymisieren</string>
+    <string name="privacy_anonymise_names_hint">Sendet jede Datei unter einem zufälligen Namen, der nur die Endung behält, etwa k3v9x2ab.jpg. Ein Dateiname kann ein Datum verraten oder worum es in der Datei geht. Den Namen sieht nur der Kontakt, dem du die Datei sendest; er sieht dann nicht mehr, wie die Datei hieß.</string>
+    <string name="privacy_send_typing">Tipp-Benachrichtigungen senden</string>
+    <string name="privacy_send_typing_hint">Zeigt einem Kontakt, dass du schreibst, solange im Nachrichtenfeld seines Chats Text steht. Ausgeschaltet sendet Toxi das nicht. Du siehst weiterhin, wenn Kontakte schreiben.</string>
+
+    <string name="chat_unclean_title">Mit Metadaten senden?</string>
+    <plurals name="chat_unclean_body">
+        <item quantity="one">Toxi kann aus dieser Datei keine Metadaten entfernen. Sie kann Angaben wie einen Standort, einen Autor oder das Gerät enthalten, mit dem sie erstellt wurde, und würde unverändert gesendet.</item>
+        <item quantity="other">Toxi kann aus diesen %1$d Dateien keine Metadaten entfernen. Sie können Angaben wie einen Standort, einen Autor oder das Gerät enthalten, mit dem sie erstellt wurden, und würden unverändert gesendet.</item>
+    </plurals>
+    <string name="chat_unclean_send">Trotzdem senden</string>
+    <string name="chat_removing_metadata">Metadaten werden entfernt …</string>
+    <string name="chat_transfer_metadata_removed">Metadaten entfernt</string>
+</resources>
