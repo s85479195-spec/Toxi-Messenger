@@ -8,10 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ResolveInfo
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
-import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -146,25 +144,23 @@ class ToxiVariantTest {
     }
 
     @Test
-    fun `the sent bubble of the chat takes fill and text colour from the variant by day`() = assertSentBubble()
+    fun `the text of a sent bubble is readable on the fill of every variant by day`() = assertSentBubble()
 
     @Test
     @Config(qualifiers = "night")
-    fun `the sent bubble of the chat takes fill and text colour from the variant by night`() = assertSentBubble()
+    fun `the text of a sent bubble is readable on the fill of every variant by night`() = assertSentBubble()
 
     private fun themed(variant: ToxiVariant): Context = ContextThemeWrapper(ctx, R.style.AppTheme).apply {
         theme.applyStyle(variant.accentOverlay, true)
     }
 
+    /** The chat is drawn in Compose now; its outgoing bubble takes these two colours of the variant. */
     private fun assertSentBubble() {
         for (variant in ToxiVariant.entries) {
-            val item = LayoutInflater.from(themed(variant)).inflate(R.layout.chat_message_sent, null)
-            val message = item.findViewById<TextView>(R.id.message)
-            val fill = (message.background as GradientDrawable).color!!.defaultColor
-            assertEquals(ctx.getColor(variant.fillColor), fill, "$variant bubble")
-            assertEquals(ctx.getColor(variant.onFillColor), message.currentTextColor, "$variant text")
-            assertEquals(ctx.getColor(variant.onFillColor), message.linkTextColors.defaultColor, "$variant links")
-            val contrast = ColorUtils.calculateContrast(message.currentTextColor, fill)
+            val contrast = ColorUtils.calculateContrast(
+                ctx.getColor(variant.onFillColor),
+                ctx.getColor(variant.fillColor),
+            )
             assertTrue(contrast >= 4.5, "$variant sent message: $contrast")
         }
     }
