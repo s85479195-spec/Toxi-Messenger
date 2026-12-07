@@ -15,8 +15,7 @@
 
     <fragment android:id="@+id/contactListFragment"
             android:name="im.toxi.app.ui.contactlist.ContactListFragment"
-            android:label="ContactListFragment"
-            tools:layout="@layout/fragment_contact_list">
+            android:label="ContactListFragment">
         <action android:id="@+id/action_contactListFragment_to_chatFragment"
                 app:destination="@id/chatFragment"
                 app:enterAnim="@anim/slide_in_right"
