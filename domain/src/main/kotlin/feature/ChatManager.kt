@@ -18,10 +18,11 @@ import im.toxi.domain.tox.Tox
 import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -126,18 +127,33 @@ class ChatManager @Inject constructor(
      * overtake the "typing" before it and leave the contact seeing us type.
      */
     fun setTyping(publicKey: PublicKey, typing: Boolean) {
-        typingUpdates.trySend(publicKey to typing)
+        typingUpdates.add(publicKey to typing)
+        sendTypingUpdates()
     }
 
-    private val typingUpdates = Channel<Pair<PublicKey, Boolean>>(Channel.UNLIMITED).also { updates ->
+    private val typingUpdates = ConcurrentLinkedQueue<Pair<PublicKey, Boolean>>()
+    private val sendingTypingUpdates = AtomicBoolean(false)
+
+    /**
+     * At most one coroutine sends, and only while there is something to send: it takes the queue in order
+     * and ends when it is empty. What arrives while it ends is picked up by whichever side sees it last.
+     */
+    private fun sendTypingUpdates() {
+        if (!sendingTypingUpdates.compareAndSet(false, true)) return
         scope.launch {
-            for ((publicKey, typing) in updates) {
-                try {
-                    tox.setTyping(publicKey, typing)
-                } catch (e: Exception) {
-                    // A contact that is gone or a Tox that is not running: nothing to tell. Names no key.
-                    Log.w(TAG, "Typing notification not sent: ${e.javaClass.simpleName}")
+            try {
+                while (true) {
+                    val (publicKey, typing) = typingUpdates.poll() ?: break
+                    try {
+                        tox.setTyping(publicKey, typing)
+                    } catch (e: Exception) {
+                        // A contact that is gone or a Tox that is not running: nothing to tell. Names no key.
+                        Log.w(TAG, "Typing notification not sent: ${e.javaClass.simpleName}")
+                    }
                 }
+            } finally {
+                sendingTypingUpdates.set(false)
+                if (typingUpdates.isNotEmpty()) sendTypingUpdates()
             }
         }
     }
