@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -119,7 +120,25 @@ class ChatManager @Inject constructor(
         contactRepository.setLastMessage(publicKey.string(), 0)
     }
 
-    fun setTyping(publicKey: PublicKey, typing: Boolean) = scope.launch {
-        tox.setTyping(publicKey, typing)
+    /**
+     * Tells [publicKey] whether we are typing. The notifications go out one after the other, in the order
+     * they were given: launched one by one on the app's multi-threaded scope, a "not typing" could
+     * overtake the "typing" before it and leave the contact seeing us type.
+     */
+    fun setTyping(publicKey: PublicKey, typing: Boolean) {
+        typingUpdates.trySend(publicKey to typing)
+    }
+
+    private val typingUpdates = Channel<Pair<PublicKey, Boolean>>(Channel.UNLIMITED).also { updates ->
+        scope.launch {
+            for ((publicKey, typing) in updates) {
+                try {
+                    tox.setTyping(publicKey, typing)
+                } catch (e: Exception) {
+                    // A contact that is gone or a Tox that is not running: nothing to tell. Names no key.
+                    Log.w(TAG, "Typing notification not sent: ${e.javaClass.simpleName}")
+                }
+            }
+        }
     }
 }
