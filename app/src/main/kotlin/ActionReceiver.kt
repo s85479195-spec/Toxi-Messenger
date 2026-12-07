@@ -15,6 +15,7 @@ import android.widget.Toast
 import androidx.core.app.RemoteInput
 import androidx.core.content.IntentCompat
 import im.tox.tox4j.av.exceptions.ToxAvAnswerException
+import im.toxi.app.db.whenDatabaseReady
 import im.toxi.app.ui.NotificationHelper
 import im.toxi.core.repository.ContactRepository
 import im.toxi.core.vo.Contact
@@ -70,12 +71,15 @@ class ActionReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as App
-        if (!app.databaseStartup.readyInBackground()) {
-            Log.e(TAG, "Ignoring a notification action: the database is not ready")
-            return
+        // If the database is not ready the user is told so: a reply typed into a notification must
+        // not vanish without a word.
+        whenDatabaseReady(context) {
+            app.component.inject(this)
+            handle(context, intent)
         }
-        app.component.inject(this)
+    }
 
+    private fun handle(context: Context, intent: Intent) {
         scope.launch {
             val pk = intent.getStringExtra(KEY_CONTACT_PK)?.let { PublicKey(it) }
             if (pk == null) {

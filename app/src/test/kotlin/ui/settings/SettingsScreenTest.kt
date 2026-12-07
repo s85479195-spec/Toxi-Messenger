@@ -581,7 +581,16 @@ class SettingsScreenTest {
         rule.onNodeWithTag(DATABASE_NOTE_TAG).performScrollTo().assertHasNoClickAction()
         rule.onNodeWithText("Messages on this device").assertExists()
         rule.onNodeWithText("a database that Toxi encrypts", substring = true).assertExists()
-        rule.onNodeWithText("not against someone who uses this device unlocked", substring = true).assertExists()
+        // What it protects against, where the key is, and what it does not protect against.
+        for (part in listOf(
+            "protects the database file against being read from a copy of the storage or from a backup",
+            "held by this device's keystore, in hardware where the device supports it",
+            "does not protect against someone who can use the unlocked phone",
+            "against malware running as Toxi",
+            "or on a rooted device",
+        )) {
+            rule.onNodeWithText(part, substring = true).assertExists()
+        }
         rule.onNodeWithText("Received files and avatars are stored unencrypted.", substring = true).assertExists()
         saveScreenshot(rule.activity.window.decorView, "settings-database-note")
 
@@ -591,6 +600,10 @@ class SettingsScreenTest {
             "unencrypted copy of the database could not be deleted yet",
             substring = true,
         ).assertExists()
+
+        state = state.copy(databaseProtection = DatabaseProtection.EncryptedWithUnverifiedPlaintext)
+        rule.waitForIdle()
+        rule.onNodeWithText("Toxi does not use it and has not deleted it", substring = true).assertExists()
 
         state = state.copy(databaseProtection = DatabaseProtection.NotEncrypted)
         rule.waitForIdle()

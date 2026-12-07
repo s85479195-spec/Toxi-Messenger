@@ -541,7 +541,9 @@ gibt es nicht. Die Tox-Profildatei ist **nicht** Teil dieses Schritts (siehe „
 **Schlüssel.** 32 Zufallsbytes aus `SecureRandom`. Auf dem Datenträger liegt der Schlüssel nur eingepackt
 (AES-256-GCM der Plattform, Format: Version, Nonce-Länge, 12-Byte-Nonce, Chiffrat + 128-Bit-Tag) in
 `no_backup/core_db.key`. Der einpackende Schlüssel liegt nicht exportierbar im Android Keystore (StrongBox, wo das
-Gerät eine meldet; sonst die Standard-Implementierung). SQLCipher erhält den Schlüssel in der dokumentierten
+Gerät eine meldet **und sie einen Schlüssel liefert, der sich benutzen lässt**; sonst die Standard-Implementierung –
+auf den meisten Geräten ein TEE, auf Geräten ohne Hardware-Keystore Software, deren Schlüsseldatei ein vollständiges
+Abbild des Geräts enthält). SQLCipher erhält den Schlüssel in der dokumentierten
 Rohschlüssel-Form `x'<64 Hex>'`, also ohne Passwort-Ableitung; alle Cipher-Einstellungen bleiben SQLCipher-Standard.
 Die Rohbytes werden nach Gebrauch überschrieben; SQLCipher selbst behält seine Kopie, solange die Datenbank offen ist.
 
@@ -549,23 +551,37 @@ Die Rohbytes werden nach Gebrauch überschrieben; SQLCipher selbst behält seine
 weil der Tox-Dienst die Datenbank nach einem Neustart und im Hintergrund öffnen muss. Geschützt ist damit, wer nur
 an die Dateien kommt (Kopie des Speichers, Backup, anderes Gerät). **Nicht** geschützt ist, wer auf dem entsperrten
 Gerät als diese App Code ausführen kann (Root, Debugger) – der kann den Keystore den Schlüssel auspacken lassen.
-Empfangene Dateien und Avatare liegen weiter unverschlüsselt im App-Verzeichnis.
+Empfangene Dateien und Avatare liegen weiter unverschlüsselt im App-Verzeichnis. Genau das steht seit der Prüfung
+auch in den Einstellungen (Deutsch und Englisch): schützt die Datenbankdatei davor, aus einer Kopie des Speichers oder
+einem Backup gelesen zu werden; Schlüssel im Schlüsselspeicher des Geräts, hardwaregestützt, sofern das Gerät das
+unterstützt; kein Schutz vor jemandem, der das entsperrte Telefon benutzen kann, vor Schadsoftware, die als Toxi
+läuft, und auf einem gerooteten Gerät.
 
 **Umstellung bestehender Installationen** (`DatabaseEncryption`, vor dem ersten Öffnen der Datenbank):
 verschlüsselte Kopie per `sqlcipher_export` nach `core_db_enc.tmp` → `fsync` → Vergleich mit dem Original
-(`user_version`, Zahl der Schema-Objekte, Zeilenzahl jeder Tabelle; Kopie beginnt nicht mit „SQLite format 3“; kein
-Inhalt in `-wal`/`-journal` der Kopie; Original unverändert) → atomares `rename` nach `core_db_enc` → erst dann
-Löschen von `core_db` samt `-wal`/`-shm`/`-journal`. Jeder Schritt ist wiederholbar.
+(`user_version`, Zahl der Schema-Objekte, Zeilenzahl jeder Tabelle; `PRAGMA cipher_integrity_check` ohne Befund und
+`PRAGMA integrity_check` = `ok`; Kopie beginnt nicht mit „SQLite format 3“; kein Inhalt in `-wal`/`-journal` der
+Kopie; Original unverändert) → SHA-256 jeder Klartext-Datei nach `core_db_enc.source` (`fsync`) → atomares `rename`
+nach `core_db_enc` → `fsync` des Verzeichnisses → erst dann Löschen von `core_db` samt `-wal`/`-shm`/`-journal`.
+Jeder Schritt ist wiederholbar. Das Original wird dabei über SQLite geöffnet (ein vorhandenes WAL wird eingespielt,
+der Journal-Modus wechselt); „unangetastet“ heißt: kein Inhalt geht verloren, nicht: die Datei bleibt byte-gleich.
+
+**Der Zustand auf dem Datenträger entscheidet.** Sobald `core_db_enc` Inhalt hat, ist sie die Datenbank: Das Ergebnis
+ist dann „verschlüsselt“ oder „unlesbar“, nie „nicht verschlüsselt“, und die Klartext-Datenbank wird weder geöffnet
+noch angeboten. Klartext-Dateien neben der verschlüsselten Datenbank werden nur gelöscht, wenn sie Byte für Byte die
+sind, aus denen sie erzeugt wurde (Vergleich mit `core_db_enc.source`); alles andere bleibt liegen, wird nicht benutzt
+und in den Einstellungen genannt. Ein normaler Start prüft nur, ob der Schlüssel passt (eine Seite), nicht mehr jede
+Zeile jeder Tabelle.
 
 **Entscheidungen**
 
 | Thema | Entscheidung | Grund |
 |---|---|---|
 | Dateiname | Die verschlüsselte Datenbank heißt `core_db_enc` und ersetzt `core_db` nicht unter gleichem Namen (**Abweichung vom Auftrag**) | Nach einem Absturz ließe sich ein übrig gebliebenes Klartext-`core_db-wal` nicht vom WAL der neuen Datenbank unterscheiden; mit eigenem Namen heißt „`core_db_enc` existiert“ eindeutig „Umstellung fertig“ |
-| Umstellung scheitert | Klartext-Datenbank bleibt unangetastet; ein Bildschirm sagt das und bietet „Erneut versuchen“ und „Ohne Verschlüsselung fortfahren“; nächster Start versucht es wieder | Niemand soll wegen eines Migrationsfehlers ausgesperrt sein oder Verlauf verlieren. Die Einstellungen zeigen dann „unverschlüsselt“ |
+| Umstellung scheitert | Klartext-Datenbank bleibt die gültige; ein Bildschirm sagt das und bietet „Erneut versuchen“ und „Ohne Verschlüsselung fortfahren“. Die Wahl „ohne Verschlüsselung“ wird gemerkt (`SharedPreferences`, kein Nutzerinhalt) und gilt auch für Starts im Hintergrund, bis die Verschlüsselung gelingt; jeder Start mit Bildschirm versucht es erneut. Solange nicht gewählt wurde, startet Toxi nicht im Hintergrund und meldet das per Benachrichtigung | Niemand soll wegen eines Migrationsfehlers ausgesperrt sein oder Verlauf verlieren. Die Einstellungen zeigen dann „unverschlüsselt“ |
 | Schlüssel verloren / DB nicht lesbar | Kein Absturz, kein stilles Löschen: Bildschirm mit Ursache-Kürzel, „Erneut versuchen“ und „Nachrichtenverlauf löschen“ (mit zweiter Bestätigung). Dienst und Receiver starten in diesem Zustand nicht | Der Verlauf ist ohne Schlüssel endgültig verloren, das Tox-Profil nicht; ein Keystore-Fehler kann vorübergehend sein |
 | Backup / Gerätewechsel | Datenbank ist von Cloud-Backup und Gerät-zu-Gerät-Übertragung ausgenommen (`data_extraction_rules.xml`, `backup_rules.xml`); der eingepackte Schlüssel liegt in `no_backup` | Der Keystore-Schlüssel verlässt das Gerät nie, eine übertragene Datenbank wäre unlesbar. Profildatei und Einstellungen werden wie bisher behandelt (`allowBackup="false"`). **Folge: Der Verlauf lässt sich nicht auf ein neues Gerät mitnehmen** (verschlüsseltes Backup: Phase G) |
-| Start-Prüfung | `DatabaseStartup` entscheidet einmal pro Prozess; Activity, Dienst und Receiver fragen dort, bevor sie den Dagger-Graphen anfassen. Die Umstellung läuft nur aus der Activity und nicht auf dem Haupt-Thread; beim Gerätestart mit ausstehender Umstellung erscheint stattdessen eine Benachrichtigung | Eine nicht öffnbare Datenbank darf nicht bei jedem Start abstürzen |
+| Start-Prüfung | `DatabaseStartup` entscheidet einmal pro Prozess; Activity, Dienst und Receiver fragen dort, bevor sie den Dagger-Graphen anfassen. **Entschieden wird nie auf dem Haupt-Thread**: `App.onCreate` stößt die Entscheidung auf einem eigenen Thread an, die Activity zeigt bis dahin den Startbildschirm (die ersten 500 ms nur den Hintergrund) und stellt danach den gespeicherten Zustand wieder her, der Dienst entscheidet in einer Coroutine, die Receiver über `goAsync`. Die Umstellung läuft nur aus der Activity; ein Start ohne Bildschirm, der an der Datenbank scheitert (Gerätestart, vom System neu gestarteter Dienst, Antwort aus einer Benachrichtigung), meldet „Toxi wurde nicht gestartet“ | Eine nicht öffnbare Datenbank darf nicht bei jedem Start abstürzen |
 | Korruptions-Handler | Eigene Öffnungen laufen mit einem Handler, der nie löscht; SQLCiphers Standard-Handler löscht bei Codec-Builds ebenfalls nicht (im Quelltext nachgelesen) | Ein falscher Schlüssel sieht für SQLite wie eine defekte Datei aus |
 | **Profil ohne Passwort (zweiter Teil der Roadmap-Zeile)** | **Nicht umgesetzt**, Profildatei unverändert | Eine Keystore-Schicht um die Profildatei würde die Identität an dieses Gerät binden: Keystore-Reset oder Gerätewechsel ohne vorherigen Export = Tox-ID unwiederbringlich verloren. Das ist schwerer als der heutige Zustand (Datei im privaten App-Verzeichnis) und braucht zuerst einen geführten, getesteten Export-/Wiederherstellungsweg (Phase G). Die Einstellungen sagen weiterhin, dass die Profildatei ohne Passwort unverschlüsselt ist |
 
@@ -597,23 +613,79 @@ vertauschter Reihenfolge (Klartext vor dem `rename` löschen) schlagen 5 dieser 
 
 Bilder (Robolectric-Render): `docs/modernization/evidence/t3/screens.jpg`.
 
+### Unabhängige Prüfung und Korrekturen (Zweig `ui/t3fix`)
+
+Die Verschlüsselung wurde unabhängig geprüft (nur gelesen, nichts ausgeführt): 2 blockierende Befunde, 9 „sollte
+behoben werden“, 7 Anmerkungen. Jeder Befund wurde zuerst am Quelltext nachvollzogen; keiner war falsch, N6 war durch
+T8 bereits erledigt (SQLCipher steht in der Lizenzseite der App).
+
+| Befund | Was war | Was jetzt gilt |
+|---|---|---|
+| **B1** (blockierend) | `rename` und Verzeichnis-`fsync` waren ein Schritt. Scheiterte der `fsync` nach gelungenem `rename`, galt die Umstellung als gescheitert, obwohl `core_db_enc` schon da war; „Ohne Verschlüsselung fortfahren“ schrieb in `core_db`, der nächste Start löschte `core_db` als Rest – stiller Verlust des neueren Verlaufs | Siehe „Der Zustand auf dem Datenträger entscheidet“. Ein gescheiterter `fsync` verschiebt nur das Löschen des Klartexts. „Ohne Verschlüsselung fortfahren“ fragt den Datenträger erneut und wird abgelehnt, sobald `core_db_enc` existiert. `ReplaceFailureTest` setzt den Fehler genau an dieser Stelle und macht den Folgestart; **beide Tests schlagen auf dem alten Stand fehl** (dort ausgeführt: 2 von 2 rot) |
+| **B2** (blockierend) | Der echte Pfad lief nie | **Unverändert offen**, siehe unten (Freigabe-Bedingung) |
+| S1 | Keystore-Zugriff und `count(*)` über alle Tabellen bei jedem Kaltstart auf dem Haupt-Thread, auch in den Receivern | Start prüft nur den Schlüssel (`probe`, eine Seite), und nie auf dem Haupt-Thread (Tabelle „Entscheidungen“, Zeile Start-Prüfung) |
+| S2 | Scheiterte die Verschlüsselung dauerhaft, startete Toxi im Hintergrund nie wieder und sagte nichts | Wahl wird gemerkt; bis dahin Benachrichtigung aus Dienst und beiden Receivern; der Bildschirm nennt beides |
+| S3 | StrongBox-Rückfall nur, wenn die Schlüsselerzeugung scheiterte | Ein-/Auspack-Probe gehört zu jedem Versuch; scheitert sie, wird der Schlüssel entfernt und der Standard-Keystore benutzt |
+| S4 | „Schützt vor jemandem, der eine Kopie der Dateien bekommt“ war stärker als das, was der Code sicherstellt, und schwieg zu Root und Schadsoftware | Wortlaut wie oben, DE und EN. `KeyInfo` wird **nicht** abgefragt: Der Text sagt „hardwaregestützt, sofern das Gerät das unterstützt“ und behauptet damit auf keinem Gerät mehr, als gilt |
+| S5 | Lösch-Dialog nannte offene Freundschaftsanfragen nicht und nicht, was bleibt; nach halb gescheitertem Löschen stand weiter „nichts gelöscht“; eine alte Klartext-Kopie konnte den gelöschten Verlauf zurückbringen | Dialog zählt auf, was gelöscht wird (Nachrichten, Entwürfe, Liste der Dateiübertragungen, offene Freundschaftsanfragen, zu Kontakten gespeicherte Namen/Statustexte/Markierungen, eine alte Klartext-Kopie) und was bleibt (Tox-Identität und Profil mit Kontaktliste; empfangene Dateien und Bilder bleiben auf dem Gerät). Löschen entfernt zuerst die Klartext-Reste. Nach gescheitertem Löschen heißt es „nicht vollständig gelöscht, Teile können fehlen“, der Satz „nichts verändert“ entfällt; ist die Datenbank selbst schon weg, entscheidet ein normaler Start |
+| S6 | Kopie wurde nur an Zählungen gemessen | zusätzlich `cipher_integrity_check` und `integrity_check` vor dem `rename` |
+| S7 | Der „Rohschlüssel“-Test konnte nicht scheitern | Neuer Test entschlüsselt die erste Seite außerhalb von SQLCipher (AES-256-CBC der Plattform, die 32 Schlüsselbytes als AES-Schlüssel) und erwartet den SQLite-Header; Gegenprobe mit denselben Bytes als Passwort. Der Ansatz ist auf dem Build-Rechner mit SQLCipher 4.12.0 (Python) nachgestellt: Rohschlüssel → `10 00 01 01 50 40 20 20`, Passwort → Rauschen; ein gekipptes Bit in Seite 2 meldet `cipher_integrity_check`. Der Android-Test selbst ist **nicht ausgeführt** |
+| S8 | Gerätetests für die wichtigsten Fälle fehlten | Neu (kompiliert, nicht ausgeführt): (a) verschlüsselte Datenbank mit offenem WAL, (b) Klartext-Datenbank mit Zeilen nur im WAL, dazu Start-/Integritätsprüfung gegen eine beschädigte Seite und „Klartext nach der Umstellung verändert“. **Offen:** (c) Weg über `DatabaseStartup`/Dagger auf dem Gerät, (d) StrongBox, (e) große Datenbank/ENOSPC, (f) „ohne Verschlüsselung“ → Neustart → Umstellung auf dem Gerät |
+| S9 | `LinkageError` (Bibliothek lädt, erster nativer Aufruf fehlt) beendete den Prozess bei jedem Start | endet im Startbildschirm. `OutOfMemoryError` wird bewusst nicht abgefangen |
+| N1 | „Klartext bleibt unangetastet“ stimmte nicht wörtlich | oben berichtigt |
+| N2 | Test-Schalter in `App` öffentlich | `internal` |
+| N5 | zwei Definitionen von „verschlüsselte Datenbank existiert“ | eine (`DatabaseEncryption.encryptedDatabaseExists`) |
+| N3, N4, N7 | Schlüssel im Java-Heap, Klartext wird nicht überschrieben, APK-Größe | unverändert, siehe unten |
+
+Weitere Arbeiten in diesem Zweig:
+
+- **Flackernder Test.** `TestGraph.close` brach den App-Scope ab und schloss sofort die Datenbank. Die Flows hinter
+  `ChatViewModel.items` leben aber im `viewModelScope` (`stateIn`) und wurden nie beendet; eine laufende Abfrage warf
+  dann `IllegalStateException: attempt to re-open an already-closed object`. Landet sie auf dem Haupt-Looper, scheitert
+  der nächste Compose-Test (`HomeScreenTest`): beobachtet in 2 von 7 vollständigen Läufen des T3-Zweigs und in einem
+  Gesamt-Build nach dem Zusammenführen von T6. Jetzt wartet `close`, bis alle Leser (App-Scope, Sammler des Tests,
+  `viewModelScope`) beendet sind. Danach 6 vollständige Läufe von `:app:testDebugUnitTest --rerun-tasks`: die Ausnahme
+  in keinem (Fehlerströme der Test-Ergebnisse durchsucht), `HomeScreenTest` in keinem gescheitert. Lauf 6 scheiterte an
+  einem neuen Test dieses Zweigs (`DatabaseGateTest`, „decides off the main thread“): Er prüfte direkt nach `onCreate`,
+  dass noch nichts entschieden war, und verlor das Rennen gegen den Hintergrund-Thread, der korrekt entscheidet. Der
+  Test prüft jetzt, dass nichts auf dem Haupt-Thread entschieden wurde.
+- **`IntegrationTest` der App** verwies auf View-IDs der entfernten XML-Bildschirme. Neu gegen die Compose-Bildschirme
+  geschrieben (Profil anlegen, Name erscheint auf dem Startbildschirm); Espresso ist keine direkte Abhängigkeit mehr.
+
+| Schritt | Ergebnis |
+|---|---|
+| `./gradlew build` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | BUILDRESULT |
+| ktlint | sauber |
+| `./gradlew assembleDebugAndroidTest` (alle Module) | **kompiliert** (app, core, domain, tox4j); **nicht ausgeführt** – kein Gerät, kein Emulator |
+| `EncryptedDatabaseTest` | 13 instrumentierte Tests (vorher 6), **nicht ausgeführt** |
+
 **Offen / nicht verifiziert:**
-- **Kein Lauf auf Gerät oder Emulator** (kein Emulator, kein `/dev/kvm`). Der echte Pfad – SQLCipher-Bibliothek laden,
-  Android Keystore inkl. StrongBox-Rückfall, `sqlcipher_export` über die Android-Bindung, Room auf SQLCipher,
-  Room-Migrationen 1→5 auf verschlüsselter Datenbank, `fsync`/`rename` – ist nur kompiliert und gegen den Quelltext
-  der Bibliothek gelesen. `EncryptedDatabaseTest` prüft genau das und muss vor einer Veröffentlichung auf Geräten
-  laufen (mindestens API 24, eine aktuelle Version, ein Gerät mit StrongBox). Bis dahin ist T3 nicht verifiziert.
+- **Freigabe-Bedingung (B2): Kein Lauf auf Gerät oder Emulator** (kein Emulator, kein `/dev/kvm`). Der echte Pfad –
+  SQLCipher-Bibliothek laden, Android Keystore inkl. StrongBox-Rückfall, `sqlcipher_export` über die Android-Bindung,
+  `ATTACH … KEY ?` mit gebundenem Schlüssel, Rohschlüssel-Form, `cipher_integrity_check`, Room auf SQLCipher,
+  Room-Migrationen 1→5 auf verschlüsselter Datenbank, Öffnen mit offenem WAL, `fsync`/`rename` – ist nur kompiliert,
+  gegen den Quelltext der Bibliothek gelesen und teils mit einer anderen SQLCipher-Version nachgestellt.
+  `EncryptedDatabaseTest` und `IntegrationTest` müssen vor einer Veröffentlichung auf Geräten laufen (mindestens
+  API 24, eine aktuelle Version, ein Gerät mit StrongBox). **Bis dahin ist T3 nicht verifiziert und nicht
+  freigegeben.**
+- Fehlende Gerätetests: S8 (c) bis (f), siehe Tabelle.
+- Der Kaltstart zeigt jetzt kurz den Startbildschirm der Datenbank (bis 500 ms nur den Hintergrund) und baut die
+  Activity danach neu auf. Wie lange das auf Geräten dauert (StrongBox ist langsam), ist nicht gemessen.
+- Hat der Nutzer „ohne Verschlüsselung“ gewählt und startet Toxi beim Gerätestart im Hintergrund, wird die
+  Verschlüsselung erst wieder versucht, wenn Toxi geöffnet wird, nachdem der Prozess beendet war.
+- Eine Klartext-Datenbank, die nicht als bloße Kopie erkennbar ist, bleibt auf Dauer liegen (unbenutzt, in den
+  Einstellungen genannt). Einen Weg, sie zusammenzuführen oder gezielt zu löschen, gibt es nicht. Im normalen Betrieb
+  entsteht dieser Zustand nicht mehr.
+- Empfangene Dateien und Avatare bleiben nach „Nachrichtenverlauf löschen“ auf dem Gerät (der Dialog sagt das); eine
+  Funktion, sie zu löschen, gibt es an dieser Stelle nicht.
 - Profildatei ohne Passwort ist weiter unverschlüsselt (siehe Entscheidung); empfangene Dateien und Avatare ebenso.
 - Die gelöschte Klartext-Datenbank wird nicht überschrieben; auf Flash-Speicher können Reste bleiben, bis der Platz
-  neu vergeben wird. Lässt sich eine Klartext-Datei nicht löschen, sagen das die Einstellungen; der nächste Start
-  versucht es erneut.
+  neu vergeben wird (N4, steht nicht in der App). Der Schlüssel liegt, solange die Datenbank offen ist, im Java-Heap
+  (N3).
 - Dauer der Umstellung bei großem Verlauf und Speicherbedarf (vorübergehend doppelte Datenbankgröße) sind nicht
   gemessen. Einfluss von SQLCipher auf Start- und Abfragezeiten ebenfalls nicht.
-- Start beim Booten: Der Keystore-Zugriff läuft dort auf dem Haupt-Thread (wie zuvor schon das Laden von Tox).
-- Die BSD-Lizenztexte müssen einer verteilten APK beiliegen bzw. in der App stehen (T8).
-- `ChatViewModelTest` schließt beim Aufräumen die Datenbank, während eine Abfrage läuft; die Ausnahme lässt
-  gelegentlich den nächsten Compose-Test (`HomeScreenTest`) scheitern (in 2 von 7 Läufen beobachtet, Ursache im
-  Stacktrace: `TestGraph.close`). Älter als T3, nicht behoben.
+- Beim Gerätestart läuft das Laden von Tox weiter auf dem Haupt-Thread (wie vor T3); der Keystore-Zugriff nicht mehr.
+- Die Bilder in `docs/modernization/evidence/t3/screens.jpg` zeigen die Texte vor dieser Überarbeitung.
 - Neue Texte nur auf Englisch und Deutsch.
 
 ## 18. T8: Urheberrecht und Lizenzen (REUSE, NOTICE, Lizenzseite)

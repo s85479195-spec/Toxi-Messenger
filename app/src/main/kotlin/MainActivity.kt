@@ -24,7 +24,7 @@ import im.toxi.app.di.ViewModelFactory
 import im.toxi.app.settings.Settings
 import im.toxi.app.ui.contactlist.ARG_ADD_CONTACT
 import im.toxi.app.ui.contactlist.ARG_SHARE
-import im.toxi.app.ui.database.DatabaseStartupScreen
+import im.toxi.app.ui.database.DatabaseGate
 import im.toxi.app.ui.database.DatabaseStartupState
 import im.toxi.app.ui.theme.ToxiTheme
 import javax.inject.Inject
@@ -50,15 +50,23 @@ class MainActivity : AppCompatActivity() {
     /** The database is not open; this activity shows why instead of the app (see [DatabaseStartup]). */
     private var databaseGate: DatabaseStartupState? by mutableStateOf(null)
 
+    /**
+     * What the system handed in while the database was not open yet: the screens of an earlier run.
+     * Handed back when the state is saved, so that the activity that follows restores them.
+     */
+    private var stateBehindGate: Bundle? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val startup = (application as App).databaseStartup
-        // The conversion of an old database is not run here, on the main thread.
-        val status = if (startup.migrationPending) null else startup.status()
+        // Only what is already decided: deciding asks the keystore and opens the database, and a
+        // plaintext database of an older version is converted first. None of that on this thread.
+        val status = startup.decided
         if (status !is DatabaseStatus.Ready) {
             // Nothing of the app's object graph is touched on this path: it would open the database.
             val settings = Settings(this)
             theme.applyStyle(settings.accent.accentOverlay, true)
-            // Without the saved state: it may hold the screens of a run in which the database was open.
+            // Without the saved state: its screens need the database.
+            stateBehindGate = savedInstanceState
             super.onCreate(null)
             applyWindowSettings(settings)
             showDatabaseGate(startup, status, settings)
@@ -94,52 +102,57 @@ class MainActivity : AppCompatActivity() {
 
     /** [status] is null while it is still to be decided, which is then done off the main thread. */
     private fun showDatabaseGate(startup: DatabaseStartup, status: DatabaseStatus?, settings: Settings) {
-        databaseGate = status?.let(::gateStateOf) ?: DatabaseStartupState.Working(migrating = true)
+        val converting = status == null && startup.migrationPending
+        databaseGate = status?.let(::gateStateOf) ?: DatabaseStartupState.Working(converting)
         setContentView(
             ComposeView(this).apply {
                 setContent {
                     ToxiTheme(settings.accent) {
                         databaseGate?.let { state ->
-                            DatabaseStartupScreen(
+                            DatabaseGate(
                                 state,
                                 onRetry = { decide { startup.retry() } },
                                 onContinueUnencrypted = { decide { startup.continueUnencrypted() } },
-                                onDeleteHistory = { decide(deleting = true) { startup.deleteUnreadable() } },
+                                onDeleteHistory = { decide { startup.deleteUnreadable() } },
                             )
                         }
                     }
                 }
             },
         )
-        if (status == null) decide(migrating = true) { startup.status() }
+        if (status == null) decide(first = true, converting) { startup.status() }
     }
 
-    private fun decide(migrating: Boolean = false, deleting: Boolean = false, action: () -> DatabaseStatus) {
+    private fun decide(first: Boolean = false, converting: Boolean = false, action: () -> DatabaseStatus) {
         // One at a time; the first call finds the state it has just been given.
-        if (databaseGate is DatabaseStartupState.Working && !migrating) return
-        databaseGate = DatabaseStartupState.Working(migrating)
+        if (databaseGate is DatabaseStartupState.Working && !first) return
+        databaseGate = DatabaseStartupState.Working(converting)
         lifecycleScope.launch {
             val status = withContext(Dispatchers.IO) { action() }
             if (status is DatabaseStatus.Ready) {
                 // Start over, this time into the app.
                 recreate()
             } else {
-                // Still unreadable after deleting means that the deletion did not work.
-                databaseGate = gateStateOf(status).let {
-                    if (it is DatabaseStartupState.Unreadable) it.copy(deleteFailed = deleting) else it
-                }
+                databaseGate = gateStateOf(status)
             }
         }
     }
 
     private fun gateStateOf(status: DatabaseStatus): DatabaseStartupState = when (status) {
-        is DatabaseStatus.Unreadable -> DatabaseStartupState.Unreadable(status.code)
+        is DatabaseStatus.Unreadable -> DatabaseStartupState.Unreadable(status.code, status.partlyDeleted)
         is DatabaseStatus.NotEncrypted -> DatabaseStartupState.NotEncrypted(status.code)
         is DatabaseStatus.Ready -> DatabaseStartupState.Working(migrating = false)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        val behindGate = stateBehindGate
+        if (databaseGate != null && behindGate != null) {
+            // This activity only stood in front of the one whose state this is.
+            outState.clear()
+            outState.putAll(behindGate)
+            return
+        }
         outState.putBoolean(STATE_DATABASE_GATE, databaseGate != null)
     }
 

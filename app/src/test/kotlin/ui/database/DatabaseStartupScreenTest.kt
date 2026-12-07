@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.app.ui.saveScreenshot
 import im.toxi.app.ui.theme.ToxiTheme
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -83,6 +84,13 @@ class DatabaseStartupScreenTest {
         assertEquals(emptyList(), calls)
         rule.onNodeWithText("Delete message history?").assertExists()
         rule.onNodeWithText("This cannot be undone.", substring = true).assertExists()
+        // Everything that goes is named, and what stays.
+        for (deleted in listOf("all messages", "drafts", "list of file transfers", "pending friend requests")) {
+            rule.onNodeWithText(deleted, substring = true).assertExists()
+        }
+        rule.onNodeWithText("Kept are: your Tox identity and profile", substring = true).assertExists()
+        rule.onNodeWithText("files and pictures you received; they stay on this device", substring = true)
+            .assertExists()
         saveScreenshot(checkNotNull(ShadowDialog.getLatestDialog().window).decorView, "database-delete-confirm")
 
         rule.onNodeWithText("Cancel").performClick()
@@ -101,7 +109,9 @@ class DatabaseStartupScreenTest {
     @Test
     fun `a deletion that failed is reported`() {
         show(DatabaseStartupState.Unreadable("Unexpected-IOException", deleteFailed = true))
-        rule.onNodeWithText("The database could not be deleted.").assertExists()
+        rule.onNodeWithText("The database could not be deleted completely.", substring = true).assertExists()
+        // Part of it may be gone, so the screen no longer says that nothing was deleted.
+        rule.onNodeWithText("Toxi has not changed or deleted anything.", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -110,6 +120,10 @@ class DatabaseStartupScreenTest {
 
         rule.onNodeWithText("The message history could not be encrypted").assertExists()
         rule.onNodeWithText("still stored unencrypted", substring = true).assertExists()
+        // What going on means, and what happens until then.
+        rule.onNodeWithText("also when it starts in the background", substring = true).assertExists()
+        rule.onNodeWithText("Until you choose, Toxi does not start in the background.", substring = true)
+            .assertExists()
         rule.onNodeWithText("Details for a bug report: ExportFailed").assertExists()
         rule.onNodeWithText("Delete message history").assertDoesNotExist()
         screenshot("database-not-encrypted")
@@ -127,5 +141,27 @@ class DatabaseStartupScreenTest {
         rule.onNodeWithText("Toxi hat nichts verändert oder gelöscht.", substring = true).assertExists()
         rule.onNodeWithText("Nachrichtenverlauf löschen").performScrollTo().assertHasClickAction()
         screenshot("database-unreadable-de")
+
+        rule.onNodeWithText("Nachrichtenverlauf löschen").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("offene Freundschaftsanfragen", substring = true).assertExists()
+        rule.onNodeWithText("Erhalten bleiben: deine Tox-Identität und dein Profil", substring = true).assertExists()
+        rule.onNodeWithText("sie bleiben auf diesem Gerät", substring = true).assertExists()
+        saveScreenshot(checkNotNull(ShadowDialog.getLatestDialog().window).decorView, "database-delete-confirm-de")
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-notnight-xxhdpi")
+    fun `the German note in the settings names the same limits of the encryption`() {
+        val note = rule.activity.getString(im.toxi.app.R.string.settings_database_encrypted)
+        for (part in listOf(
+            "schützt die Datenbankdatei davor, aus einer Kopie des Speichers oder aus einem Backup gelesen zu werden",
+            "im Schlüsselspeicher dieses Geräts, hardwaregestützt, sofern das Gerät das unterstützt",
+            "nicht vor jemandem, der das entsperrte Telefon benutzen kann",
+            "nicht vor Schadsoftware, die als Toxi läuft",
+            "nicht auf einem gerooteten Gerät",
+        )) {
+            assertTrue(part in note, part)
+        }
     }
 }

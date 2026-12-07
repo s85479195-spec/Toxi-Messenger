@@ -51,6 +51,39 @@ fun sqlCipherOpenHelperFactory(key: DatabaseKey): SupportSQLiteOpenHelper.Factor
 object SqlCipherDatabaseOps : CipherDatabaseOps {
     override fun checkAvailable() = SqlCipherLibrary.load()
 
+    override fun probe(file: File, key: DatabaseKey) {
+        SqlCipherLibrary.load()
+        if (!file.isFile) throw DatabaseUnreadableException("There is no database file")
+        try {
+            // Opening already fails on a key that does not fit; the query makes that independent of
+            // how the library goes about it. The schema is in the first page.
+            withDatabase(file, key, SQLiteDatabase.OPEN_READONLY) { db ->
+                db.long("SELECT count(*) FROM sqlite_master")
+            }
+        } catch (e: SQLException) {
+            throw DatabaseUnreadableException("The database cannot be opened", e)
+        }
+    }
+
+    /**
+     * `PRAGMA cipher_integrity_check` verifies the authentication code of
+     * every page and returns a row per failure; `PRAGMA integrity_check`
+     * is SQLite's check of the b-trees and returns the single row `ok`.
+     */
+    override fun checkIntegrity(file: File, key: DatabaseKey) {
+        SqlCipherLibrary.load()
+        try {
+            withDatabase(file, key, SQLiteDatabase.OPEN_READONLY) { db ->
+                val pages = db.strings("PRAGMA cipher_integrity_check")
+                if (pages.isNotEmpty()) throw DatabaseUnreadableException("${pages.size} damaged pages")
+                val structure = db.strings("PRAGMA integrity_check")
+                if (structure != listOf("ok")) throw DatabaseUnreadableException("The database structure is damaged")
+            }
+        } catch (e: SQLException) {
+            throw DatabaseUnreadableException("The database cannot be checked", e)
+        }
+    }
+
     override fun summarize(file: File, key: DatabaseKey?): DatabaseSummary {
         SqlCipherLibrary.load()
         if (!file.isFile) throw DatabaseUnreadableException("There is no database file")

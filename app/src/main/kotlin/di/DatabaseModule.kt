@@ -32,7 +32,7 @@ class DatabaseModule {
     @Provides
     fun provideDatabase(appContext: Context, startup: DatabaseStartup): Database {
         // Whoever gets here has asked DatabaseStartup and was told "ready"; see its documentation.
-        val ready = startup.status() as? DatabaseStatus.Ready
+        val ready = startup.decided as? DatabaseStatus.Ready
             ?: error("The database was asked for although it is not ready")
         val builder = Room.databaseBuilder(appContext, Database::class.java, ready.name)
         ready.openHelperFactory?.let { builder.openHelperFactory(it) }
