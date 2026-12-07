@@ -635,6 +635,23 @@
       ]
     },
     {
+      "id": "androidx-core-splashscreen",
+      "name": "AndroidX Core SplashScreen",
+      "version": "1.2.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.core:core-splashscreen:1.2.0"
+      ]
+    },
+    {
       "id": "androidx-cursoradapter",
       "name": "AndroidX CursorAdapter",
       "version": "1.0.0",

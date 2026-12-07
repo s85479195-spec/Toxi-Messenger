@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Toxi contributors
+
+SPDX-License-Identifier: GPL-3.0-only
+
+Start screens for the light/dark setting of the app. Android 13+ keeps the theme that the app hands
+over with SplashScreen.setSplashScreenTheme and uses it from the next start on (ui/splash/StartScreen.kt).
+The system keeps the NAME of the theme, not its id: these names must not change.
+-->
+<resources>
+    <!-- Setting "light". -->
+    <style name="Theme.Toxi.Starting.Light">
+        <item name="windowSplashScreenBackground">@color/toxiStartBackgroundLight</item>
+    </style>
+
+    <!-- Setting "follow the system": the app's background in the mode of the device. -->
+    <style name="Theme.Toxi.Starting.DayNight">
+        <item name="windowSplashScreenBackground">@color/toxiBackground</item>
+    </style>
+</resources>

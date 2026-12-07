@@ -57,7 +57,11 @@
                     android:resource="@xml/file_paths" />
         </provider>
 
-        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
+        <!-- The start screen's theme (values/splash.xml); the aliases below take it from here. -->
+        <activity android:name=".MainActivity"
+                android:exported="true"
+                android:launchMode="singleTask"
+                android:theme="@style/Theme.Toxi.Starting">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>

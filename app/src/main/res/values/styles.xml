@@ -1,6 +1,9 @@
 <resources>
-    <!-- Everything that differs between day and night is a colour resource with a night value. -->
-    <style name="Base.AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <!--
+    Everything that differs between day and night is a colour resource with a night value.
+    Platform.AppTheme: values*/themes_window.xml.
+    -->
+    <style name="Base.AppTheme" parent="Platform.AppTheme">
         <item name="colorPrimary">@color/accentCyanMagenta</item>
         <item name="colorPrimaryDark">@color/toxiBar</item>
         <item name="colorAccent">@color/accentCyanMagenta</item>

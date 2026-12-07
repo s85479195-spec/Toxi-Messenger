@@ -1049,3 +1049,114 @@ konform. Instrumentierte Tests weiterhin nur kompiliert, **nicht ausgeführt** (
   `OutgoingFilesTest`/`ChatViewModelTest`; dort bei Konflikt die Fassung von `main` nehmen, wenn sie den Collector
   ebenfalls vor dem Schließen der Datenbank beendet. `ChatManager.setTyping` (auf `main` mit Warteschlange) berührt
   T4 nicht.
+
+## C2: Startbildschirm (SplashScreen-API)
+
+**Bibliothek.** `androidx.core:core-splashscreen` **1.2.0**, das aktuelle stabile Release (laut `maven-metadata.xml`
+auf Google Maven; 1.1.0 kam nie über `rc01` hinaus), Apache-2.0. Sie bringt nichts Neues mit: ihre Abhängigkeiten
+`appcompat-resources` und `annotation` sind in höheren Versionen schon da (`:app:checkLicenseInventory` grün).
+Eingetragen in `components.json` (`androidx-core-splashscreen`), `NOTICE.md` mit `:app:generateNotice` neu erzeugt.
+Attribute und Aufrufe stammen aus den Quellen und Ressourcen des AAR (`SplashScreen.kt`, `res/values*`), das
+Verhalten des Systems ab Android 12 aus den AOSP-Quellen (`SplashscreenContentDrawer`, `SplashscreenWindowCreator`,
+`Task.getStartingWindowInfo`, `ActivityRecord`, `android.window.SplashScreen`).
+
+**Aufbau.**
+- `Theme.Toxi.Starting` (`res/values/splash.xml`) ist im Manifest das Theme von `MainActivity`; die neun
+  Launcher-Aliase erben es, denn ein `<activity-alias>` hat kein eigenes Theme. Hintergrund `#08090D`, die
+  Nachtfläche der App (Neon Noir), `postSplashScreenTheme = @style/AppTheme`. `MainActivity.onCreate` ruft als
+  Erstes `installSplashScreen()` und wechselt damit vor `super.onCreate` auf das App-Theme.
+- **Symbol ab Android 12:** Das Theme nennt **keins** (`android:windowSplashScreenAnimatedIcon = @null`,
+  `values-v31`). Dann nimmt das System das Symbol der gestarteten Komponente (`SplashscreenContentDrawer`:
+  `mHighResIconProvider.getIcon(mActivityInfo, …)`, `mActivityInfo` = `targetActivityInfo` = `activity.info` des
+  `ActivityRecord`, beim Alias dessen `ActivityInfo` mit eigenem `icon`). Vom Launcher aus ist das der Alias der
+  gewählten Variante (`Settings.appIcon`): der Startbildschirm zeigt die Variante, ohne Code.
+- **Grenze ab Android 12:** Startet `MainActivity` nicht über den Launcher (Link `tox:`, Teilen aus einer anderen
+  App), ist es `MainActivity` selbst; die hat kein eigenes Symbol, also das der Anwendung, die Standardvariante
+  Cyan-Magenta. Aus einer Benachrichtigung zeigt Android 12+ ohnehin kein Symbol, nur die Fläche
+  (`ActivityRecord.shouldUseSolidColorSplashScreen`, Start aus SystemUI).
+- **Unter Android 12 (7.0–11)** zeichnet das System den Fensterhintergrund des Themes, den die Bibliothek aus
+  Hintergrund und `windowSplashScreenAnimatedIcon` baut (`compat_splash_screen_no_icon_background`), bevor Code der
+  App läuft. Ein Theme ist für alle Aliase dasselbe, die gewählte Variante kann dort **nicht** erscheinen. Ehrlicher
+  Ersatz: das Zeichen in seiner einfarbigen Form (`ic_launcher_monochrome`, die Form, die Android für Designsymbole
+  nimmt), weiß auf `#08090D`, statt einer Farbe, die der Nutzer womöglich nicht gewählt hat.
+- **Hell/Dunkel.** Das System zeichnet den Startbildschirm, bevor `App.onCreate` die Einstellung an AppCompat
+  gibt, und AppCompat 1.8.0 reicht sie nicht an das System weiter (kein Aufruf von
+  `UiModeManager.setApplicationNightMode` in den Klassen des AAR). Darum:
+  - Das Theme im Manifest ist dunkel, wie die App nach der Installation (Standard „dunkel“).
+  - **Android 13+:** `SplashScreen.setSplashScreenTheme` – das System merkt sich den Namen eines Themes und nimmt
+    es ab dem nächsten Start. `MainActivity.onStop` (auch beim Neuaufbau nach einem Wechsel der Einstellung) gibt
+    `Theme.Toxi.Starting.Light` (Fläche `#FAFAFD` = Tageshintergrund), `Theme.Toxi.Starting.DayNight` („System
+    folgen“: `toxiBackground` im Modus des Geräts) oder `ID_NULL` (dunkel = Manifest) weiter, und nur, wenn es sich
+    geändert hat (`ui/splash/StartScreen.kt`; gemerkt in den SharedPreferences `start_screen`, die nur diesen Namen
+    enthalten). Die Namen der Themes dürfen sich nicht mehr ändern (`values-v33/splash.xml` sagt das).
+  - **Android 7.0–12L:** immer dunkel. Wer „hell“ (oder „System folgen“ bei hellem Gerät) eingestellt hat, sieht
+    dort dunkel, dann die helle App.
+  - Bewusst **nicht** genommen: `UiModeManager.setApplicationNightMode` (ab 12). Es ändert die Konfiguration des
+    ganzen Prozesses (auch Application-Context, Benachrichtigungen), weit über den Startbildschirm hinaus.
+- **Wie lange.** `keepStartScreen` (`ui/splash/StartScreen.kt`) ist die ganze Regel; `MainActivity` fragt sie vor
+  jedem Bild, das sie zeichnen würde (`setKeepOnScreenCondition`, nichts blockiert den Hauptthread). Der
+  Startbildschirm bleibt nur, solange über die Datenbank noch entschieden wird (`DatabaseStartup.decided == null`,
+  das Entscheiden läuft auf seinem Thread) und die Activity nichts zu zeigen hat als die leere Fläche, die sie bisher
+  dafür hatte. Er geht, sobald die Entscheidung da ist (App oder der Bildschirm, der sagt, warum nicht), sofort bei
+  einer Umwandlung der alten Datenbank (die erklärt ihr eigener Bildschirm) und spätestens nach
+  `OPENING_NOTICE_DELAY_MS` (500 ms), wenn die Activity „Datenbank wird geöffnet …“ anzeigt; die Konstante ist
+  dafür `internal` statt `private`. Ist die Datenbank beim Start schon entschieden (Normalfall), gibt es keine
+  Bedingung: der Startbildschirm geht mit dem ersten Bild der App. Keine feste Zeit, nichts zur Zierde.
+- **Keine Animation.** Kein `setOnExitAnimationListener`, kein animiertes Symbol, kein Fortschritt. Was Android
+  12+ beim Entfernen selbst tut, kommt vom System; Toxi fügt nichts hinzu (also auch nichts, was „Animationen
+  entfernen“ übergehen könnte).
+- **Nichts bleibt zurück.** `MainActivity` startet im Startbildschirm-Theme und legt `AppTheme` darüber. Was
+  `Theme.SplashScreen` setzt und AppCompat offen lässt, bliebe sonst im Fenster der App stehen; der Test hat es
+  gefunden: unter Android 12 `android:opacity = opaque` (wirkt auf **jede** `layer-list` ohne eigene Angabe) und
+  `android:fitsSystemWindows`, mit SDK 36 bei Tag `android:windowLightNavigationBar = true`, je nach Version
+  `windowLayoutInDisplayCutoutMode` und `enforce…BarContrast`. Neu: `Platform.AppTheme` (Elter von
+  `Base.AppTheme`, `values*/themes_window.xml`) setzt genau diese auf `@null` („nicht gesetzt“), das App-Theme
+  verhält sich also wie vorher.
+
+**Tests (Robolectric, 24 Läufe in zwei Klassen, alle grün):**
+- `StartScreenTest` (10 Tests, 14 Läufe): die Regel `keepStartScreen` (0 und 499 ms bleiben, ab 500 ms nicht mehr;
+  Umwandlung, bereite, unlesbare und unverschlüsselte Datenbank nie); welche Einstellung welches Theme gibt; dass
+  `StartScreenTheme` nur bei einer Änderung übergibt (auch nach gelöschten Daten noch einmal); dass die Flächen die
+  Hintergründe der App sind; Android 36: Hintergrund `#08090D` im Attribut der Plattform und der Bibliothek, **kein**
+  Symbol im Theme, `postSplashScreenTheme = AppTheme`; Android 13+: helles Theme `#FAFAFD`, „System folgen“ bei Tag
+  `#FAFAFD` und bei Nacht `#08090D`; Android 11 (SDK 30): Symbol `ic_launcher_monochrome`, Fensterhintergrund der
+  Bibliothek, als Bild gezeichnet und Pixel geprüft (Ecken `#08090D`, weißes Zeichen nur im sichtbaren Kreis von
+  192 dp); „nichts bleibt zurück“: jedes Attribut aus `android.R.attr` und der Bibliothek in `AppTheme` allein und
+  in Startbildschirm + `AppTheme` gleich, mit SDK 28, 30, 31, 36 und nachts 30, 36 (ohne die Attribute, die nur
+  den Startbildschirm betreffen).
+- `StartScreenLaunchTest` (7 Tests, 10 Läufe): `MainActivity` und alle Aliase haben das Startbildschirm-Theme,
+  jeder Alias das Symbol seiner Variante, die Anwendung Cyan-Magenta; mit SDK 30 und 36 echter Start von
+  `MainActivity` (mit `FakeDatabaseStartup`): bereite Datenbank → App sofort, Theme danach `AppTheme`;
+  Entscheidung offen → Startbildschirm bleibt (das Bild wird abgesagt), Entscheidung da → App; Entscheidung dauert
+  → nach 500 ms (Uhr von Robolectric) „Opening the message database…“; Umwandlung und unlesbare Datenbank sofort
+  sichtbar; Verlassen der App merkt sich für hell, „System folgen“ und dunkel den richtigen Namen (ob das System
+  das Theme beim nächsten Start nimmt, kann Robolectric nicht zeigen).
+- Bilder (in `app/build/outputs/screenshots`, verkleinert in `docs/modernization/evidence/c2/`):
+  `start-screen-before-android-12.jpg` (so, wie die Bibliothek den Fensterhintergrund unter Android 12 baut,
+  411×891 dp) und `start-screen-android-12-variants.jpg`. Das zweite ist eine **Näherung**: Ab Android 12 zeichnet
+  das System, nicht die App; der Test legt die neun Launcher-Symbole in einen Kreis von 160 dp (die Größe eines
+  Symbols mit Hintergrund laut Android-Doku) auf die Fläche.
+
+| Schritt (Stand dieses Abschnitts) | Ergebnis |
+|---|---|
+| `./gradlew build` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | **gebaut + getestet**: BUILD SUCCESSFUL (14 min 30 s); 616 Unit-Tests (app 454, core 80, domain 82), 0 übersprungen, 0 fehlgeschlagen. Danach die Lint-Korrektur unten; zweiter `build` grün (1 min 24 s, gleicher Bytecode, Tests daher aktuell) |
+| `assembleRelease` (unsigniert) | 16 421 547 Bytes (+37 098 gegenüber §20) |
+| Lint | app 0 Fehler, 13 Warnungen (dieselben wie in §20; der erste Lauf meldete zusätzlich `InlinedApi` für `Resources.ID_NULL`, jetzt `ResourcesCompat.ID_NULL`); domain 1 Warnung (alt); core, tox4j keine |
+| ktlint | sauber |
+| `reuse lint` | konform (975 Dateien mit Urheber- und Lizenzangabe) |
+
+**Offen / nicht verifiziert:**
+- **Kein Lauf auf Gerät oder Emulator.** Wie Android 12+ den Startbildschirm wirklich zeichnet (Symbol des Alias,
+  Größe, Maske des Herstellers, hell/dunkel nach `setSplashScreenTheme`), ist aus den AOSP-Quellen gelesen, nicht
+  beobachtet; Hersteller-Launcher können anders starten. Auch ob ein Launcher nach dem Wechsel der Variante den
+  neuen Alias startet, ist ungeprüft (gilt für das Symbol im Launcher genauso).
+- Android 7.0–11: immer das einfarbige Zeichen; Android 7.0–12L: immer dunkel (siehe oben).
+- Ein Verlauf (PRODUCT_VISION: Verläufe „an Marken-Momenten (Splash, …)“) geht nicht: `windowSplashScreenBackground`
+  ist ab Android 12 eine einzelne Farbe; unter 12 wäre ein Verlauf möglich, sähe dann aber anders aus als ab 12.
+- Das Merken für `setSplashScreenTheme` liest beim ersten `onStop` eine kleine Datei (`start_screen`) auf dem
+  Hauptthread, wie die Einstellungen beim Start der App; das Schreiben geht mit `apply()` im Hintergrund.
+- Nebenbefund, nicht geändert: `AppTheme` setzt `windowLightStatusBar` nicht und die Statusleiste ist durchsichtig.
+  Bei Tag stehen die (hellen) Symbole der Statusleiste damit überall dort auf hellem Grund, wo keine dunkle Leiste
+  dahinter liegt. Kein Code der App setzt sie anders; nicht auf einem Gerät angesehen.
+- Navigation (Leiste unten oder Seitenleiste) bleibt offen: Frage an den Product Owner. Onboarding als eigene
+  Seiten gibt es nicht.

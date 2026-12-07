@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Toxi contributors
+
+SPDX-License-Identifier: GPL-3.0-only
+
+See values/themes_window.xml.
+-->
+<resources>
+    <style name="Platform.AppTheme" parent="Base.Platform.AppTheme">
+        <item name="android:windowLayoutInDisplayCutoutMode">@null</item>
+        <item name="android:windowLightNavigationBar">@null</item>
+    </style>
+</resources>
