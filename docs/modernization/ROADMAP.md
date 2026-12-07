@@ -44,7 +44,7 @@ Stand: 2026-12-06.
 | T4 | IP-Schutz: `.ovpn` + Zugangsdaten an „OpenVPN for Android“ übergeben, Tox startet nur über aktives VPN (Kill-Switch), LAN-Erkennung/IPv6 in diesem Modus aus | offen |
 | T5 | Push-Alternative ohne zentralen Dienst (siehe E9) | offen |
 | T6 | Metadaten entfernen: Bilder (EXIF/XMP/GPS), Videos (Remux), Office (OOXML/ODF), Avatare; Dateinamen anonymisieren; Tipp-Anzeige abschaltbar; Warnung bei nicht bereinigbaren Formaten | offen |
-| T7 | Wallet-Design (siehe E11) | offen |
+| T7 | Wallet-Design (siehe E11) | **Design liegt vor** ([WALLET_DESIGN.md](WALLET_DESIGN.md)), **Umsetzung offen**; vorher Entscheidungen des Product Owners (dort §12) und rechtliche Prüfung |
 | T8 | Copyright/Lizenz: REUSE-konform, NOTICE, Lizenzseite in der App | **erledigt** (BUILD_LOG §18; technische, keine juristische Prüfung; nicht auf Gerät verifiziert). Offen für den Product Owner: Herkunft und Lizenz der Marken-/Maskottchen-Grafik, öffentliche Quelltext-Adresse |
 
 ### Phase C – Neues GUI (Designsprache „Neon Noir“, siehe PRODUCT_VISION.md)
