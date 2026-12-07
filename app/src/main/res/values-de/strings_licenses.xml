@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Strings of the open-source licenses screen. -->
+    <string name="licenses_title">Open-Source-Lizenzen</string>
+    <string name="licenses_row_hint">Die Lizenz von Toxi und die enthaltenen Komponenten anderer Autoren.</string>
+    <string name="licenses_own_section">Toxi</string>
+    <string name="licenses_own_license">Toxi ist freie Software. Du darfst sie unter den Bedingungen der GNU General Public License, ausschließlich Version 3 (GPL-3.0-only), nutzen, untersuchen, weitergeben und verändern.</string>
+    <string name="licenses_own_origin">Toxi ist eine veränderte Fassung von aTox von Robin Lindén und den aTox-Mitwirkenden. Die Toxi-Mitwirkenden verändern sie seit 6. Dezember 2026.</string>
+    <string name="licenses_own_warranty">Für Toxi besteht keine Gewährleistung, soweit das anwendbare Recht es zulässt. Toxi wird „wie besehen“ bereitgestellt; das gesamte Risiko für Qualität und Funktion liegt bei dir (Abschnitte 15 und 16 der Lizenz).</string>
+    <string name="licenses_own_source">Die Lizenz gibt dir Anspruch auf den vollständigen Quelltext dieser Version. Wer dir diese App gegeben hat, muss ihn bereitstellen oder dir sagen, wo du ihn bekommst.</string>
+    <string name="licenses_own_source_at">Quelltext dieser Version:</string>
+    <string name="licenses_gpl_name">GNU General Public License, Version 3</string>
+    <string name="licenses_components_intro">Toxi enthält die folgenden Komponenten anderer Autoren. Öffne eine, um ihre Lizenz zu lesen.</string>
+    <string name="licenses_section_native">Tox und native Bibliotheken</string>
+    <string name="licenses_section_assets">Schriften und Icons</string>
+    <string name="licenses_section_libraries">Bibliotheken</string>
+    <string name="licenses_row_supporting">%1$s · %2$s</string>
+    <string name="licenses_version">Version: %1$s</string>
+    <string name="licenses_license">Lizenz: %1$s</string>
+    <string name="licenses_artifacts">Maven-Artefakte</string>
+    <string name="licenses_failed">Die Lizenzinformationen in dieser App konnten nicht gelesen werden.</string>
+</resources>

@@ -44,8 +44,8 @@ Stand: 2026-12-06.
 | T4 | IP-Schutz: `.ovpn` + Zugangsdaten an „OpenVPN for Android“ übergeben, Tox startet nur über aktives VPN (Kill-Switch), LAN-Erkennung/IPv6 in diesem Modus aus | offen |
 | T5 | Push-Alternative ohne zentralen Dienst (siehe E9) | offen |
 | T6 | Metadaten entfernen: Bilder (EXIF/XMP/GPS), Videos (Remux), Office (OOXML/ODF), Avatare; Dateinamen anonymisieren; Tipp-Anzeige abschaltbar; Warnung bei nicht bereinigbaren Formaten | offen |
-| T7 | Wallet-Design (siehe E11) | offen |
-| T8 | Copyright/Lizenz: REUSE-konform, NOTICE, Lizenzseite in der App | offen |
+| T7 | Wallet-Design (siehe E11) | **Design liegt vor** ([WALLET_DESIGN.md](WALLET_DESIGN.md)), **Umsetzung offen**; vorher Entscheidungen des Product Owners (dort §12) und rechtliche Prüfung |
+| T8 | Copyright/Lizenz: REUSE-konform, NOTICE, Lizenzseite in der App | **erledigt** (BUILD_LOG §18; technische, keine juristische Prüfung; nicht auf Gerät verifiziert). Offen für den Product Owner: Herkunft und Lizenz der Marken-/Maskottchen-Grafik, öffentliche Quelltext-Adresse |
 
 ### Phase C – Neues GUI (Designsprache „Neon Noir“, siehe PRODUCT_VISION.md)
 Reihenfolge: T1 → C1 → C2 → T3 → C3 → C4, danach T6/T4/T5/T8 und Phase D. T3 steht vor C3/C4, weil diese
@@ -57,7 +57,7 @@ Schritte das DB-Schema ändern; C1/C2 berühren die DB nicht.
 | C2 | Splash (SplashScreen-API), Onboarding, Profil erstellen/importieren/entsperren, Navigation (Chats, Kontakte, Anrufe, Einstellungen; NavigationRail auf Tablets) | **teilweise**: Profil erstellen/importieren (BUILD_LOG §14) und Entsperren als Bildschirm (§16) in Compose. Offen: Splash, Navigation (Leiste unten statt Seitenleiste ist eine offene Frage an den Product Owner) |
 | C3 | Startseite/Chatliste: Suche, Filter, Anheften, Favoriten, Stumm, Schnellaktionen, Ungelesen-Zähler (DB-Migration) | **teilweise**: Startseite mit allen bisherigen Funktionen in Compose (§16). Offen: alles, was das DB-Schema ändert (Suche, Anheften, Stumm, Zähler, Vorschau der letzten Nachricht) |
 | C4 | Chat: Paging, Blasen mit Gruppierung und Datumstrennern, ehrlicher Status (wartend/gesendet/gelesen), Antworten als `>`-Zitat, Weiterleiten, Kopieren, „Für mich löschen“, Markieren, Suche, Sprachnachrichten, Anhang-Sheet. Keine Reaktionen/Bearbeiten (E12) | **teilweise**: Chat und Anruf mit allen bisherigen Funktionen in Compose, Datumstrenner, Gruppierung (§16). Offen: Paging, Zitat, Weiterleiten, Suche, Sprachnachrichten |
-| C5 | Kontaktprofil mit Verifizierung (QR/Fingerabdruck), eigenes Profil, Einstellungen neu gegliedert (Darstellung, Datenschutz & Sicherheit, Netzwerk/VPN, Benachrichtigungen, Speicher, Über/Lizenzen), App-Sperre | **teilweise**: beide Profile, Kontakt hinzufügen, Freundschaftsanfrage und Einstellungen in Compose (§16). Offen: Verifizierung, Lizenzen-Seite (T8), App-Sperre |
+| C5 | Kontaktprofil mit Verifizierung (QR/Fingerabdruck), eigenes Profil, Einstellungen neu gegliedert (Darstellung, Datenschutz & Sicherheit, Netzwerk/VPN, Benachrichtigungen, Speicher, Über/Lizenzen), App-Sperre | **teilweise**: beide Profile, Kontakt hinzufügen, Freundschaftsanfrage und Einstellungen in Compose (§16). Lizenzen-Seite seit §18. Offen: Verifizierung, App-Sperre |
 
 ### Phase D – Gruppen (zentrale Priorität)
 D1 Domain-Modell + DB (Gruppe, Mitglied, Rolle, Gruppennachricht; Migration) · D2 Erstellen

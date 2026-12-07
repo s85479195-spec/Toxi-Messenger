@@ -97,6 +97,13 @@ class SettingsFragment : Fragment() {
         onProxyPort = { vm.setProxyPort(it) },
         onBuiltInNodes = { vm.setBootstrapNodeSource(BootstrapNodeSource.BuiltIn) },
         onImportNodes = { importNodesLauncher.launch(arrayOf("application/json")) },
+        onLicenses = {
+            // Twice in a row (a double tap) the second call would find the licences already in front.
+            val nav = findNavController()
+            if (nav.currentDestination?.id == R.id.settingsFragment) {
+                nav.navigate(R.id.action_settingsFragment_to_licensesFragment)
+            }
+        },
     )
 
     private fun say(@StringRes text: Int) {

@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2020-2023 Robin Lindén <dev@robinlinden.eu>
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 

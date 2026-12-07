@@ -1,0 +1,20 @@
+Toxi brand and mascot art: licence not clarified
+
+This is not a licence. It marks files whose origin and licence have not
+been established.
+
+The files marked with this identifier are the Toxi brand and mascot art
+(the paper-bag mascot, the logos, the wordmark, the concept boards) and
+everything cut from it: the launcher icons, the brand marks, the mascot
+cutouts and stickers, and the store icon.
+
+What is known (branding/asset-pack/PROVENANCE.md):
+
+- The art was supplied by the product owner of Toxi on 2026-12-06 as
+  generated concept art.
+- No author, no tool and no licence were stated.
+
+Until the product owner states who holds the rights and under which terms
+the art may be used, this repository states no terms for these files.
+Whether they can be distributed under the GNU General Public License that
+covers the program is exactly the open question; do not assume it.

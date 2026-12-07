@@ -75,6 +75,7 @@ class SettingsScreenTest {
         onProxyPort = { calls += "port=$it" },
         onBuiltInNodes = { calls += "nodes=builtin" },
         onImportNodes = { calls += "nodes=import" },
+        onLicenses = { calls += "licenses" },
     )
 
     private val defaults = SettingsState(nospam = 0x12AB34CD, version = "Toxi v1.2.3 — 45")
@@ -433,6 +434,23 @@ class SettingsScreenTest {
         rule.onNodeWithText("Version").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Reconnecting with the new network settings…").assertIsDisplayed()
         rule.onNodeWithText("Appearance").assertIsNotDisplayed()
+    }
+
+    @Test
+    fun `the licences are opened from the about section, but not while Tox restarts`() {
+        var state by mutableStateOf(defaults)
+        show { state }
+        rule.onNodeWithText("Open-source licenses").performScrollTo()
+            .assertTextContains("Toxi's license and the components of other authors it contains.")
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        assertEquals(listOf("licenses"), calls)
+
+        // The settings close by themselves when the restart is done; nothing may be opened over them.
+        state = defaults.copy(applying = true)
+        rule.waitForIdle()
+        rule.onNodeWithText("Open-source licenses").assertIsNotEnabled().performClick()
+        assertEquals(listOf("licenses"), calls)
     }
 
     @Test

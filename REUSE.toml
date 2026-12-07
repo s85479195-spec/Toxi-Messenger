@@ -1,0 +1,284 @@
+# SPDX-FileCopyrightText: 2026 Toxi contributors
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Licensing information for the files that cannot or do not carry it themselves (REUSE specification 3.3).
+# Source files carry SPDX headers; those win over this file (precedence "closest", the default).
+# When several tables match a file, the LAST one applies, so the order below goes from general to specific.
+#
+# Who holds what:
+# - "aTox contributors": the original project (https://github.com/evilcorpltd/aTox, 2019-05-09 to 2026-04-27),
+#   forked at commit e99ba3be576d3611a7569c7b8c9caa3fbb1474a5. Its files without a header are listed here.
+# - "Toxi contributors": everything written since the fork (2026-12-06).
+# A file of the original project that Toxi changed names both.
+
+version = 1
+
+# --- Inherited from aTox and unchanged since the fork -------------------------------------------------------
+
+[[annotations]]
+path = [
+    ".github/FUNDING.yml",
+    ".github/workflows/detekt.yaml",
+    "app/.gitignore",
+    "app/debug.keystore",
+    "app/src/main/launcher_icon-playstore.png",
+    "app/src/main/res/anim/*.xml",
+    "app/src/main/res/drawable/ic_notification.xml",
+    "app/src/main/res/layout/activity_main.xml",
+    "app/src/main/res/raw/nodes.json",
+    "app/src/main/res/values/integers.xml",
+    "app/src/main/res/xml/file_paths.xml",
+    "core/.gitignore",
+    "core/schemas/im.toxi.core.db.Database/*.json",
+    "core/src/main/AndroidManifest.xml",
+    "detekt.yml",
+    "domain/.gitignore",
+    "domain/src/main/AndroidManifest.xml",
+    "gradle.properties",
+]
+SPDX-FileCopyrightText = "2019-2026 aTox contributors"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# --- Inherited from aTox and changed by Toxi ----------------------------------------------------------------
+
+[[annotations]]
+path = [
+    ".editorconfig",
+    ".gitattributes",
+    ".gitignore",
+    ".github/workflows/ci.yaml",
+    "PRIVACY",
+    "README.md",
+    "build.gradle.kts",
+    "settings.gradle.kts",
+    "app/build.gradle.kts",
+    "core/build.gradle.kts",
+    "domain/build.gradle.kts",
+    "gradle/libs.versions.toml",
+    "gradle/wrapper/gradle-wrapper.properties",
+    "app/src/debug/res/values/strings.xml",
+    "app/src/main/AndroidManifest.xml",
+    "app/src/main/res/navigation/nav_graph.xml",
+    "app/src/main/res/values*/strings.xml",
+    "app/src/main/res/values/attrs.xml",
+    "app/src/main/res/values/colors.xml",
+    "app/src/main/res/values/dimens.xml",
+    "app/src/main/res/values/ic_launcher_background.xml",
+    "app/src/main/res/values/styles.xml",
+    "app/src/main/res/values-night/styles.xml",
+    "app/src/main/res/values-night-v29/styles.xml",
+    "app/src/main/res/values-v29/styles.xml",
+    "fastlane/metadata/android/**",
+]
+SPDX-FileCopyrightText = ["2019-2026 aTox contributors", "2026 Toxi contributors"]
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# The one store text Toxi did not touch.
+[[annotations]]
+path = "fastlane/metadata/android/hi-IN/short_description.txt"
+SPDX-FileCopyrightText = "2019-2026 aTox contributors"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# --- Written for Toxi ---------------------------------------------------------------------------------------
+
+[[annotations]]
+path = [
+    ".gitmodules",
+    "app/src/main/assets/licenses/components.json",
+    "app/src/main/res/drawable/ic_launcher_background_*.xml",
+    "app/src/main/res/mipmap-anydpi-v26/*.xml",
+    "app/src/main/res/values/ids_*.xml",
+    "app/src/main/res/values/integers_*.xml",
+    "app/src/main/res/values/strings_*.xml",
+    "app/src/main/res/values-de/strings_*.xml",
+    "docs/modernization/**",
+    "domain/src/test/resources/savedata/**",
+    "scripts/fixtures/legacy-savedata/README.md",
+    "third_party/fonts/README.md",
+]
+SPDX-FileCopyrightText = "2026 Toxi contributors"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# A patch against the tests of TokTok/jvm-toxcore-c (GPL-3.0); its context lines are theirs.
+[[annotations]]
+path = "docs/modernization/evidence/jvm-toxcore-c-tests-ipv4-only.patch"
+SPDX-FileCopyrightText = ["The TokTok team", "2026 Toxi contributors"]
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# A patch against libvpx (BSD-3-Clause); its context lines are libvpx's, the changes are Toxi's.
+[[annotations]]
+path = "scripts/native/patches/libvpx-android.patch"
+SPDX-FileCopyrightText = ["2010 The WebM Project authors", "2026 Toxi contributors"]
+SPDX-License-Identifier = "BSD-3-Clause AND GPL-3.0-only"
+
+# --- Third-party: Material Design icons ---------------------------------------------------------------------
+# Taken over from aTox without a notice. Their path data is identical to the icons attach_file, call,
+# call_end, not_interested, qr_code, send and arrow_back of https://github.com/google/material-design-icons
+# (compared on 2026-12-07). ic_back additionally got android:autoMirrored from Toxi.
+
+[[annotations]]
+path = [
+    "app/src/main/res/drawable/ic_attach_file.xml",
+    "app/src/main/res/drawable/ic_back.xml",
+    "app/src/main/res/drawable/ic_call.xml",
+    "app/src/main/res/drawable/ic_call_end.xml",
+    "app/src/main/res/drawable/ic_not_interested.xml",
+    "app/src/main/res/drawable/ic_qr_code.xml",
+    "app/src/main/res/drawable/ic_send.xml",
+]
+SPDX-FileCopyrightText = "Google LLC"
+SPDX-License-Identifier = "Apache-2.0"
+
+# --- Third-party: Lucide icons (see third_party/lucide/) ----------------------------------------------------
+# The SVGs are unchanged upstream files; the ic_tx_*.xml drawables are converted from them by
+# branding/make_ui_icons.py.
+
+[[annotations]]
+path = ["branding/ui-icons/lucide/*.svg", "app/src/main/res/drawable/ic_tx_*.xml"]
+SPDX-FileCopyrightText = "Lucide Icons and Contributors"
+SPDX-License-Identifier = "ISC"
+
+# The icons that Lucide took over from Feather; the list is in third_party/lucide/LICENSE.
+[[annotations]]
+path = [
+    "branding/ui-icons/lucide/arrow-left.svg",
+    "branding/ui-icons/lucide/check.svg",
+    "branding/ui-icons/lucide/chevron-down.svg",
+    "branding/ui-icons/lucide/chevron-right.svg",
+    "branding/ui-icons/lucide/clock.svg",
+    "branding/ui-icons/lucide/download.svg",
+    "branding/ui-icons/lucide/info.svg",
+    "branding/ui-icons/lucide/key.svg",
+    "branding/ui-icons/lucide/link.svg",
+    "branding/ui-icons/lucide/lock.svg",
+    "branding/ui-icons/lucide/log-out.svg",
+    "branding/ui-icons/lucide/moon.svg",
+    "branding/ui-icons/lucide/plus.svg",
+    "branding/ui-icons/lucide/search.svg",
+    "branding/ui-icons/lucide/server.svg",
+    "branding/ui-icons/lucide/trash.svg",
+    "branding/ui-icons/lucide/upload.svg",
+    "branding/ui-icons/lucide/x.svg",
+]
+SPDX-FileCopyrightText = ["Lucide Icons and Contributors", "2013-present Cole Bemis"]
+SPDX-License-Identifier = "ISC AND MIT"
+
+[[annotations]]
+path = [
+    "app/src/main/res/drawable/ic_tx_back.xml",
+    "app/src/main/res/drawable/ic_tx_check.xml",
+    "app/src/main/res/drawable/ic_tx_chevron_down.xml",
+    "app/src/main/res/drawable/ic_tx_chevron_right.xml",
+    "app/src/main/res/drawable/ic_tx_clock.xml",
+    "app/src/main/res/drawable/ic_tx_close.xml",
+    "app/src/main/res/drawable/ic_tx_download.xml",
+    "app/src/main/res/drawable/ic_tx_info.xml",
+    "app/src/main/res/drawable/ic_tx_key.xml",
+    "app/src/main/res/drawable/ic_tx_link.xml",
+    "app/src/main/res/drawable/ic_tx_lock.xml",
+    "app/src/main/res/drawable/ic_tx_log_out.xml",
+    "app/src/main/res/drawable/ic_tx_moon.xml",
+    "app/src/main/res/drawable/ic_tx_plus.xml",
+    "app/src/main/res/drawable/ic_tx_search.xml",
+    "app/src/main/res/drawable/ic_tx_server.xml",
+    "app/src/main/res/drawable/ic_tx_trash.xml",
+    "app/src/main/res/drawable/ic_tx_upload.xml",
+]
+SPDX-FileCopyrightText = ["Lucide Icons and Contributors", "2013-present Cole Bemis"]
+SPDX-License-Identifier = "ISC AND MIT"
+
+[[annotations]]
+path = "branding/ui-icons/lucide/SHA256SUMS"
+SPDX-FileCopyrightText = "2026 Toxi contributors"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# --- Third-party: fonts (see third_party/fonts/) ------------------------------------------------------------
+# Modified versions (static instances, subset) made by branding/make_fonts.py. The first copyright line of
+# Inter is the one in the font's name table, the second the one in upstream's OFL.txt.
+
+[[annotations]]
+path = ["app/src/main/res/font/inter_*.ttf", "third_party/fonts/Inter-OFL.txt"]
+SPDX-FileCopyrightText = [
+    "2016 The Inter Project Authors (https://github.com/rsms/inter)",
+    "2020 The Inter Project Authors (https://github.com/rsms/inter)",
+]
+SPDX-License-Identifier = "OFL-1.1"
+
+[[annotations]]
+path = ["app/src/main/res/font/space_grotesk_*.ttf", "third_party/fonts/SpaceGrotesk-OFL.txt"]
+SPDX-FileCopyrightText = "2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)"
+SPDX-License-Identifier = "OFL-1.1"
+
+# --- Third-party: Gradle wrapper ----------------------------------------------------------------------------
+
+[[annotations]]
+path = "gradle/wrapper/gradle-wrapper.jar"
+SPDX-FileCopyrightText = "2015 the original author or authors (Gradle)"
+SPDX-License-Identifier = "Apache-2.0"
+
+# --- Third-party: licence and notice files of what is linked into the APK -----------------------------------
+# Unchanged copies from the pinned sources (scripts/native/versions.env) and from the Maven artifacts.
+# NOTICE.md says which file belongs to which component and version.
+
+[[annotations]]
+path = "third_party/notices/libsodium-LICENSE.txt"
+SPDX-FileCopyrightText = "2013-2026 Frank Denis <j at pureftpd dot org>"
+SPDX-License-Identifier = "ISC"
+
+[[annotations]]
+path = "third_party/notices/opus-COPYING.txt"
+SPDX-FileCopyrightText = "2001-2023 Xiph.Org, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, CSIRO, Gregory Maxwell, Mark Borgerding, Erik de Castro Lopo, Mozilla, Amazon"
+SPDX-License-Identifier = "BSD-3-Clause"
+
+[[annotations]]
+path = ["third_party/notices/libvpx-LICENSE.txt", "third_party/notices/libvpx-PATENTS.txt"]
+SPDX-FileCopyrightText = "2010 The WebM Project authors"
+SPDX-License-Identifier = "BSD-3-Clause"
+
+[[annotations]]
+path = "third_party/notices/protobuf-LICENSE.txt"
+SPDX-FileCopyrightText = "2008 Google Inc."
+SPDX-License-Identifier = "BSD-3-Clause"
+
+[[annotations]]
+path = "third_party/notices/utf8_range-LICENSE.txt"
+SPDX-FileCopyrightText = ["2019 Yibo Cai", "2022 Google LLC"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "third_party/notices/cmp-LICENSE.txt"
+SPDX-FileCopyrightText = "2020 Charles Gunyon"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "third_party/notices/qrcodegen-LICENSE.txt"
+SPDX-FileCopyrightText = "2022 Project Nayuki"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "third_party/notices/llvm-*.txt"
+SPDX-FileCopyrightText = "The LLVM Project contributors"
+SPDX-License-Identifier = "Apache-2.0 WITH LLVM-exception"
+
+[[annotations]]
+path = "third_party/notices/jakarta-inject-NOTICE.md"
+SPDX-FileCopyrightText = "Eclipse Jakarta Dependency Injection project authors"
+SPDX-License-Identifier = "Apache-2.0"
+
+# --- Brand and mascot art: origin and licence NOT established -----------------------------------------------
+# Supplied by the product owner on 2026-12-06 as generated concept art, without author, tool or licence
+# (branding/asset-pack/PROVENANCE.md). Everything cut from it (launcher icons, brand marks, mascot cutouts,
+# the store icon) is in the same state. The identifier below is a placeholder that says so; it is not a
+# licence grant. Open question for the product owner.
+
+[[annotations]]
+path = [
+    "branding/asset-pack/**",
+    "branding/inspiration/**",
+    "branding/toxi-icon-variants.png",
+    "app/src/main/res/drawable-nodpi/*.webp",
+    "app/src/main/res/mipmap-*dpi/*.webp",
+    "fastlane/metadata/android/en-US/images/icon.png",
+]
+SPDX-FileCopyrightText = "2026 holder not established: generated concept art supplied by the Toxi product owner"
+SPDX-License-Identifier = "LicenseRef-Toxi-brand-art-unclarified"
