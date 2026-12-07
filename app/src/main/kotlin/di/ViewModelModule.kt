@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2019-2021 aTox contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -16,6 +17,7 @@ import im.toxi.app.ui.contactlist.ContactListViewModel
 import im.toxi.app.ui.contactprofile.ContactProfileViewModel
 import im.toxi.app.ui.createprofile.CreateProfileViewModel
 import im.toxi.app.ui.friendrequest.FriendRequestViewModel
+import im.toxi.app.ui.licenses.LicensesViewModel
 import im.toxi.app.ui.settings.SettingsViewModel
 import im.toxi.app.ui.userprofile.UserProfileViewModel
 import kotlin.reflect.KClass
@@ -62,6 +64,11 @@ abstract class ViewModelModule {
     @IntoMap
     @ViewModelKey(FriendRequestViewModel::class)
     abstract fun bindFriendRequestViewModel(vm: FriendRequestViewModel): ViewModel
+
+    @Binds
+    @IntoMap
+    @ViewModelKey(LicensesViewModel::class)
+    abstract fun bindLicensesViewModel(vm: LicensesViewModel): ViewModel
 
     @Binds
     @IntoMap

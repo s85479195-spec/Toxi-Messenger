@@ -101,7 +101,18 @@
 
     <fragment android:id="@+id/settingsFragment"
             android:name="im.toxi.app.ui.settings.SettingsFragment"
-            android:label="SettingsFragment"/>
+            android:label="SettingsFragment">
+        <action android:id="@+id/action_settingsFragment_to_licensesFragment"
+                app:destination="@id/licensesFragment"
+                app:enterAnim="@anim/slide_in_right"
+                app:exitAnim="@anim/fade_out"
+                app:popEnterAnim="@anim/fade_in"
+                app:popExitAnim="@anim/slide_out_right"/>
+    </fragment>
+
+    <fragment android:id="@+id/licensesFragment"
+            android:name="im.toxi.app.ui.licenses.LicensesFragment"
+            android:label="LicensesFragment"/>
     <fragment
             android:id="@+id/userProfileFragment"
             android:name="im.toxi.app.ui.userprofile.UserProfileFragment"

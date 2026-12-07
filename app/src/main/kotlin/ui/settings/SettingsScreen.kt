@@ -123,6 +123,8 @@ data class SettingsActions(
     val onBuiltInNodes: () -> Unit = {},
     /** Let the user pick a JSON file with bootstrap nodes. */
     val onImportNodes: () -> Unit = {},
+    /** Show the open-source licences. */
+    val onLicenses: () -> Unit = {},
 )
 
 private enum class Overlay { None, Password, Nospam, FtAutoAccept, ProxyType }
@@ -212,6 +214,16 @@ fun SettingsScreen(
                             stringResource(R.string.settings_version),
                             supporting = state.version,
                             leading = { RowIcon(ToxiIcons.Info) },
+                        )
+                        RowDivider()
+                        // Not while Tox restarts: the settings close by themselves when that is done.
+                        ListRow(
+                            stringResource(R.string.licenses_title),
+                            supporting = stringResource(R.string.licenses_row_hint),
+                            leading = { RowIcon(ToxiIcons.File) },
+                            trailing = { RowIcon(ToxiIcons.ChevronRight) },
+                            onClick = actions.onLicenses,
+                            enabled = !state.applying,
                         )
                     }
                 }

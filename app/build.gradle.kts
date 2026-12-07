@@ -264,7 +264,9 @@ val checkLicenseInventory = tasks.register("checkLicenseInventory") {
             }
             if (component.strings("copyright").isEmpty()) problems += "$id: no copyright line"
             if (component.strings("texts").isEmpty()) problems += "$id: no licence text"
-            component.strings("texts").filterNot { root.resolve(it).isFile }.forEach { problems += "$id: $it is missing" }
+            component.strings("texts").filterNot {
+                root.resolve(it).isFile
+            }.forEach { problems += "$id: $it is missing" }
             // An artifact's version is the component's version.
             val version = component["version"] as String
             component.strings("artifacts").filterNot { it.endsWith(":$version") }.forEach {
