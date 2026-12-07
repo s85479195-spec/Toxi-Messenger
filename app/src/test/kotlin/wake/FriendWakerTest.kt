@@ -100,6 +100,30 @@ class FriendWakerTest {
     }
 
     @Test
+    fun `the answers in the contact profile decide, and only for the URL that was shown`() {
+        val manager = graph.contactManager
+        val grace = PublicKey(GRACE)
+        graph.contactRepository.offerPushUrl(GRACE, "https://push.example/second")
+        // The contact changed the address after the profile showed the old one: that agreement counts for nothing.
+        runBlocking { manager.approvePushUrl(grace, "https://push.example/first").join() }
+        assertEquals(WakeSkipped.NotAgreed, wake())
+
+        runBlocking { manager.declinePushUrl(grace, "https://push.example/second").join() }
+        assertEquals(WakeSkipped.NotAgreed, wake())
+
+        graph.contactRepository.offerPushUrl(GRACE, "https://push.example/second")
+        runBlocking { manager.approvePushUrl(grace, "https://push.example/second").join() }
+        assertIs<WakeDecision.Send>(wake())
+        awaitCalls(1)
+        assertEquals("https://push.example/second", calls.single().first.toString())
+
+        runBlocking { manager.removeApprovedPushUrl(grace).join() }
+        now += WAKE_INTERVAL_MS
+        assertEquals(WakeSkipped.NotAgreed, wake())
+        assertEquals(1, calls.size)
+    }
+
+    @Test
     fun `a contact that is not there is not woken`() {
         assertEquals(WakeSkipped.NoContact, wake("00".repeat(32)))
         assertEquals(emptyList(), calls)

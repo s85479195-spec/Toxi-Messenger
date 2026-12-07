@@ -63,4 +63,22 @@ class ContactManager @Inject constructor(
     fun setDraft(pk: PublicKey, draft: String) = scope.launch {
         contactRepository.setDraftMessage(pk.string(), draft)
     }
+
+    /**
+     * The user agrees that Toxi calls the push URL the contact offered. [shownUrl] is the address the
+     * user saw: if the contact sent another one in the meantime, nothing is agreed to.
+     */
+    fun approvePushUrl(pk: PublicKey, shownUrl: String) = scope.launch {
+        contactRepository.approvePushUrl(pk.string(), shownUrl)
+    }
+
+    /** The user declines the offered push URL [shownUrl]; a later offer is asked about again. */
+    fun declinePushUrl(pk: PublicKey, shownUrl: String) = scope.launch {
+        contactRepository.declinePushUrl(pk.string(), shownUrl)
+    }
+
+    /** The user takes back the agreement: Toxi no longer calls the contact's push URL. */
+    fun removeApprovedPushUrl(pk: PublicKey) = scope.launch {
+        contactRepository.removeApprovedPushUrl(pk.string())
+    }
 }

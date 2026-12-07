@@ -6,6 +6,7 @@ package im.toxi.app.ui.contactprofile
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import im.toxi.app.R
 import im.toxi.app.truncated
@@ -43,6 +47,7 @@ import im.toxi.app.ui.design.PlainIconButton
 import im.toxi.app.ui.design.Presence
 import im.toxi.app.ui.design.PrimaryButton
 import im.toxi.app.ui.design.ProfileHero
+import im.toxi.app.ui.design.SecondaryButton
 import im.toxi.app.ui.design.Section
 import im.toxi.app.ui.design.ToxiDialog
 import im.toxi.app.ui.design.ToxiIcons
@@ -74,8 +79,19 @@ sealed interface ContactProfileState {
         val picture: ImageBitmap? = null,
         /** Whether Toxi itself is connected; if not, every contact is reported offline. */
         val selfConnected: Boolean = true,
+        /** A push URL the contact sent that the user has not agreed to yet (GEMP, lossless packet 181). */
+        val pushUrlOffered: String? = null,
+        /** The push URL the user agreed to: Toxi calls it to wake the contact while they are offline. */
+        val pushUrlApproved: String? = null,
     ) : ContactProfileState
 }
+
+/** What the user can do with the push URL of a contact. Each gets the address that was shown. */
+class PushUrlActions(
+    val onAgree: (shownUrl: String) -> Unit = {},
+    val onDecline: (shownUrl: String) -> Unit = {},
+    val onRemove: () -> Unit = {},
+)
 
 private const val MAX_CONFIRM_DELETE_NAME_LENGTH = 32
 
@@ -83,7 +99,9 @@ private const val MAX_CONFIRM_DELETE_NAME_LENGTH = 32
  * A contact: who it is, whether it can be reached, its public key, and
  * the two things that can be done with it from here, write to it or
  * delete it. Deleting is kept apart at the end and [onDelete] is only
- * called after the question was confirmed.
+ * called after the question was confirmed. If the contact sent a push URL
+ * to be woken with, the full address and what agreeing to it means are
+ * shown with [pushUrlActions].
  */
 @Composable
 fun ContactProfileScreen(
@@ -93,6 +111,7 @@ fun ContactProfileScreen(
     onCopyKey: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    pushUrlActions: PushUrlActions = PushUrlActions(),
     snackbarState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -122,7 +141,9 @@ fun ContactProfileScreen(
                         action = stringResource(R.string.navigate_back) to onBack,
                     )
 
-                    is ContactProfileState.Found -> ContactContent(state, onMessage, onCopyKey) { confirmDelete = true }
+                    is ContactProfileState.Found -> ContactContent(state, onMessage, onCopyKey, pushUrlActions) {
+                        confirmDelete = true
+                    }
                 }
             }
         }
@@ -161,6 +182,7 @@ private fun ContactContent(
     contact: ContactProfileState.Found,
     onMessage: () -> Unit,
     onCopyKey: () -> Unit,
+    pushUrlActions: PushUrlActions,
     onAskDelete: () -> Unit,
 ) {
     val connected = contact.connection != ConnectionStatus.None
@@ -212,6 +234,13 @@ private fun ContactContent(
         )
         PublicKeyBlock(contact.publicKey, onCopyKey)
     }
+    // Only for a contact whose client offered a way to wake it: most never do.
+    if (contact.pushUrlOffered != null || contact.pushUrlApproved != null) {
+        Section(stringResource(R.string.wake_section)) {
+            contact.pushUrlApproved?.let { ApprovedPushUrl(displayName(contact), it, pushUrlActions.onRemove) }
+            contact.pushUrlOffered?.let { OfferedPushUrl(displayName(contact), it, pushUrlActions) }
+        }
+    }
     // Apart from everything else: this cannot be undone.
     DestructiveButton(
         stringResource(R.string.delete_contact),
@@ -251,5 +280,62 @@ private fun PublicKeyBlock(publicKey: String, onCopy: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = Spacing.s, end = Spacing.m),
         )
+    }
+}
+
+/**
+ * The address a contact offered, in full, with what agreeing means. Nothing is called before the user agrees.
+ */
+@Composable
+private fun OfferedPushUrl(name: String, url: String, actions: PushUrlActions) {
+    PushUrlBlock(
+        intro = stringResource(R.string.wake_offered_intro, name),
+        url = url,
+        consequence = stringResource(R.string.wake_offered_consequence, name),
+    ) {
+        PrimaryButton(stringResource(R.string.wake_agree), onClick = { actions.onAgree(url) })
+        SecondaryButton(stringResource(R.string.wake_decline), onClick = { actions.onDecline(url) })
+    }
+}
+
+/** The address the user agreed to, and the way to take that back. */
+@Composable
+private fun ApprovedPushUrl(name: String, url: String, onRemove: () -> Unit) {
+    PushUrlBlock(
+        intro = stringResource(R.string.wake_approved_intro, name),
+        url = url,
+        consequence = stringResource(R.string.wake_approved_consequence, name),
+    ) {
+        SecondaryButton(stringResource(R.string.wake_remove), onClick = onRemove)
+    }
+}
+
+@Composable
+private fun PushUrlBlock(intro: String, url: String, consequence: String, actions: @Composable () -> Unit) {
+    Column(
+        Modifier.padding(horizontal = Spacing.l, vertical = Spacing.m),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s),
+    ) {
+        Text(intro, style = MaterialTheme.typography.bodyMedium)
+        // The whole address, as it will be called: it can be selected and checked character by character.
+        SelectionContainer {
+            Text(
+                url,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = FontFamily.Monospace,
+                    textDirection = TextDirection.Ltr,
+                ),
+            )
+        }
+        Text(
+            consequence,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(
+            Modifier.padding(top = Spacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s),
+        ) { actions() }
     }
 }
