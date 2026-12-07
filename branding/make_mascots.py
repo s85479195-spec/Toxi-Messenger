@@ -30,7 +30,7 @@ Usage: branding/make_mascots.py [OUT_DIR] [--check]
   --check  writes nothing; exits 1 if a file in OUT_DIR differs
 Needs Pillow and numpy. The output depends only on the source image, this
 script and the WebP encoder of the installed Pillow (written with Pillow
-12.x / libwebp 1.5; another encoder version may produce different bytes
+13.0 / libwebp 1.6; another encoder version may produce different bytes
 for the same pixels). See branding/MASCOTS.md for what ships and why.
 """
 
