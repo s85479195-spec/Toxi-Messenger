@@ -13,8 +13,9 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import im.toxi.app.R
 import im.toxi.app.settings.ToxiVariant
+import im.toxi.app.ui.design.brandMarkOf
 
-/** Spinner entries for the icon variants: the round launcher icon next to the colour name. */
+/** Spinner entries for the icon variants: the brand mark, without a tile, next to the colour name. */
 class VariantAdapter(context: Context) :
     ArrayAdapter<ToxiVariant>(context, R.layout.variant_spinner_item, ToxiVariant.entries) {
     private val inflater = LayoutInflater.from(context)
@@ -30,7 +31,7 @@ class VariantAdapter(context: Context) :
         val view = (convertView ?: inflater.inflate(R.layout.variant_spinner_item, parent, false)) as TextView
         val variant = getItem(position)!!
         view.text = context.getString(variant.label)
-        val icon = ContextCompat.getDrawable(context, variant.icon)?.mutate()
+        val icon = ContextCompat.getDrawable(context, brandMarkOf(variant))?.mutate()
         icon?.setBounds(0, 0, iconSize, iconSize)
         view.setCompoundDrawablesRelative(icon, null, null, null)
         return view

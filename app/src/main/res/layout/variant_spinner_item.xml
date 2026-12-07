@@ -16,5 +16,5 @@ SPDX-License-Identifier: GPL-3.0-only
         android:paddingHorizontal="12dp"
         android:paddingVertical="6dp"
         android:textAppearance="?android:attr/textAppearanceMedium"
-        tools:drawableStart="@mipmap/ic_launcher_cyanmagenta_round"
+        tools:drawableStart="@drawable/brand_cyanmagenta"
         tools:text="Cyan-magenta"/>
