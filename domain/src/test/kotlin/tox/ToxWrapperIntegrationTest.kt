@@ -9,6 +9,10 @@ import im.tox.tox4j.core.exceptions.ToxFriendAddException
 import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.PublicKey
+import im.toxi.domain.wake.MAX_PUSH_URL_BYTES
+import im.toxi.domain.wake.PUSH_URL_PACKET_ID
+import im.toxi.domain.wake.PushUrlPacket
+import im.toxi.domain.wake.readPushUrlPacket
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -35,6 +39,7 @@ class ToxWrapperIntegrationTest {
         val names = mutableListOf<Pair<String, String>>()
         val connections = mutableMapOf<String, ConnectionStatus>()
         val unknownFriends = mutableListOf<Int>()
+        val losslessPackets = mutableListOf<Pair<String, ByteArray>>()
 
         init {
             events.friendRequestHandler = { pk, message -> requests.add(pk to message) }
@@ -43,6 +48,7 @@ class ToxWrapperIntegrationTest {
             events.friendNameHandler = { pk, name -> names.add(pk to name) }
             events.friendConnectionStatusHandler = { pk, status -> connections[pk] = status }
             events.unknownFriendHandler = { unknownFriends.add(it) }
+            events.friendLosslessPacketHandler = { pk, data -> losslessPackets.add(pk to data) }
         }
 
         val tox = ToxWrapper(
@@ -151,5 +157,25 @@ class ToxWrapperIntegrationTest {
         } finally {
             reloaded.stop()
         }
+    }
+
+    @Test
+    fun `a push URL in lossless packet 181 reaches the friend as it was sent, and so does its withdrawal`() {
+        befriend()
+        val id = PUSH_URL_PACKET_ID.toByte()
+        val url = "https://push.example/up?token=" + "x".repeat(MAX_PUSH_URL_BYTES - 30)
+        assertEquals(MAX_PUSH_URL_BYTES, url.length)
+
+        assertEquals(
+            CustomPacketError.Success,
+            alice.tox.sendLosslessPacket(bob.publicKey, byteArrayOf(id) + url.toByteArray()),
+        )
+        iterateUntil("Bob to get the push URL") { bob.losslessPackets.isNotEmpty() }
+        assertEquals(alice.publicKey.string(), bob.losslessPackets.single().first)
+        assertEquals(PushUrlPacket.Offered(url), readPushUrlPacket(bob.losslessPackets.single().second))
+
+        assertEquals(CustomPacketError.Success, alice.tox.sendLosslessPacket(bob.publicKey, byteArrayOf(id)))
+        iterateUntil("Bob to get the withdrawal") { bob.losslessPackets.size == 2 }
+        assertEquals(PushUrlPacket.Withdrawn, readPushUrlPacket(bob.losslessPackets[1].second))
     }
 }
