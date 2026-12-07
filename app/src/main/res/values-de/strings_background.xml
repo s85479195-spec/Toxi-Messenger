@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="background_section">Hintergrund</string>
+    <string name="background_optimisation_off">Akku-Optimierung ist für Toxi aus</string>
+    <string name="background_optimisation_off_hint">Toxi bleibt über seinen Vordergrunddienst erreichbar, den die dauerhafte Benachrichtigung anzeigt. Manche Hersteller beenden Apps im Hintergrund trotzdem. Es ist kein Push-Server beteiligt.</string>
+    <string name="background_optimisation_on">Akku-Optimierung ist für Toxi an</string>
+    <string name="background_optimisation_on_hint">Toxi bleibt über seinen Vordergrunddienst erreichbar, den die dauerhafte Benachrichtigung anzeigt. Mit Akku-Optimierung können Android oder der Hersteller ihn trotzdem beenden; dann ist Toxi offline, bis es wieder läuft. Es ist kein Push-Server beteiligt.</string>
+    <string name="background_optimisation_unknown">Android sagt nicht, ob Akku-Optimierung für Toxi gilt</string>
+    <string name="background_optimisation_unknown_hint">Toxi bleibt über seinen Vordergrunddienst erreichbar, den die dauerhafte Benachrichtigung anzeigt, solange Android ihn laufen lässt. Es ist kein Push-Server beteiligt.</string>
+    <string name="background_open_settings">Einstellungen zur Akku-Optimierung</string>
+    <string name="background_open_settings_hint">Öffnet die Liste von Android mit den Apps und ihrer Akku-Optimierung. Die Schritte dort sind je nach Gerät verschieden.</string>
+    <string name="background_settings_missing">Android konnte die Einstellungen zur Akku-Optimierung auf diesem Gerät nicht öffnen.</string>
+</resources>
