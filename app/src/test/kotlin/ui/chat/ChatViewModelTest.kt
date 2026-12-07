@@ -29,6 +29,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -74,7 +75,8 @@ class ChatViewModelTest {
 
     @AfterTest
     fun tearDown() {
-        collecting.cancel()
+        // Joined, not only cancelled: a query still running when the database closes fails in a later test.
+        runBlocking { collecting.cancelAndJoin() }
         graph.close()
     }
 
