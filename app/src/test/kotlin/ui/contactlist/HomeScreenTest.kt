@@ -128,6 +128,20 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `a request is answered once however often its buttons are tapped`() {
+        val accepted = mutableListOf<RequestRow>()
+        val rejected = mutableListOf<RequestRow>()
+        // The request stays in the state, as it does until the database has dropped it.
+        show(withRequest, HomeActions(onAcceptRequest = accepted::add, onRejectRequest = rejected::add))
+
+        rule.onNodeWithText("Accept").performClick()
+        rule.onNodeWithText("Accept").assertIsNotEnabled().performClick()
+        rule.onNodeWithText("Reject").assertIsNotEnabled().performClick()
+        assertEquals(listOf(request), accepted)
+        assertEquals(emptyList(), rejected)
+    }
+
+    @Test
     fun `rejecting a request can be undone`() {
         val rejected = mutableListOf<RequestRow>()
         val restored = mutableListOf<RequestRow>()

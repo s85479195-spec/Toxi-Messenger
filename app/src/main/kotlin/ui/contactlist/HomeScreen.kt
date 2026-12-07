@@ -447,6 +447,9 @@ private fun ListHeader(title: String) {
 /** A friend request with its two answers in sight. All Tox tells us about the sender is the key and the message. */
 @Composable
 private fun RequestCard(request: RequestRow, onOpen: () -> Unit, onAccept: () -> Unit, onReject: () -> Unit) {
+    // The card stays until the database has dropped the request. A second tap in that time must not
+    // answer again: accepting twice would put the request's message into the chat twice.
+    var answered by remember(request.publicKey) { mutableStateOf(false) }
     Surface(
         onClick = onOpen,
         shape = MaterialTheme.shapes.medium,
@@ -485,8 +488,22 @@ private fun RequestCard(request: RequestRow, onOpen: () -> Unit, onAccept: () ->
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s, Alignment.End),
             ) {
-                GhostButton(stringResource(R.string.reject), onReject)
-                PrimaryButton(stringResource(R.string.accept), onAccept)
+                GhostButton(
+                    stringResource(R.string.reject),
+                    onClick = {
+                        answered = true
+                        onReject()
+                    },
+                    enabled = !answered,
+                )
+                PrimaryButton(
+                    stringResource(R.string.accept),
+                    onClick = {
+                        answered = true
+                        onAccept()
+                    },
+                    enabled = !answered,
+                )
             }
         }
     }
