@@ -40,7 +40,7 @@ Stand: 2026-12-06.
 |---|---|---|
 | T1 | Protokolle aktualisieren; native Abhängigkeiten auf aktuelle Releases (libsodium 1.0.22, Opus 1.6.1, libvpx 1.17.0, protobuf 36.2 + Abseil 20250512.1; c-toxcore 0.2.25 und jvm-toxcore-c waren bereits aktuell); Gradle/AGP/AndroidX, minSdk 24 (E5), compileSdk 37.2 / targetSdk 36, Java 21 | **erledigt** (nicht auf Gerät verifiziert) |
 | T2 | Umbenennung in Toxi (Name, `im.toxi.*`, Modul `app/`, Strings aller Sprachen, Store-Texte), neues Icon aus den Entwürfen des Product Owners, 9 wählbare Icon-/Akzentvarianten, dunkles Standard-Theme | **erledigt** (nicht auf Gerät verifiziert) |
-| T3 | Nachrichten-DB verschlüsselt (SQLCipher, Schlüssel per Android Keystore geschützt), Profil ohne Passwort ebenfalls geschützt | offen |
+| T3 | Nachrichten-DB verschlüsselt (SQLCipher 4.21.0, Schlüssel per Android Keystore eingepackt, Umstellung bestehender Klartext-Datenbanken, Verhalten bei verlorenem Schlüssel); Profil ohne Passwort ebenfalls geschützt | **teilweise**: Datenbank umgesetzt, gebaut und auf der JVM getestet, **nicht auf Gerät verifiziert** (instrumentierte Tests nur kompiliert). „Profil ohne Passwort geschützt“ **offen** – bewusst nicht umgesetzt, braucht zuerst Export/Wiederherstellung (Phase G), siehe BUILD_LOG §17 |
 | T4 | IP-Schutz: `.ovpn` + Zugangsdaten an „OpenVPN for Android“ übergeben, Tox startet nur über aktives VPN (Kill-Switch), LAN-Erkennung/IPv6 in diesem Modus aus | offen |
 | T5 | Push-Alternative ohne zentralen Dienst (siehe E9) | offen |
 | T6 | Metadaten entfernen: Bilder (EXIF/XMP/GPS), Videos (Remux), Office (OOXML/ODF), Avatare; Dateinamen anonymisieren; Tipp-Anzeige abschaltbar; Warnung bei nicht bereinigbaren Formaten | offen |
