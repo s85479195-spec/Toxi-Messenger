@@ -171,7 +171,7 @@ fun LoadingRing(
             // 0 for the head, growing for the segments it has left behind.
             val age = Math.floorMod(head - i, RING_SEGMENTS) / (RING_SEGMENTS - 1).toFloat()
             drawArc(
-                color = lerp(colors.first(), colors.last(), age).copy(alpha = 1f - 0.75f * age),
+                color = lerp(colors.first(), colors.last(), age).copy(alpha = 1f - 0.6f * age),
                 startAngle = -90f + i * slot - sweep / 2,
                 sweepAngle = sweep,
                 useCenter = false,

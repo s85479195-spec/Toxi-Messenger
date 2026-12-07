@@ -36,7 +36,7 @@ import im.toxi.app.ui.theme.Spacing
 
 /**
  * The component catalog the rendered tests show: every component of the
- * design system in its states, on three pages that each fit one image.
+ * design system in its states, on four pages that each fit one image.
  * Icons are existing drawables of the app; the icon set is not part of
  * the design system.
  */
@@ -44,6 +44,7 @@ internal enum class CatalogPage(val title: String, val content: @Composable Colu
     Actions("Neon Noir", { ActionsPage() }),
     Chat("Chat", { ChatPage() }),
     Lists("Lists and forms", { ListsPage() }),
+    States("Loading and empty", { StatesPage() }),
 }
 
 @Composable
@@ -238,6 +239,11 @@ private fun ListsPage() {
             RadioRow("Light", selected = false, onClick = {})
         }
     }
+}
+
+@Composable
+private fun StatesPage() {
+    ConversationSkeleton()
     ConversationSkeleton()
     EmptyState(
         "No chats yet",

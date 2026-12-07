@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +28,7 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberBottomSheetState
@@ -114,16 +116,25 @@ fun ToxiScaffold(
 @Composable
 fun ToxiSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
     SnackbarHost(state, modifier) { data ->
+        val accent = MaterialTheme.toxiColors.accent
+        val label = data.visuals.actionLabel
+        // Built from the parts, so that the hairline lies on the snackbar and not around its outer padding.
         Snackbar(
-            snackbarData = data,
+            modifier = Modifier
+                .padding(Spacing.m)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium),
+            action = label?.let {
+                {
+                    TextButton(
+                        onClick = { data.performAction() },
+                        colors = ButtonDefaults.textButtonColors(contentColor = accent),
+                    ) { Text(it) }
+                }
+            },
             shape = MaterialTheme.shapes.medium,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            actionColor = MaterialTheme.toxiColors.accent,
-            actionContentColor = MaterialTheme.toxiColors.accent,
-            dismissActionContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium),
-        )
+        ) { Text(data.visuals.message) }
     }
 }
 
@@ -157,7 +168,7 @@ fun ToxiBottomSheet(
                     title,
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier
-                        .padding(horizontal = Spacing.xl)
+                        .padding(horizontal = Spacing.l)
                         .padding(bottom = Spacing.m)
                         .semantics { heading() },
                 )
