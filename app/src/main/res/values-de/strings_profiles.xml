@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profiles_offline_hint">Toxi ist nicht verbunden. Änderungen hier erreichen deine Kontakte, sobald die Verbindung steht.</string>
+    <string name="profiles_tox_id_explanation">Mit dieser ID können dir andere eine Freundschaftsanfrage senden.</string>
+    <string name="profiles_qr_code">QR-Code</string>
+    <string name="profiles_qr_description">QR-Code deiner Tox-ID</string>
+    <string name="profiles_qr_hint">Lass eine Freundin oder einen Freund diesen Code mit einer Tox-App scannen.</string>
+    <string name="profiles_qr_share_failed">Das QR-Code-Bild konnte nicht erstellt werden.</string>
+    <string name="profiles_name_empty">Kein Name festgelegt</string>
+    <string name="profiles_limit_reached">Maximale Länge erreicht</string>
+    <string name="profiles_busy_hint">Solange du beschäftigt bist, bleiben Benachrichtigungen stumm.</string>
+    <string name="profiles_contact_offline_hint">Toxi ist nicht verbunden, deshalb erscheinen alle Kontakte als offline.</string>
+    <string name="profiles_connection_direct">Direkte Verbindung</string>
+    <string name="profiles_connection_relayed">Über ein Relay</string>
+    <string name="profiles_public_key">Öffentlicher Schlüssel</string>
+    <string name="profiles_copy_public_key">Öffentlichen Schlüssel kopieren</string>
+    <string name="profiles_public_key_explanation">Dieser Schlüssel identifiziert deinen Kontakt im Tox-Netzwerk.</string>
+    <string name="profiles_delete_consequence">Der Chatverlauf mit diesem Kontakt und die von ihm empfangenen Dateien, die Toxi gespeichert hat, werden von diesem Gerät gelöscht.</string>
+    <string name="profiles_contact_not_found_title">Kontakt nicht gefunden</string>
+    <string name="profiles_contact_not_found_body">Dieser Kontakt ist nicht mehr in deiner Liste.</string>
+</resources>

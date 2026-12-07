@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- TOX_MAX_STATUS_MESSAGE_LENGTH, in bytes of UTF-8. -->
+    <integer name="toxMaxStatusMessageLength">1007</integer>
+</resources>

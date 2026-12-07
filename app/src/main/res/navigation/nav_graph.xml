@@ -101,8 +101,7 @@
 
     <fragment android:id="@+id/contactProfileFragment"
             android:name="im.toxi.app.ui.contactprofile.ContactProfileFragment"
-            android:label="contact_profile_fragment"
-            tools:layout="@layout/fragment_contact_profile"/>
+            android:label="contact_profile_fragment"/>
 
     <fragment android:id="@+id/settingsFragment"
             android:name="im.toxi.app.ui.settings.SettingsFragment"
@@ -111,6 +110,5 @@
     <fragment
             android:id="@+id/userProfileFragment"
             android:name="im.toxi.app.ui.userprofile.UserProfileFragment"
-            android:label="fragment_user_profile"
-            tools:layout="@layout/fragment_user_profile"/>
+            android:label="fragment_user_profile"/>
 </navigation>
