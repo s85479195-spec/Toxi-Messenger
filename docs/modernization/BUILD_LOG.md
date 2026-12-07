@@ -626,3 +626,106 @@ und zurück, dazu das ViewModel (3), Zeile in den Einstellungen (1). Bilder: `do
   „Not merged yet“ vorgemerkt. Sobald die Abhängigkeit da ist, schlägt `checkLicenseInventory` fehl, bis der
   Eintrag ergänzt ist.
 - Kein Lauf auf Gerät oder Emulator. Die neuen Texte gibt es auf Englisch und Deutsch.
+
+## 19. T6: Metadaten vor dem Senden entfernen, Tipp-Anzeige abschaltbar
+
+**Sendeweg vorher (gelesen, nicht geändert im Protokoll):** `ChatFragment` holt über den Dokument-Auswähler
+`content://`-URIs und nimmt eine dauerhafte Leseberechtigung, `ChatViewModel.createFt` reicht die URI an
+`FileTransferManager.create`. Der liest Name und Größe vom Provider, kündigt beides mit `tox_file_send` an (der Name
+geht verschlüsselt an genau diesen Kontakt, an niemanden sonst) und liefert die Bytes stückweise aus dem geöffneten
+Stream, wenn toxcore danach fragt. Die Tipp-Anzeige sendet `ChatViewModel.setTyping` über
+`ChatManager` → `tox_self_set_typing`, solange Text im Eingabefeld steht. **Ein eigenes Profilbild kann Toxi weder
+setzen noch senden** (nur empfangen); der Punkt „Avatare“ hat deshalb keinen Code, den man bereinigen könnte.
+
+**Aufbau.** `domain/metadata`: `ScrubEngine` (reines JVM, erkennt das Format an den ersten Bytes, nicht an Name
+oder MIME-Typ) mit je einem Scrubber pro Format; `MetadataScrubber` (Android) öffnet die URI, arbeitet auf
+`Dispatchers.IO`, bricht mit der aufrufenden Coroutine ab und prüft die Kopie eines Bildes mit
+`BitmapFactory` (nur Kopf und Größe). Ergebnis: `Cleaned(Datei im App-Cache, Name, was entfernt wurde)`,
+`Unchanged` (bekanntes Format, nichts zu entfernen: das Original wird gesendet) oder `CannotClean(Grund)`. Die Datei
+des Nutzers wird nur gelesen. `FileTransferManager.create` sendet bei `Cleaned` die Kopie und kündigt **deren**
+Größe an; die Kopie wird gelöscht, wenn die Übertragung endet (fertig, abgelehnt, abgebrochen, gelöscht, Reset) und
+beim nächsten App-Start (`cacheDir/outgoing`). Keine Schema-Änderung: die drei Schalter liegen in den
+`SharedPreferences`, der Hinweis „Metadaten entfernt“ nur im Speicher. Keine neue Abhängigkeit.
+
+**Was genau passiert** (alles byteweises Umschreiben des Containers, nichts wird dekodiert oder neu kodiert):
+
+| Format | entfernt | bleibt |
+|---|---|---|
+| JPEG | APP1 (Exif, XMP, erweitertes XMP), APP13 (IPTC/Photoshop), alle übrigen APPn (MPF, FlashPix, JUMBF, Herstellerblöcke), JFXX- und JFIF-Vorschaubild, COM, alles nach EOI (Motion-Photo-Video, MPF-Zweitbilder, HDR-Gain-Map) | SOF/DHT/DQT/DRI/DAC/DNL/SOS und die Scan-Daten Byte für Byte, JFIF-Kopf, APP2 „ICC_PROFILE“, APP14 „Adobe“; **Ausrichtung**: ist das Bild laut Exif gedreht (2–8), tritt ein Exif-Block mit nur diesem einen Tag an die Stelle (36 Bytes), sonst gar keiner |
+| PNG | tEXt, zTXt, iTXt (auch XMP), eXIf, tIME, private und alle übrigen Hilfs-Chunks, alles nach IEND | IHDR, PLTE, IDAT, IEND, APNG (acTL/fcTL/fdAT), tRNS, gAMA, cHRM, sRGB, iCCP, sBIT, bKGD, pHYs, sPLT, hIST, cICP, mDCV, cLLI, sTER; Prüfsummen unverändert und geprüft |
+| WebP | EXIF, XMP, unbekannte Chunks, alles nach dem RIFF-Container; EXIF/XMP-Bits in VP8X gelöscht, RIFF-Größe neu | VP8X, ICCP, ANIM, ANMF, ALPH, VP8, VP8L |
+| GIF | Kommentar-Blöcke, Anwendungs-Blöcke außer NETSCAPE2.0, ANIMEXTS1.0, ICCRGBG1012 (also auch XMP), alles nach dem Trailer | Farbtabellen, Bilddaten, Graphic-Control- und Plain-Text-Blöcke |
+| OOXML (docx, xlsx, pptx, auch Makro-/Vorlagenvarianten) | `docProps/core.xml`, `app.xml`, `custom.xml` (gefunden über `_rels/.rels`), ihre Einträge in `_rels/.rels` und `[Content_Types].xml`, Datum/Extra-Felder/Kommentar der ZIP-Einträge, Metadaten enthaltener JPEG/PNG/WebP/GIF | alle anderen Teile inhaltsgleich (neu komprimiert) |
+| ODF (odt, ods, odp …) | Inhalt von `meta.xml` (ersetzt durch leeres `office:meta`, Manifest bleibt gültig), ZIP-Daten wie oben, enthaltene Bilder wie oben | `mimetype` als erster Eintrag, unkomprimiert, ohne Extra-Feld; alles andere inhaltsgleich |
+
+Jeder Parser ist streng: unbekannter Marker oder kritischer Chunk, falsche Prüfsumme, falsche Länge, fehlendes
+Ende, DOCTYPE/CDATA oder Nicht-UTF-8 in den Teilelisten, ein beschädigtes Bild im Dokument → `CannotClean`, keine
+Ausgabedatei. Signierte OOXML-/ODF-Dateien und verschlüsselte ODF-Dateien werden abgelehnt (`Protected`), weil die
+Änderung sie brechen würde.
+
+**Nicht bereinigt, es wird vorher gefragt:** Video (MP4/MOV/MKV …), PDF, HEIC/HEIF, AVIF, TIFF/RAW, SVG, Audio,
+alte Office-Formate (doc/xls/ppt), gewöhnliche ZIP-Archive, EPUB, Text und jedes andere Format. Mit eingeschaltetem
+Schalter geht keine solche Datei ohne die Rückfrage „Mit Metadaten senden?“ (Dateinamen, „Trotzdem senden“ /
+„Abbrechen“) hinaus; mehrere Dateien einer Auswahl werden in einem Dialog gesammelt. **Video-Remux ist nicht
+gebaut:** `MediaMuxer` lässt sich unter Robolectric nicht sinnvoll prüfen und ein Gerät gibt es hier nicht;
+ungetesteter Mux-Code wurde nicht ausgeliefert.
+
+**Entscheidungen.**
+- *Ausrichtung behalten* (ein Tag) statt verwerfen: sonst lägen Hochkant-Fotos beim Empfänger auf der Seite; die
+  Angabe ist im angezeigten Bild ohnehin sichtbar. Bei PNG und WebP entfällt sie mit dem Exif-Block (Androids
+  Decoder dreht dort nicht danach).
+- *„Metadaten entfernen“ standardmäßig an*, *„Dateinamen anonymisieren“ standardmäßig aus*: Den Namen sieht nur der
+  Kontakt, der auch die Datei bekommt, und bei Dokumenten ist er meist Teil der Mitteilung; eingeschaltet wird
+  jeder Name zu acht Zufallszeichen (`SecureRandom`) plus Endung (klein, nur Buchstaben/Ziffern, höchstens 8).
+  Auch Verlauf und Chat-Zeile zeigen dann den Namen, den der Kontakt sieht.
+- *„Tipp-Benachrichtigungen senden“ standardmäßig an* (bisheriges Verhalten). Aus heißt: `tox_self_set_typing`
+  wird nicht aufgerufen; nur ein bereits gesendetes „tippt“ wird einmal zurückgenommen.
+- ZIP-Einträge erhalten das feste Datum 1980-02-01 statt 1980-01-01: Für Letzteres schreibt `java.util.zip` ein
+  Extra-Feld mit UTC-Zeit, aus dem die Zeitzone des Geräts ablesbar wäre.
+- `Tox` ist jetzt `open` (vier Methoden), damit Tests sehen, was an toxcore ginge; `FileTransferManager` fängt
+  beim Freigeben einer nicht gehaltenen Berechtigung die `SecurityException`.
+
+| Schritt (Stand dieses Abschnitts) | Ergebnis |
+|---|---|
+| `./gradlew build` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | **gebaut + getestet**: 400/400 Unit-Tests (app 337, core 4, domain 59), 0 übersprungen |
+| `assembleRelease` (unsigniert) | 12 298 270 Bytes |
+| Lint (app) | 0 Fehler, 11 Warnungen |
+| ktlint | sauber |
+
+Neue Tests (47): `ScrubEngineTest` (28, JVM, Bilder vom JDK kodiert und wieder dekodiert): Geheim-Zeichenketten
+(GPS, Autor, Gerät, Kommentar) sind weg; Scan-Daten, IDAT-Chunks, VP8L-Chunk und die GIF-Bilddaten sind
+byteidentisch, die Pixel gleich; ICC bleibt; alle Ausrichtungen 2–8; jede der vier Bilddateien an **jeder**
+Byteposition abgeschnitten und docx/odt an jeder siebten → immer abgelehnt, nie eine Datei im Arbeitsverzeichnis;
+1 200 zufällig beschädigte Bilder → keine Ausnahme, und was angenommen wird, dekodiert zum selben Bild wie vorher;
+Abbruch an jedem Prüfpunkt hinterlässt nichts; ein PNG mit **603 979 882 Bytes** läuft durch eine Test-JVM mit
+**536 870 912 Bytes** Heap (0,7 s auf der Baumaschine), ginge also nicht, wenn irgendwo die Datei im Speicher
+läge; docx/odt: Teile, Verweise, `mimetype`-Kopf auf Byte-Ebene, gleiche Ausgabe in drei Zeitzonen; signiert,
+verschlüsselt, DOCTYPE, UTF-16 → abgelehnt. `OutgoingFilesTest` (12, Robolectric, echtes ViewModel, echter
+Scrubber, echter `FileTransferManager`, Bilder von den Plattform-Codecs): angekündigte Größe = Größe der Kopie,
+gesendete Bytes ohne Geheimnis und pixelgleich (`Bitmap.sameAs`), Original unverändert, Kopie nach Ende/Abbruch/
+Löschen/Neustart weg; Schalter aus → gesendete Bytes identisch mit der Datei; nicht bereinigbar → nichts gesendet
+bis zur Antwort, „Abbrechen“ gibt die Berechtigung zurück; anonyme Namen; Tippen aus → kein Aufruf. Dazu
+Bildschirm- und Modelltests (7). Bilder: `docs/modernization/evidence/t6/`.
+
+**Offen / nicht verifiziert:**
+- **Kein Lauf auf Gerät oder Emulator.** Fragment-Verdrahtung (Auswähler, Dialog) ist kompiliert und gelesen;
+  echte Dokument-Provider (Cloud, langsame Streams) und Dateien echter Kameras/Office-Programme wurden nicht
+  geprüft, nur selbst gebaute Testdateien nach den Formatbeschreibungen.
+- **Video-Remux fehlt**, ebenso PDF, HEIC/AVIF, TIFF, Audio: dort nur die Rückfrage. Die Rückfrage kommt auch bei
+  harmlosen Formaten (Textdatei), weil Toxi nicht wissen kann, dass nichts darin steht.
+- **Avatare:** nicht anwendbar, solange Toxi kein eigenes Profilbild sendet; wer das baut, muss den Scrubber dort
+  einhängen.
+- **In Office-Dateien bleibt**, was im Dokument selbst steht: Namen an Kommentaren und nachverfolgten Änderungen,
+  ausgeblendeter Text, Revisions-IDs, Druckername in den ODF-Einstellungen, Vorschaubilder, eingebettete Objekte
+  und Bilder anderer Formate (TIFF, EMF). Der Einstellungstext sagt das für Kommentare/Änderungen ausdrücklich.
+- **In Bildern bleibt:** die Ausrichtung (JPEG), das ICC-Profil samt seinem Beschreibungstext (kann auf Gerät oder
+  Bildschirm hindeuten), Pixeldichte, Quantisierungstabellen (lassen auf den Encoder schließen) und natürlich der
+  sichtbare Bildinhalt.
+- Die Prüfung der Kopie liest nur Kopf und Größe (`inJustDecodeBounds`). Formate, die der Decoder des Geräts
+  nicht kennt, führen zur Rückfrage statt zur Kopie; welche das auf alten Geräten sind, ist ungeprüft.
+- Der Hinweis „Metadaten entfernt“ in der Chat-Zeile gilt bis zum App-Neustart (kein Datenbankfeld). Die Vorschau
+  im eigenen Chat zeigt weiter die Originaldatei.
+- Office-Dateien liegen während der Bereinigung zweimal im Cache (Eingangskopie + Ergebnis); Grenzen: 20 000
+  Einträge, 2 GiB entpackt, sonst Rückfrage.
+- Empfangene Dateien werden nicht angefasst. Alt und unverändert: `FileTransferManager` ist nicht threadsicher.
+- Neue Texte nur auf Englisch und Deutsch.

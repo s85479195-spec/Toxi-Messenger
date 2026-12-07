@@ -43,7 +43,7 @@ Stand: 2026-12-06.
 | T3 | Nachrichten-DB verschlüsselt (SQLCipher, Schlüssel per Android Keystore geschützt), Profil ohne Passwort ebenfalls geschützt | offen |
 | T4 | IP-Schutz: `.ovpn` + Zugangsdaten an „OpenVPN for Android“ übergeben, Tox startet nur über aktives VPN (Kill-Switch), LAN-Erkennung/IPv6 in diesem Modus aus | offen |
 | T5 | Push-Alternative ohne zentralen Dienst (siehe E9) | offen |
-| T6 | Metadaten entfernen: Bilder (EXIF/XMP/GPS), Videos (Remux), Office (OOXML/ODF), Avatare; Dateinamen anonymisieren; Tipp-Anzeige abschaltbar; Warnung bei nicht bereinigbaren Formaten | offen |
+| T6 | Metadaten entfernen: Bilder (EXIF/XMP/GPS), Videos (Remux), Office (OOXML/ODF), Avatare; Dateinamen anonymisieren; Tipp-Anzeige abschaltbar; Warnung bei nicht bereinigbaren Formaten | **teilweise** (BUILD_LOG §19): erledigt und getestet sind Bilder (JPEG, PNG, WebP, GIF, verlustfrei), Office (OOXML/ODF: Dokumenteigenschaften und enthaltene Bilder), Dateinamen, Tipp-Anzeige, Rückfrage vor jedem nicht bereinigbaren Format. **Fehlt:** Video-Remux (Video bekommt nur die Rückfrage), HEIC/AVIF/PDF; Avatare entfallen, solange Toxi kein eigenes Profilbild sendet; kein Lauf auf einem Gerät |
 | T7 | Wallet-Design (siehe E11) | **Design liegt vor** ([WALLET_DESIGN.md](WALLET_DESIGN.md)), **Umsetzung offen**; vorher Entscheidungen des Product Owners (dort §12) und rechtliche Prüfung |
 | T8 | Copyright/Lizenz: REUSE-konform, NOTICE, Lizenzseite in der App | **erledigt** (BUILD_LOG §18; technische, keine juristische Prüfung; nicht auf Gerät verifiziert). Offen für den Product Owner: Herkunft und Lizenz der Marken-/Maskottchen-Grafik, öffentliche Quelltext-Adresse |
 
