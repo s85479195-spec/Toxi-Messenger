@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -423,9 +424,15 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `while Tox restarts the screen says so`() {
+    fun `while Tox restarts the screen says so wherever it is scrolled to`() {
         show(defaults.copy(applying = true))
         rule.onNodeWithText("Reconnecting with the new network settings…").assertIsDisplayed()
+
+        // Where the user is after changing the network settings, which cause the restart.
+        rule.onNodeWithText("UDP enabled").performScrollTo()
+        rule.onNodeWithText("Version").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Reconnecting with the new network settings…").assertIsDisplayed()
+        rule.onNodeWithText("Appearance").assertIsNotDisplayed()
     }
 
     @Test
