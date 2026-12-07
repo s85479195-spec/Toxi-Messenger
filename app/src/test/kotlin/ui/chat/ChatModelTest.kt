@@ -207,6 +207,19 @@ class ChatModelTest {
     }
 
     @Test
+    fun `only a file we send as a cleaned copy says that metadata was removed`() {
+        val messages = (1..3).map { message("f", Sender.Sent, NOON, MessageType.FileTransfer, it) }
+        val transfers = listOf(
+            transfer(1, "cleaned.jpg", 10, outgoing = true, progress = FT_NOT_STARTED),
+            transfer(2, "as-it-is.pdf", 10, outgoing = true, progress = FT_NOT_STARTED),
+            transfer(3, "received.jpg", 10, outgoing = false, progress = 10),
+        )
+        val items = buildChatItems(messages, transfers, now = NOON, zone = utc, cleaned = setOf(1, 3, 99))
+        assertEquals(listOf(true, false, false), items.filterIsInstance<TransferItem>().map { it.metadataRemoved })
+        assertTrue(build(messages, transfers).filterIsInstance<TransferItem>().none { it.metadataRemoved })
+    }
+
+    @Test
     fun `a file without a known type is not an image`() {
         assertFalse(isImageName(""))
         assertFalse(isImageName("archive"))

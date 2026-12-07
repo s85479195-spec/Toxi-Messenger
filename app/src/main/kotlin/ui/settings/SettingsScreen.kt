@@ -80,6 +80,9 @@ data class SettingsState(
     /** Null when Tox is not running; the NoSpam cannot be read or changed then. */
     val nospam: Int? = 0,
     val disableScreenshots: Boolean = false,
+    val removeMetadata: Boolean = true,
+    val anonymiseFileNames: Boolean = false,
+    val sendTyping: Boolean = true,
     val autoAwayEnabled: Boolean = false,
     val autoAwaySeconds: Long = 180,
     val ftAutoAccept: FtAutoAccept = FtAutoAccept.None,
@@ -113,6 +116,9 @@ data class SettingsActions(
     val onPassword: (String) -> Unit = {},
     val onNospam: (Int) -> Unit = {},
     val onDisableScreenshots: (Boolean) -> Unit = {},
+    val onRemoveMetadata: (Boolean) -> Unit = {},
+    val onAnonymiseFileNames: (Boolean) -> Unit = {},
+    val onSendTyping: (Boolean) -> Unit = {},
     val onAutoAway: (Boolean) -> Unit = {},
     val onAutoAwaySeconds: (Long) -> Unit = {},
     val onFtAutoAccept: (FtAutoAccept) -> Unit = {},
@@ -387,6 +393,27 @@ private fun PrivacySection(
             // The translations mark two words with asterisks, which nothing here renders as bold.
             supporting = stringResource(R.string.pref_block_screenshots_description).replace("**", ""),
             leading = { RowIcon(ToxiIcons.EyeOff) },
+        )
+        SwitchRow(
+            stringResource(R.string.privacy_remove_metadata),
+            state.removeMetadata,
+            actions.onRemoveMetadata,
+            supporting = stringResource(R.string.privacy_remove_metadata_hint),
+            leading = { RowIcon(ToxiIcons.ShieldCheck) },
+        )
+        SwitchRow(
+            stringResource(R.string.privacy_anonymise_names),
+            state.anonymiseFileNames,
+            actions.onAnonymiseFileNames,
+            supporting = stringResource(R.string.privacy_anonymise_names_hint),
+            leading = { RowIcon(ToxiIcons.File) },
+        )
+        SwitchRow(
+            stringResource(R.string.privacy_send_typing),
+            state.sendTyping,
+            actions.onSendTyping,
+            supporting = stringResource(R.string.privacy_send_typing_hint),
+            leading = { RowIcon(ToxiIcons.Edit) },
         )
     }
 }

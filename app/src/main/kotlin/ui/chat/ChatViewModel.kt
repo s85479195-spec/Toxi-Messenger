@@ -9,6 +9,7 @@ package im.toxi.app.ui.chat
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.util.Log
 import android.util.LruCache
 import android.widget.Toast
@@ -36,12 +37,17 @@ import im.toxi.domain.feature.ChatManager
 import im.toxi.domain.feature.ContactManager
 import im.toxi.domain.feature.ExportManager
 import im.toxi.domain.feature.FileTransferManager
+import im.toxi.domain.metadata.FileNames
+import im.toxi.domain.metadata.MetadataScrubber
+import im.toxi.domain.metadata.ScrubResult
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileNotFoundException
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -49,9 +55,11 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -61,6 +69,12 @@ private const val BYTES_PER_PIXEL = 4
 
 // The share of the app's memory that decoded previews may take.
 private const val PREVIEW_CACHE_FRACTION = 8
+
+/**
+ * A picked file that Toxi cannot take the metadata out of. It is sent only after the user said so.
+ * [announcedName] is the random name to send it under, if file names are anonymised.
+ */
+data class UncleanFile(val contact: PublicKey, val file: Uri, val displayName: String, val announcedName: String?)
 
 enum class CallAvailability {
     Unavailable,
@@ -79,6 +93,7 @@ class ChatViewModel @Inject constructor(
     private val context: Context,
     private val scope: CoroutineScope,
     private val settings: Settings,
+    private val metadataScrubber: MetadataScrubber,
 ) : ViewModel() {
     private var publicKey = PublicKey("")
     private var sentTyping = false
@@ -100,10 +115,11 @@ class ChatViewModel @Inject constructor(
         combine(
             chatManager.messagesFor(publicKey).distinctUntilChanged(),
             fileTransferManager.transfersFor(publicKey),
-            ::Pair,
+            fileTransferManager.cleanedTransfers,
+            ::Triple,
         )
             .conflate()
-            .map { (messages, transfers) -> buildChatItems(messages, transfers) }
+            .map { (messages, transfers, cleaned) -> buildChatItems(messages, transfers, cleaned = cleaned) }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
     }
@@ -150,11 +166,16 @@ class ChatViewModel @Inject constructor(
         chatManager.activeChat = publicKey.string()
     }
 
+    /**
+     * Tells the contact whether text is being written, unless the user turned that off: then nothing is
+     * sent, except "not typing" once if "typing" went out before the setting changed.
+     */
     fun setTyping(typing: Boolean) {
         if (publicKey.string().isEmpty()) return
-        if (sentTyping != typing) {
-            chatManager.setTyping(publicKey, typing)
-            sentTyping = typing
+        val send = typing && settings.sendTypingNotifications
+        if (sentTyping != send) {
+            chatManager.setTyping(publicKey, send)
+            sentTyping = send
         }
     }
 
@@ -166,13 +187,91 @@ class ChatViewModel @Inject constructor(
         fileTransferManager.reject(id)
     }
 
-    fun createFt(file: Uri) = scope.launch {
-        // Make sure there's no stale cached image, here or in Picasso.
-        // This happens if the user sends 2 different files with the same path (e.g. by overwriting one with the other.)
-        val location = file.toString()
-        previews.snapshot().keys.filter { it.first == location }.forEach { previews.remove(it) }
-        Picasso.get().invalidate(file)
-        fileTransferManager.create(publicKey, file)
+    private val uncleanFiles = MutableStateFlow<List<UncleanFile>>(emptyList())
+
+    /** Picked files that would be sent with their metadata; see [sendUncleaned] and [cancelUncleaned]. */
+    val uncleanable: StateFlow<List<UncleanFile>> = uncleanFiles
+
+    private val filesInPreparation = MutableStateFlow(0)
+
+    /** How many picked files are being copied without their metadata right now. */
+    val preparing: StateFlow<Int> = filesInPreparation
+
+    /**
+     * Offers [file] to the contact of this chat.
+     *
+     * With "remove metadata" on, a copy without metadata is sent where Toxi can make one. A file it
+     * cannot clean is not sent: it is put into [uncleanable] for the user to decide. With "anonymise file
+     * names" on, the contact is told a random name. With both off, the file is sent as it is.
+     */
+    fun createFt(file: Uri): Job {
+        val contact = publicKey
+        return scope.launch {
+            // Make sure there's no stale cached image, here or in Picasso.
+            // This happens if the user sends 2 different files with the same path (e.g. by overwriting one with the other.)
+            val location = file.toString()
+            previews.snapshot().keys.filter { it.first == location }.forEach { previews.remove(it) }
+            Picasso.get().invalidate(file)
+
+            val clean = settings.removeMetadata
+            val anonymise = settings.anonymiseFileNames
+            val displayName = if (clean || anonymise) displayNameOf(file) else null
+            if (displayName == null) {
+                fileTransferManager.create(contact, file)
+                return@launch
+            }
+            if (!clean) {
+                fileTransferManager.create(contact, file, announcedName = FileNames.anonymous(displayName))
+                return@launch
+            }
+
+            filesInPreparation.update { it + 1 }
+            val result = try {
+                metadataScrubber.scrub(file, displayName, anonymise)
+            } finally {
+                filesInPreparation.update { it - 1 }
+            }
+            val announcedName = result.name.takeIf { anonymise }
+            when (result) {
+                is ScrubResult.Cleaned -> fileTransferManager.create(contact, file, announcedName, result.file)
+                is ScrubResult.Unchanged -> fileTransferManager.create(contact, file, announcedName)
+                is ScrubResult.CannotClean -> {
+                    Log.i(TAG, "Cannot remove metadata (${result.reason}), asking")
+                    uncleanFiles.update { it + UncleanFile(contact, file, displayName, announcedName) }
+                }
+            }
+        }
+    }
+
+    /** The user's answer "send anyway": the files in [uncleanable] are sent as they are. */
+    fun sendUncleaned() {
+        val files = uncleanFiles.getAndUpdate { emptyList() }
+        scope.launch {
+            files.forEach { fileTransferManager.create(it.contact, it.file, it.announcedName) }
+        }
+    }
+
+    /** The user's answer "cancel": the files in [uncleanable] are not sent. */
+    fun cancelUncleaned() {
+        val files = uncleanFiles.getAndUpdate { emptyList() }
+        scope.launch {
+            files.forEach { fileTransferManager.discard(it.file) }
+        }
+    }
+
+    override fun onCleared() {
+        // Nobody is left to answer.
+        cancelUncleaned()
+    }
+
+    private fun displayNameOf(file: Uri): String? = try {
+        resolver.query(file, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (column >= 0 && cursor.moveToFirst()) cursor.getString(column) else null
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "No name for the picked file: $e")
+        null
     }
 
     // Decoded previews by location and width, for as long as the chat is open. Picasso's own memory cache

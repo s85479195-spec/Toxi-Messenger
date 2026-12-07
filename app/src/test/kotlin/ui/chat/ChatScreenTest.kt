@@ -448,6 +448,63 @@ class ChatScreenTest {
         )
     }
 
+    // --- Metadata ---
+
+    @Test
+    fun `files that cannot be cleaned are named and sent only on send anyway`() {
+        val calls = mutableListOf<String>()
+        show(
+            state().copy(uncleanable = listOf("holiday.mp4", "contract.pdf")),
+            ChatActions(onSendUncleaned = { calls += "send" }, onCancelUncleaned = { calls += "cancel" }),
+        )
+
+        rule.onNodeWithText("Send with metadata?").assertIsDisplayed()
+        rule.onNodeWithText("Toxi cannot remove metadata from these 2 files.", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("location, an author or the device", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("holiday.mp4").assertIsDisplayed()
+        rule.onNodeWithText("contract.pdf").assertIsDisplayed()
+        saveScreenshot(checkNotNull(ShadowDialog.getLatestDialog().window).decorView, "chat-unclean-files")
+        assertEquals(emptyList<String>(), calls)
+
+        rule.onNodeWithText("Send anyway").performClick()
+
+        assertEquals(listOf("send"), calls)
+    }
+
+    @Test
+    fun `cancelling the question about one file sends nothing`() {
+        val calls = mutableListOf<String>()
+        show(
+            state().copy(uncleanable = listOf("holiday.mp4")),
+            ChatActions(onSendUncleaned = { calls += "send" }, onCancelUncleaned = { calls += "cancel" }),
+        )
+
+        rule.onNodeWithText("Toxi cannot remove metadata from this file.", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Cancel").performClick()
+
+        assertEquals(listOf("cancel"), calls)
+    }
+
+    @Test
+    fun `there is no question and no note while nothing asks for them`() {
+        show(transferState(transfer(8, "notes.txt", 2048, outgoing = true, progress = FT_NOT_STARTED)))
+
+        rule.onNodeWithText("Send with metadata?").assertDoesNotExist()
+        rule.onNodeWithText("Removing metadata…").assertDoesNotExist()
+        rule.onNodeWithText("Metadata removed").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a transfer says that metadata was removed and the screen says while it is being removed`() {
+        val ft = transfer(8, "holiday.jpg", 2048, outgoing = true, progress = FT_NOT_STARTED)
+        val message = message(ft.fileName, Sender.Sent, now, MessageType.FileTransfer, ft.id)
+        show(state(buildChatItems(listOf(message), listOf(ft), now, cleaned = setOf(8))).copy(preparingFiles = 1))
+
+        rule.onNodeWithText("Metadata removed").assertIsDisplayed()
+        rule.onNodeWithText("Removing metadata…").assertIsDisplayed()
+        saveScreenshot(rule.activity.window.decorView, "chat-metadata-removed")
+    }
+
     @Test
     fun `an offered file can be accepted or rejected`() {
         val recorded = Recorded()

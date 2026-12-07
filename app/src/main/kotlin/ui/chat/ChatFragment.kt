@@ -116,6 +116,8 @@ class ChatFragment : Fragment() {
             val items by viewModel.items.collectAsStateWithLifecycle()
             val call by viewModel.callState.observeAsState(CallAvailability.Unavailable)
             val ongoing by viewModel.ongoingCall.observeAsState()
+            val preparing by viewModel.preparing.collectAsStateWithLifecycle()
+            val uncleanable by viewModel.uncleanable.collectAsStateWithLifecycle()
             val callWithContact = (ongoing as? CallState.InCall)?.takeIf { it.publicKey.string() == contactPubKey }
 
             // The friend sees "typing" while there is text in the field.
@@ -135,6 +137,8 @@ class ChatFragment : Fragment() {
                     callStartedAt = callWithContact?.startTime,
                     confirmCall = remember { viewModel.callingNeedsConfirmation() },
                     canAttach = contact != null && contact?.connectionStatus != ConnectionStatus.None,
+                    preparingFiles = preparing,
+                    uncleanable = uncleanable.map { it.displayName },
                 ),
                 input = viewModel.input,
                 actions = actions,
@@ -197,6 +201,8 @@ class ChatFragment : Fragment() {
             hideKeyboard()
             attachFilesLauncher.launch(arrayOf("*/*"))
         },
+        onSendUncleaned = viewModel::sendUncleaned,
+        onCancelUncleaned = viewModel::cancelUncleaned,
         onCopy = { text ->
             val clipboard = requireActivity().getSystemService<ClipboardManager>()!!
             clipboard.setPrimaryClip(ClipData.newPlainText(getText(R.string.message), text))

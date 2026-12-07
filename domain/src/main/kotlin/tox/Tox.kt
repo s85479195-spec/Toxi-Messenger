@@ -35,8 +35,9 @@ import kotlinx.coroutines.sync.withLock
 private const val TAG = "Tox"
 private const val SLOW_ITERATION_LIMIT_MS = 10
 
+// Open, with the calls that put something on the wire, so that tests can see what would be sent.
 @Singleton
-class Tox @Inject constructor(
+open class Tox @Inject constructor(
     private val scope: CoroutineScope,
     private val contactRepository: ContactRepository,
     private val userRepository: UserRepository,
@@ -191,15 +192,15 @@ class Tox @Inject constructor(
         tox.startFileTransfer(pk, fileNumber)
     }
 
-    fun stopFileTransfer(pk: PublicKey, fileNumber: Int) {
+    open fun stopFileTransfer(pk: PublicKey, fileNumber: Int) {
         Log.i(TAG, "Stopping file transfer $fileNumber from ${pk.fingerprint()}")
         tox.stopFileTransfer(pk, fileNumber)
     }
 
-    fun sendFile(pk: PublicKey, fileKind: FileKind, fileSize: Long, fileName: String) =
+    open fun sendFile(pk: PublicKey, fileKind: FileKind, fileSize: Long, fileName: String) =
         tox.sendFile(pk, fileKind, fileSize, fileName)
 
-    fun sendFileChunk(pk: PublicKey, fileNo: Int, pos: Long, data: ByteArray): Result<Unit> =
+    open fun sendFileChunk(pk: PublicKey, fileNo: Int, pos: Long, data: ByteArray): Result<Unit> =
         tox.sendFileChunk(pk, fileNo, pos, data)
 
     fun getName() = tox.getName()
@@ -236,7 +237,7 @@ class Tox @Inject constructor(
         }
     }
 
-    fun setTyping(publicKey: PublicKey, typing: Boolean) = tox.setTyping(publicKey, typing)
+    open fun setTyping(publicKey: PublicKey, typing: Boolean) = tox.setTyping(publicKey, typing)
 
     fun getStatus() = tox.getStatus()
     fun setStatus(status: UserStatus) {

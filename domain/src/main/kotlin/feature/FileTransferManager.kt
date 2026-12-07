@@ -27,6 +27,7 @@ import im.toxi.core.vo.PublicKey
 import im.toxi.core.vo.Sender
 import im.toxi.core.vo.isComplete
 import im.toxi.core.vo.isStarted
+import im.toxi.domain.metadata.MetadataScrubber
 import im.toxi.domain.tox.MAX_AVATAR_SIZE
 import im.toxi.domain.tox.Tox
 import java.io.File
@@ -39,8 +40,11 @@ import kotlin.collections.forEach as kForEach
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val TAG = "FileTransferManager"
@@ -52,7 +56,13 @@ private fun String.fingerprint() = take(FINGERPRINT_LEN)
 @Suppress("ArrayInDataClass")
 private data class Chunk(val pos: Long, val data: ByteArray)
 
-private data class OutgoingFile(val inputStream: InputStream, val unsentChunks: MutableList<Chunk>)
+/** [temp] is the copy without metadata that is sent in place of the user's file; it is deleted with the transfer. */
+private data class OutgoingFile(val inputStream: InputStream, val unsentChunks: MutableList<Chunk>, val temp: File?) {
+    fun close() {
+        inputStream.close()
+        temp?.delete()
+    }
+}
 
 @Singleton
 class FileTransferManager @Inject constructor(
@@ -66,11 +76,20 @@ class FileTransferManager @Inject constructor(
 ) {
     private val fileTransfers: MutableList<FileTransfer> = mutableListOf()
     private val outgoingFiles = mutableMapOf<Pair<String, Int>, OutgoingFile>()
+    private val cleaned = MutableStateFlow<Set<Int>>(emptySet())
+
+    /**
+     * The ids of the transfers since the app started that send a copy without metadata. Kept in memory
+     * only: after a restart the chat no longer says so, although it stays true.
+     */
+    val cleanedTransfers: StateFlow<Set<Int>> = cleaned
 
     init {
+        // Copies that a crash or a kill left behind; nothing is being sent yet.
+        MetadataScrubber.clearStale(context)
         File(context.filesDir, "ft").mkdir()
         File(context.filesDir, "avatar").mkdir()
-        resolver.persistedUriPermissions.kForEach {
+        resolver.persistedUriPermissions.toList().kForEach {
             Log.w(TAG, "Clearing leftover permission for ${it.uri}")
             releaseFilePermission(it.uri)
         }
@@ -78,6 +97,8 @@ class FileTransferManager @Inject constructor(
 
     fun reset() {
         fileTransfers.clear()
+        outgoingFiles.values.kForEach { it.close() }
+        outgoingFiles.clear()
         scope.launch {
             fileTransferRepository.resetTransientData()
         }
@@ -90,7 +111,7 @@ class FileTransferManager @Inject constructor(
             fileTransfers.remove(ft)
             if (ft.outgoing) {
                 val uri = ft.destination.toUri()
-                outgoingFiles.remove(Pair(pk, ft.fileNumber))?.inputStream?.close()
+                outgoingFiles.remove(Pair(pk, ft.fileNumber))?.close()
                 releaseFilePermission(uri)
             } else {
                 File(ft.destination).delete()
@@ -173,7 +194,7 @@ class FileTransferManager @Inject constructor(
         tox.stopFileTransfer(PublicKey(ft.publicKey), ft.fileNumber)
         val uri = ft.destination.toUri()
         if (ft.outgoing) {
-            outgoingFiles.remove(Pair(ft.publicKey, ft.fileNumber))?.inputStream?.close()
+            outgoingFiles.remove(Pair(ft.publicKey, ft.fileNumber))?.close()
             releaseFilePermission(uri)
         } else {
             File(uri.path!!).delete()
@@ -229,37 +250,57 @@ class FileTransferManager @Inject constructor(
 
     fun transfersFor(publicKey: PublicKey) = fileTransferRepository.get(publicKey.string())
 
-    fun create(pk: PublicKey, file: Uri) {
-        val (name, size) = context.contentResolver.query(file, null, null, null, null, null)?.use { cursor ->
-            cursor.moveToFirst()
-            val fileSize = cursor.getLong(cursor.getColumnIndexOrThrow(OpenableColumns.SIZE))
-            val name = cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
-            Pair(name, fileSize)
-        } ?: return
+    /**
+     * Offers [file] to the contact.
+     *
+     * @param announcedName the name the contact is told instead of the file's own
+     * @param cleanedCopy a copy of the file without metadata, in the app's cache. Its bytes and its size
+     * are sent instead of the file's, and it is deleted when the transfer ends, however it ends. [file]
+     * stays what the chat shows and what the read permission is held for.
+     */
+    fun create(pk: PublicKey, file: Uri, announcedName: String? = null, cleanedCopy: File? = null) {
+        var taken = false
+        try {
+            val (ownName, ownSize) = context.contentResolver.query(file, null, null, null, null, null)?.use { cursor ->
+                cursor.moveToFirst()
+                val fileSize = cursor.getLong(cursor.getColumnIndexOrThrow(OpenableColumns.SIZE))
+                val name = cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
+                Pair(name, fileSize)
+            } ?: return
+            val name = announcedName ?: ownName
+            val size = cleanedCopy?.length() ?: ownSize
 
-        val ft = FileTransfer(
-            pk.string(),
-            tox.sendFile(pk, FileKind.Data, size, name),
-            FileKind.Data.ordinal,
-            size,
-            name,
-            true,
-            FT_NOT_STARTED,
-            file.toString(),
-        )
-        val id = fileTransferRepository.add(ft).toInt()
-        messageRepository.add(
-            Message(ft.publicKey, ft.fileName, Sender.Sent, MessageType.FileTransfer, id, Date().time),
-        )
-        fileTransfers.add(ft.copy().apply { this.id = id })
+            val ft = FileTransfer(
+                pk.string(),
+                tox.sendFile(pk, FileKind.Data, size, name),
+                FileKind.Data.ordinal,
+                size,
+                name,
+                true,
+                FT_NOT_STARTED,
+                file.toString(),
+            )
+            val id = fileTransferRepository.add(ft).toInt()
+            messageRepository.add(
+                Message(ft.publicKey, ft.fileName, Sender.Sent, MessageType.FileTransfer, id, Date().time),
+            )
+            fileTransfers.add(ft.copy().apply { this.id = id })
 
-        val inputStream = resolver.openInputStream(file)
-        if (inputStream == null) {
-            reject(ft)
-            return
+            val inputStream = cleanedCopy?.inputStream() ?: resolver.openInputStream(file)
+            if (inputStream == null) {
+                reject(ft)
+                return
+            }
+            outgoingFiles[Pair(ft.publicKey, ft.fileNumber)] = OutgoingFile(inputStream, mutableListOf(), cleanedCopy)
+            taken = true
+            if (cleanedCopy != null) cleaned.update { it + id }
+        } finally {
+            if (!taken) cleanedCopy?.delete()
         }
-        outgoingFiles[Pair(ft.publicKey, ft.fileNumber)] = OutgoingFile(inputStream, mutableListOf())
     }
+
+    /** Gives back the read permission for a file that was picked and is not sent after all. */
+    fun discard(file: Uri) = releaseFilePermission(file)
 
     // TODO(robinlinden): Handle seek-backs: https://github.com/TokTok/c-toxcore/blob/eeaa039222e7a123c2585c8486ee965017767209/toxcore/tox.h#L2405-L2406
     // TODO(robinlinden): An error when sending the last chunk in a transfer will stall it.
@@ -274,7 +315,7 @@ class FileTransferManager @Inject constructor(
         if (length == 0) {
             Log.i(TAG, "Finished outgoing ft ${pk.fingerprint()} $fileNo ${ft.isComplete()}")
             fileTransfers.remove(ft)
-            outgoingFiles.remove(Pair(pk, fileNo))?.inputStream?.close()
+            outgoingFiles.remove(Pair(pk, fileNo))?.close()
             releaseFilePermission(ft.destination.toUri())
             return
         }
@@ -329,6 +370,8 @@ class FileTransferManager @Inject constructor(
                 reject(it)
             }
             fileTransfers.remove(it)
+            // An offer that was not accepted yet holds its file open, and maybe a copy of it.
+            if (it.outgoing) outgoingFiles.remove(Pair(it.publicKey, it.fileNumber))?.close()
         }
         val transfer = fileTransferRepository.get(id).firstOrNull() ?: return
         if (!transfer.outgoing && transfer.destination.startsWith("file://")) {
@@ -346,7 +389,12 @@ class FileTransferManager @Inject constructor(
         }
 
         Log.i(TAG, "Releasing read permission for $uri")
-        resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (e: SecurityException) {
+            // Nothing was held for it: a file the app owns, or a permission that could not be taken.
+            Log.w(TAG, "No permission to release: $e")
+        }
     }
 
     private fun makeDestination(ft: FileTransfer) =

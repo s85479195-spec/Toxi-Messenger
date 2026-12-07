@@ -85,6 +85,9 @@ class SettingsFragment : Fragment() {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
         },
+        onRemoveMetadata = { vm.setRemoveMetadata(it) },
+        onAnonymiseFileNames = { vm.setAnonymiseFileNames(it) },
+        onSendTyping = { vm.setSendTyping(it) },
         onAutoAway = { vm.setAutoAwayEnabled(it) },
         onAutoAwaySeconds = { vm.setAutoAwaySeconds(it) },
         onFtAutoAccept = { vm.setFtAutoAccept(it) },

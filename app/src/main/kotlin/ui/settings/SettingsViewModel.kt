@@ -95,6 +95,9 @@ class SettingsViewModel @Inject constructor(
             ?: DatabaseProtection.NotEncrypted,
         nospam = if (nospamAvailable()) getNospam() else null,
         disableScreenshots = getDisableScreenshots(),
+        removeMetadata = settings.removeMetadata,
+        anonymiseFileNames = settings.anonymiseFileNames,
+        sendTyping = settings.sendTypingNotifications,
         autoAwayEnabled = getAutoAwayEnabled(),
         autoAwaySeconds = getAutoAwaySeconds(),
         ftAutoAccept = getFtAutoAccept(),
@@ -353,6 +356,21 @@ class SettingsViewModel @Inject constructor(
 
         out.outputStream().use { it.write(bytes) }
         return@withContext true
+    }
+
+    fun setRemoveMetadata(remove: Boolean) {
+        settings.removeMetadata = remove
+        state = state.copy(removeMetadata = remove)
+    }
+
+    fun setAnonymiseFileNames(anonymise: Boolean) {
+        settings.anonymiseFileNames = anonymise
+        state = state.copy(anonymiseFileNames = anonymise)
+    }
+
+    fun setSendTyping(send: Boolean) {
+        settings.sendTypingNotifications = send
+        state = state.copy(sendTyping = send)
     }
 
     fun getDisableScreenshots(): Boolean = settings.disableScreenshots

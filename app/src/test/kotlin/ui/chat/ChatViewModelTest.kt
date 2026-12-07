@@ -7,9 +7,9 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.text.input.clearText
 import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.squareup.picasso.Picasso
 import im.toxi.app.ui.TestGraph
 import im.toxi.app.ui.awaitUntil
+import im.toxi.app.ui.ensurePicasso
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.FileKind
 import im.toxi.core.vo.FileTransfer
@@ -64,6 +64,7 @@ class ChatViewModelTest {
                 context,
                 scope,
                 settings,
+                metadataScrubber,
             )
         }
         vm.setActiveChat(PublicKey(PK))
@@ -179,7 +180,7 @@ class ChatViewModelTest {
 
     @Test
     fun `a preview is decoded once per width and forgotten when the file is sent again`() {
-        Picasso.setSingletonInstance(Picasso.Builder(graph.context).build())
+        ensurePicasso(graph.context)
         val picture = File(graph.context.filesDir, "picture.png")
         picture.outputStream().use {
             Bitmap.createBitmap(40, 20, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)

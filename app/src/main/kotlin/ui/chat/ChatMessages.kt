@@ -329,6 +329,13 @@ fun TransferMessage(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            if (item.metadataRemoved) {
+                                Text(
+                                    stringResource(R.string.chat_transfer_metadata_removed),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                     when (item.state) {
