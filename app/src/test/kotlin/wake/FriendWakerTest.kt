@@ -93,7 +93,7 @@ class FriendWakerTest {
 
         assertIs<WakeDecision.Send>(wake(ADA))
         awaitCalls(1)
-        graph.contactRepository.removeApprovedPushUrl(ADA)
+        graph.contactRepository.removeApprovedPushUrl(ADA, URL_ADA)
         now += WAKE_INTERVAL_MS
         assertEquals(WakeSkipped.NotAgreed, wake(ADA))
         assertEquals(1, calls.size)
@@ -110,14 +110,20 @@ class FriendWakerTest {
 
         runBlocking { manager.declinePushUrl(grace, "https://push.example/second").join() }
         assertEquals(WakeSkipped.NotAgreed, wake())
+        // Sent again at the next connection: still declined, nothing to agree to.
+        graph.contactRepository.offerPushUrl(GRACE, "https://push.example/second")
+        runBlocking { manager.approvePushUrl(grace, "https://push.example/second").join() }
+        assertEquals(WakeSkipped.NotAgreed, wake())
 
+        // The user takes the decline back; the contact sends the URL again; now it can be agreed to.
+        runBlocking { manager.forgetDeclinedPushUrl(grace, "https://push.example/second").join() }
         graph.contactRepository.offerPushUrl(GRACE, "https://push.example/second")
         runBlocking { manager.approvePushUrl(grace, "https://push.example/second").join() }
         assertIs<WakeDecision.Send>(wake())
         awaitCalls(1)
         assertEquals("https://push.example/second", calls.single().first.toString())
 
-        runBlocking { manager.removeApprovedPushUrl(grace).join() }
+        runBlocking { manager.removeApprovedPushUrl(grace, "https://push.example/second").join() }
         now += WAKE_INTERVAL_MS
         assertEquals(WakeSkipped.NotAgreed, wake())
         assertEquals(1, calls.size)

@@ -453,7 +453,8 @@ class EncryptedDatabaseTest {
 
         migrationHelper.runMigrationsAndValidate(MIGRATED, 6, true, *ALL_MIGRATIONS).use { db ->
             db.query(
-                "SELECT name, draft_message, has_unread_messages, push_url_offered, push_url_approved FROM contacts",
+                "SELECT name, draft_message, has_unread_messages, push_url_offered, push_url_approved, " +
+                    "push_url_declined FROM contacts",
             ).use {
                 assertTrue(it.moveToFirst())
                 assertEquals("robot", it.getString(0))
@@ -461,6 +462,7 @@ class EncryptedDatabaseTest {
                 assertEquals(0, it.getInt(2))
                 assertTrue(it.isNull(3))
                 assertTrue(it.isNull(4))
+                assertTrue(it.isNull(5))
             }
         }
     }

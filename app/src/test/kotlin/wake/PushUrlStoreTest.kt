@@ -38,24 +38,31 @@ class PushUrlStoreTest {
     @AfterTest
     fun tearDown() = db.close()
 
-    /** Offered and agreed URL of [publicKey]. */
-    private fun urls(publicKey: String = PK): Pair<String?, String?> =
-        runBlocking { checkNotNull(contacts.get(publicKey).first()) }.let { it.pushUrlOffered to it.pushUrlApproved }
+    /** Offered, agreed and declined URL of [publicKey]. */
+    private fun urls(publicKey: String = PK): Triple<String?, String?, String?> =
+        runBlocking { checkNotNull(contacts.get(publicKey).first()) }.let {
+            Triple(it.pushUrlOffered, it.pushUrlApproved, it.pushUrlDeclined)
+        }
+
+    private val none = Triple(null, null, null)
+    private fun offered(url: String, declined: String? = null) = Triple(url, null, declined)
+    private fun agreed(url: String, declined: String? = null) = Triple(null, url, declined)
+    private fun declined(url: String) = Triple(null, null, url)
 
     @Test
     fun `a new URL waits for the user, and nothing is agreed to by itself`() {
-        assertEquals(null to null, urls())
+        assertEquals(none, urls())
         contacts.offerPushUrl(PK, A)
-        assertEquals(A to null, urls())
+        assertEquals(offered(A), urls())
         // The other contact is not touched.
-        assertEquals(null to null, urls(OTHER))
+        assertEquals(none, urls(OTHER))
     }
 
     @Test
     fun `agreeing takes exactly the URL that was shown`() {
         contacts.offerPushUrl(PK, A)
         assertTrue(contacts.approvePushUrl(PK, A))
-        assertEquals(null to A, urls())
+        assertEquals(agreed(A), urls())
     }
 
     @Test
@@ -63,7 +70,7 @@ class PushUrlStoreTest {
         contacts.offerPushUrl(PK, A)
         contacts.approvePushUrl(PK, A)
         contacts.offerPushUrl(PK, A)
-        assertEquals(null to A, urls())
+        assertEquals(agreed(A), urls())
     }
 
     @Test
@@ -71,10 +78,10 @@ class PushUrlStoreTest {
         contacts.offerPushUrl(PK, A)
         contacts.approvePushUrl(PK, A)
         contacts.offerPushUrl(PK, B)
-        assertEquals(B to null, urls())
+        assertEquals(offered(B), urls())
         // Even the old one, sent again, has to be agreed to again.
         contacts.offerPushUrl(PK, A)
-        assertEquals(A to null, urls())
+        assertEquals(offered(A), urls())
     }
 
     @Test
@@ -83,39 +90,86 @@ class PushUrlStoreTest {
         // The screen still shows A when B comes in.
         contacts.offerPushUrl(PK, B)
         assertFalse(contacts.approvePushUrl(PK, A))
-        assertEquals(B to null, urls())
-        // Declining what was shown leaves the new one on offer, too.
+        assertEquals(offered(B), urls())
+        // Declining what was shown leaves the new one on offer, and declines nothing.
         contacts.declinePushUrl(PK, A)
-        assertEquals(B to null, urls())
+        assertEquals(offered(B), urls())
     }
 
     @Test
-    fun `declining clears the offer and agrees to nothing`() {
+    fun `a declined URL stays declined when the contact sends it again, at every connection`() {
         contacts.offerPushUrl(PK, A)
         contacts.declinePushUrl(PK, A)
-        assertEquals(null to null, urls())
+        assertEquals(declined(A), urls())
         assertFalse(contacts.approvePushUrl(PK, A))
-        assertEquals(null to null, urls())
+        repeat(3) {
+            contacts.offerPushUrl(PK, A)
+            assertEquals(declined(A), urls())
+        }
     }
 
     @Test
-    fun `removing ends the agreement`() {
+    fun `after declining, a different URL is a new offer, and the declined one stays declined`() {
+        contacts.offerPushUrl(PK, A)
+        contacts.declinePushUrl(PK, A)
+        contacts.offerPushUrl(PK, B)
+        assertEquals(offered(B, declined = A), urls())
+        assertTrue(contacts.approvePushUrl(PK, B))
+        assertEquals(agreed(B, declined = A), urls())
+        // Back to the declined URL: it is not offered, and the agreement to B ends, as with any other URL.
+        contacts.offerPushUrl(PK, A)
+        assertEquals(declined(A), urls())
+    }
+
+    @Test
+    fun `a removed URL counts as declined`() {
         contacts.offerPushUrl(PK, A)
         contacts.approvePushUrl(PK, A)
-        contacts.removeApprovedPushUrl(PK)
-        assertEquals(null to null, urls())
+        contacts.removeApprovedPushUrl(PK, A)
+        assertEquals(declined(A), urls())
+        contacts.offerPushUrl(PK, A)
+        assertEquals(declined(A), urls())
     }
 
     @Test
-    fun `withdrawing clears both, agreed or offered`() {
+    fun `removing names the URL that was shown`() {
+        contacts.offerPushUrl(PK, A)
+        contacts.approvePushUrl(PK, A)
+        contacts.removeApprovedPushUrl(PK, B)
+        assertEquals(agreed(A), urls())
+    }
+
+    @Test
+    fun `taking back a decline offers nothing by itself, the next time the URL comes, the user is asked`() {
+        contacts.offerPushUrl(PK, A)
+        contacts.declinePushUrl(PK, A)
+        // Only the decline that was shown is taken back.
+        contacts.forgetDeclinedPushUrl(PK, B)
+        assertEquals(declined(A), urls())
+
+        contacts.forgetDeclinedPushUrl(PK, A)
+        assertEquals(none, urls())
+        contacts.offerPushUrl(PK, A)
+        assertEquals(offered(A), urls())
+    }
+
+    @Test
+    fun `withdrawing clears offered and agreed, a declined URL stays declined`() {
         contacts.offerPushUrl(PK, A)
         contacts.approvePushUrl(PK, A)
         contacts.withdrawPushUrl(PK)
-        assertEquals(null to null, urls())
+        assertEquals(none, urls())
 
         contacts.offerPushUrl(PK, B)
         contacts.withdrawPushUrl(PK)
-        assertEquals(null to null, urls())
+        assertEquals(none, urls())
+
+        contacts.offerPushUrl(PK, A)
+        contacts.declinePushUrl(PK, A)
+        contacts.withdrawPushUrl(PK)
+        assertEquals(declined(A), urls())
+        contacts.offerPushUrl(PK, A)
+        assertEquals(declined(A), urls())
     }
 
     @Test
@@ -128,9 +182,11 @@ class PushUrlStoreTest {
     @Test
     fun `deleting the contact deletes its URLs with it`() {
         contacts.offerPushUrl(PK, A)
-        contacts.approvePushUrl(PK, A)
+        contacts.declinePushUrl(PK, A)
+        contacts.offerPushUrl(PK, B)
+        contacts.approvePushUrl(PK, B)
         contacts.delete(Contact(PK))
         contacts.add(Contact(PK))
-        assertEquals(null to null, urls())
+        assertEquals(none, urls())
     }
 }

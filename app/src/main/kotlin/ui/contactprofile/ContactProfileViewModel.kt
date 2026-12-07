@@ -54,7 +54,8 @@ class ContactProfileViewModel @Inject constructor(
 
     fun approvePushUrl(shownUrl: String) = contactManager.approvePushUrl(publicKey, shownUrl)
     fun declinePushUrl(shownUrl: String) = contactManager.declinePushUrl(publicKey, shownUrl)
-    fun removeApprovedPushUrl() = contactManager.removeApprovedPushUrl(publicKey)
+    fun removeApprovedPushUrl(shownUrl: String) = contactManager.removeApprovedPushUrl(publicKey, shownUrl)
+    fun forgetDeclinedPushUrl(shownUrl: String) = contactManager.forgetDeclinedPushUrl(publicKey, shownUrl)
 
     /**
      * Removes the contact with everything Toxi keeps about it: a running

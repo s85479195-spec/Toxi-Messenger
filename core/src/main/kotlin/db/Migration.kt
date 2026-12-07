@@ -45,11 +45,13 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
     )
 }
 
-// The push URL a contact offered for waking their device, and the one the user agreed to.
+// The push URL a contact offered for waking their device, the one the user agreed to, and the one the user
+// declined (or agreed to and removed), which is not offered again.
 val MIGRATION_5_6 = object : Migration(5, 6) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE contacts ADD COLUMN push_url_offered TEXT")
         db.execSQL("ALTER TABLE contacts ADD COLUMN push_url_approved TEXT")
+        db.execSQL("ALTER TABLE contacts ADD COLUMN push_url_declined TEXT")
     }
 }
 

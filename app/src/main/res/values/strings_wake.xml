@@ -16,6 +16,9 @@
     <string name="wake_agree">Agree</string>
     <string name="wake_decline">Decline</string>
     <string name="wake_approved_intro">You agreed that Toxi calls this address to wake up %1$s:</string>
-    <string name="wake_approved_consequence">Toxi calls it when you write to or call %1$s while %1$s is offline, at most once a minute. Whoever runs this server sees your IP address (unless Tox runs through a VPN or proxy) and when you try to reach %1$s. No message content is sent.</string>
+    <string name="wake_approved_consequence">Toxi calls it when you write to or call %1$s while %1$s is offline, at most once a minute. Whoever runs this server sees your IP address (unless Tox runs through a VPN or proxy) and when you try to reach %1$s. No message content is sent. After “Remove”, Toxi stops calling it and does not ask again for this address.</string>
     <string name="wake_remove">Remove</string>
+    <string name="wake_declined_intro">You declined this address of %1$s. Toxi does not call it and does not ask again when %1$s sends it again:</string>
+    <string name="wake_declined_consequence">With “Ask again”, Toxi asks you the next time %1$s sends this address. It is not called before you agree.</string>
+    <string name="wake_ask_again">Ask again</string>
 </resources>

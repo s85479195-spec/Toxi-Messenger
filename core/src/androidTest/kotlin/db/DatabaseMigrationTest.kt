@@ -277,7 +277,7 @@ class DatabaseMigrationTest {
 
         helper.runMigrationsAndValidate(TEST_DB, 6, true, MIGRATION_5_6).use { db ->
             val cursor = db.query("SELECT * FROM contacts").apply { moveToFirst() }
-            assertEquals(12, cursor.columnCount)
+            assertEquals(13, cursor.columnCount)
             with(contact) {
                 assertEquals(publicKey, cursor.getString(0))
                 assertEquals(name, cursor.getString(1))
@@ -290,11 +290,13 @@ class DatabaseMigrationTest {
                 assertEquals(hasUnreadMessages.toInt(), cursor.getInt(8))
                 assertEquals("a draft", cursor.getString(9))
             }
-            // No contact has offered a push URL yet, and none is agreed to.
+            // No contact has offered a push URL yet, none is agreed to and none declined.
             assertEquals("push_url_offered", cursor.getColumnName(10))
             assertEquals("push_url_approved", cursor.getColumnName(11))
+            assertEquals("push_url_declined", cursor.getColumnName(12))
             assertTrue(cursor.isNull(10))
             assertTrue(cursor.isNull(11))
+            assertTrue(cursor.isNull(12))
         }
     }
 
@@ -384,7 +386,7 @@ class DatabaseMigrationTest {
 
         helper.runMigrationsAndValidate(TEST_DB, 6, true, *ALL_MIGRATIONS).use { db ->
             db.query("SELECT * FROM contacts").let { cursor ->
-                assertEquals(cursor.columnCount, 12)
+                assertEquals(cursor.columnCount, 13)
                 with(contact) {
                     cursor.moveToFirst()
                     assertEquals(publicKey, cursor.getString(0))

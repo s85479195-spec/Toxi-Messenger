@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 6,
-    "identityHash": "4feeb182038d0cd45ff99441e4e56332",
+    "identityHash": "75b9d9f31dd7f0da39a9cb37803ac8f4",
     "entities": [
       {
         "tableName": "contacts",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`public_key` TEXT NOT NULL, `name` TEXT NOT NULL, `status_message` TEXT NOT NULL, `last_message` INTEGER NOT NULL, `status` INTEGER NOT NULL, `connection_status` INTEGER NOT NULL, `typing` INTEGER NOT NULL, `avatar_uri` TEXT NOT NULL, `has_unread_messages` INTEGER NOT NULL, `draft_message` TEXT NOT NULL, `push_url_offered` TEXT, `push_url_approved` TEXT, PRIMARY KEY(`public_key`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`public_key` TEXT NOT NULL, `name` TEXT NOT NULL, `status_message` TEXT NOT NULL, `last_message` INTEGER NOT NULL, `status` INTEGER NOT NULL, `connection_status` INTEGER NOT NULL, `typing` INTEGER NOT NULL, `avatar_uri` TEXT NOT NULL, `has_unread_messages` INTEGER NOT NULL, `draft_message` TEXT NOT NULL, `push_url_offered` TEXT, `push_url_approved` TEXT, `push_url_declined` TEXT, PRIMARY KEY(`public_key`))",
         "fields": [
           {
             "fieldPath": "publicKey",
@@ -76,6 +76,11 @@
           {
             "fieldPath": "pushUrlApproved",
             "columnName": "push_url_approved",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "pushUrlDeclined",
+            "columnName": "push_url_declined",
             "affinity": "TEXT"
           }
         ],
@@ -281,7 +286,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '4feeb182038d0cd45ff99441e4e56332')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '75b9d9f31dd7f0da39a9cb37803ac8f4')"
     ]
   }
 }

@@ -64,6 +64,7 @@ class ContactProfileFragment : Fragment() {
                         selfConnected = loaded?.second != false,
                         pushUrlOffered = contact.pushUrlOffered,
                         pushUrlApproved = contact.pushUrlApproved,
+                        pushUrlDeclined = contact.pushUrlDeclined,
                     )
                 },
                 onBack = { requireActivity().onBackPressedDispatcher.onBackPressed() },
@@ -74,6 +75,7 @@ class ContactProfileFragment : Fragment() {
                     onAgree = viewModel::approvePushUrl,
                     onDecline = viewModel::declinePushUrl,
                     onRemove = viewModel::removeApprovedPushUrl,
+                    onAskAgain = viewModel::forgetDeclinedPushUrl,
                 ),
                 snackbarState = snackbar,
             )

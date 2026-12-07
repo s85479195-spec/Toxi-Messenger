@@ -58,7 +58,8 @@ class ContactProfileScreenTest {
     private var deletions = 0
     private val agreed = mutableListOf<String>()
     private val declined = mutableListOf<String>()
-    private var removals = 0
+    private val removed = mutableListOf<String>()
+    private val askedAgain = mutableListOf<String>()
 
     @Test
     fun `the profile shows name, status message, presence in words, connection and the whole key`() {
@@ -253,7 +254,7 @@ class ContactProfileScreenTest {
             assertEquals(listOf(url), agreed)
             assertEquals(listOf(url), declined)
         }
-        assertEquals(0, removals)
+        assertEquals(emptyList(), removed)
     }
 
     @Test
@@ -267,14 +268,60 @@ class ContactProfileScreenTest {
         rule.onNodeWithText(
             "Toxi calls it when you write to or call Grace Hopper while Grace Hopper is offline, at most once a " +
                 "minute. Whoever runs this server sees your IP address (unless Tox runs through a VPN or proxy) " +
-                "and when you try to reach Grace Hopper. No message content is sent.",
+                "and when you try to reach Grace Hopper. No message content is sent. After “Remove”, Toxi stops " +
+                "calling it and does not ask again for this address.",
         ).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Agree").assertDoesNotExist()
         rule.onNodeWithText("Decline").assertDoesNotExist()
 
         rule.onNodeWithText("Remove").performScrollTo().performClick()
-        assertEquals(1, removals)
+        assertEquals(listOf(PUSH_URL), removed)
         assertEquals(emptyList(), agreed)
+    }
+
+    @Test
+    fun `a declined push URL is shown with the way to be asked again, which calls nothing`() {
+        show(offline.copy(pushUrlDeclined = PUSH_URL))
+
+        rule.onNodeWithText("Wake-up address").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(
+            "You declined this address of Grace Hopper. Toxi does not call it and does not ask again when Grace " +
+                "Hopper sends it again:",
+        ).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(PUSH_URL).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(
+            "With “Ask again”, Toxi asks you the next time Grace Hopper sends this address. It is not called " +
+                "before you agree.",
+        ).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Agree").assertDoesNotExist()
+        rule.onNodeWithText("Remove").assertDoesNotExist()
+
+        rule.onNodeWithText("Ask again").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf(PUSH_URL), askedAgain)
+        assertEquals(emptyList(), agreed)
+        // The whole section with its button in view.
+        rule.onNodeWithText("Delete contact").performScrollTo()
+        saveScreenshot(rule.activity.window.decorView, "profile-contact-push-url-declined-en")
+    }
+
+    @Test
+    fun `an old decline is not shown once the contact sent a newer URL`() {
+        val newer = "https://push.example/new"
+        var state: ContactProfileState by mutableStateOf(
+            offline.copy(pushUrlDeclined = PUSH_URL, pushUrlOffered = newer),
+        )
+        rule.setContent { ToxiTheme { Screen(state) } }
+
+        rule.onNodeWithText(newer).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Agree").assertExists()
+        rule.onNodeWithText(PUSH_URL).assertDoesNotExist()
+        rule.onNodeWithText("Ask again").assertDoesNotExist()
+
+        state = offline.copy(pushUrlDeclined = PUSH_URL, pushUrlApproved = newer)
+        rule.onNodeWithText(newer).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Remove").assertExists()
+        rule.onNodeWithText(PUSH_URL).assertDoesNotExist()
+        rule.onNodeWithText("Ask again").assertDoesNotExist()
     }
 
     @Test
@@ -335,7 +382,8 @@ class ContactProfileScreenTest {
         pushUrlActions = PushUrlActions(
             onAgree = { agreed += it },
             onDecline = { declined += it },
-            onRemove = { removals++ },
+            onRemove = { removed += it },
+            onAskAgain = { askedAgain += it },
         ),
     )
 }

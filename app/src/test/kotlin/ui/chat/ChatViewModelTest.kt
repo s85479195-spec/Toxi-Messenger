@@ -236,10 +236,10 @@ class ChatViewModelTest {
         graph.contactRepository.setConnectionStatus(PK, ConnectionStatus.None)
         awaitCallState(CallAvailability.Wake)
 
-        graph.contactRepository.removeApprovedPushUrl(PK)
+        graph.contactRepository.removeApprovedPushUrl(PK, PUSH_URL)
         awaitCallState(CallAvailability.Unavailable)
         // An offer the user has not agreed to does not make the button wake anyone.
-        graph.contactRepository.offerPushUrl(PK, PUSH_URL)
+        graph.contactRepository.offerPushUrl(PK, "https://push.example/up/ROBIN-NEW")
         graph.contactRepository.setConnectionStatus(PK, ConnectionStatus.TCP)
         awaitCallState(CallAvailability.Available)
         graph.contactRepository.setConnectionStatus(PK, ConnectionStatus.None)

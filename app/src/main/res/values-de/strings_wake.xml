@@ -14,6 +14,9 @@
     <string name="wake_agree">Zustimmen</string>
     <string name="wake_decline">Ablehnen</string>
     <string name="wake_approved_intro">Du hast zugestimmt, dass Toxi diese Adresse aufruft, um %1$s aufzuwecken:</string>
-    <string name="wake_approved_consequence">Toxi ruft sie auf, wenn du %1$s schreibst oder anrufst, während %1$s offline ist, höchstens einmal pro Minute. Wer diesen Server betreibt, sieht deine IP-Adresse (außer Tox läuft über ein VPN oder einen Proxy) und wann du versuchst, %1$s zu erreichen. Nachrichteninhalte werden nicht gesendet.</string>
+    <string name="wake_approved_consequence">Toxi ruft sie auf, wenn du %1$s schreibst oder anrufst, während %1$s offline ist, höchstens einmal pro Minute. Wer diesen Server betreibt, sieht deine IP-Adresse (außer Tox läuft über ein VPN oder einen Proxy) und wann du versuchst, %1$s zu erreichen. Nachrichteninhalte werden nicht gesendet. Nach „Entfernen“ ruft Toxi sie nicht mehr auf und fragt für diese Adresse nicht wieder.</string>
     <string name="wake_remove">Entfernen</string>
+    <string name="wake_declined_intro">Du hast diese Adresse von %1$s abgelehnt. Toxi ruft sie nicht auf und fragt nicht wieder, wenn %1$s sie erneut schickt:</string>
+    <string name="wake_declined_consequence">Mit „Wieder fragen“ fragt Toxi dich, wenn %1$s diese Adresse das nächste Mal schickt. Aufgerufen wird sie erst nach deiner Zustimmung.</string>
+    <string name="wake_ask_again">Wieder fragen</string>
 </resources>

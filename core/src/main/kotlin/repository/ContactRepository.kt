@@ -37,5 +37,6 @@ class ContactRepository @Inject constructor(private val dao: ContactDao) {
     fun withdrawPushUrl(publicKey: String) = dao.withdrawPushUrl(publicKey)
     fun approvePushUrl(publicKey: String, shownUrl: String): Boolean = dao.approvePushUrl(publicKey, shownUrl) > 0
     fun declinePushUrl(publicKey: String, shownUrl: String) = dao.declinePushUrl(publicKey, shownUrl)
-    fun removeApprovedPushUrl(publicKey: String) = dao.removeApprovedPushUrl(publicKey)
+    fun removeApprovedPushUrl(publicKey: String, shownUrl: String) = dao.removeApprovedPushUrl(publicKey, shownUrl)
+    fun forgetDeclinedPushUrl(publicKey: String, shownUrl: String) = dao.forgetDeclinedPushUrl(publicKey, shownUrl)
 }

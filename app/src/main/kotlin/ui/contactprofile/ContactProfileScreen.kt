@@ -47,6 +47,7 @@ import im.toxi.app.ui.design.PlainIconButton
 import im.toxi.app.ui.design.Presence
 import im.toxi.app.ui.design.PrimaryButton
 import im.toxi.app.ui.design.ProfileHero
+import im.toxi.app.ui.design.QuietButton
 import im.toxi.app.ui.design.SecondaryButton
 import im.toxi.app.ui.design.Section
 import im.toxi.app.ui.design.ToxiDialog
@@ -83,6 +84,8 @@ sealed interface ContactProfileState {
         val pushUrlOffered: String? = null,
         /** The push URL the user agreed to: Toxi calls it to wake the contact while they are offline. */
         val pushUrlApproved: String? = null,
+        /** The push URL the user declined (or removed); it is not offered again when the contact resends it. */
+        val pushUrlDeclined: String? = null,
     ) : ContactProfileState
 }
 
@@ -90,7 +93,9 @@ sealed interface ContactProfileState {
 class PushUrlActions(
     val onAgree: (shownUrl: String) -> Unit = {},
     val onDecline: (shownUrl: String) -> Unit = {},
-    val onRemove: () -> Unit = {},
+    val onRemove: (shownUrl: String) -> Unit = {},
+    /** Take back declining: the user is asked again the next time the contact sends the URL. */
+    val onAskAgain: (shownUrl: String) -> Unit = {},
 )
 
 private const val MAX_CONFIRM_DELETE_NAME_LENGTH = 32
@@ -234,11 +239,14 @@ private fun ContactContent(
         )
         PublicKeyBlock(contact.publicKey, onCopyKey)
     }
-    // Only for a contact whose client offered a way to wake it: most never do.
-    if (contact.pushUrlOffered != null || contact.pushUrlApproved != null) {
+    // Only for a contact whose client offered a way to wake it: most never do. A declined URL is shown only
+    // while there is nothing newer: once the contact sends another one, that is what counts.
+    val declined = contact.pushUrlDeclined.takeIf { contact.pushUrlOffered == null && contact.pushUrlApproved == null }
+    if (contact.pushUrlOffered != null || contact.pushUrlApproved != null || declined != null) {
         Section(stringResource(R.string.wake_section)) {
             contact.pushUrlApproved?.let { ApprovedPushUrl(displayName(contact), it, pushUrlActions.onRemove) }
             contact.pushUrlOffered?.let { OfferedPushUrl(displayName(contact), it, pushUrlActions) }
+            declined?.let { DeclinedPushUrl(displayName(contact), it, pushUrlActions.onAskAgain) }
         }
     }
     // Apart from everything else: this cannot be undone.
@@ -300,13 +308,28 @@ private fun OfferedPushUrl(name: String, url: String, actions: PushUrlActions) {
 
 /** The address the user agreed to, and the way to take that back. */
 @Composable
-private fun ApprovedPushUrl(name: String, url: String, onRemove: () -> Unit) {
+private fun ApprovedPushUrl(name: String, url: String, onRemove: (String) -> Unit) {
     PushUrlBlock(
         intro = stringResource(R.string.wake_approved_intro, name),
         url = url,
         consequence = stringResource(R.string.wake_approved_consequence, name),
     ) {
-        SecondaryButton(stringResource(R.string.wake_remove), onClick = onRemove)
+        SecondaryButton(stringResource(R.string.wake_remove), onClick = { onRemove(url) })
+    }
+}
+
+/**
+ * The address the user declined or removed. Taking that back offers and calls nothing: the user is asked
+ * again the next time the contact sends it.
+ */
+@Composable
+private fun DeclinedPushUrl(name: String, url: String, onAskAgain: (String) -> Unit) {
+    PushUrlBlock(
+        intro = stringResource(R.string.wake_declined_intro, name),
+        url = url,
+        consequence = stringResource(R.string.wake_declined_consequence, name),
+    ) {
+        QuietButton(stringResource(R.string.wake_ask_again), onClick = { onAskAgain(url) })
     }
 }
 

@@ -65,4 +65,11 @@ data class Contact(
     /** The push URL the user agreed to: Toxi calls it to wake the contact. Only ever the one that was shown. */
     @ColumnInfo(name = "push_url_approved")
     var pushUrlApproved: String? = null,
+
+    /**
+     * The push URL the user declined, or agreed to and then removed. When the contact sends it again (TRIfA
+     * does at every connection), it is not offered again. Never called.
+     */
+    @ColumnInfo(name = "push_url_declined")
+    var pushUrlDeclined: String? = null,
 )
