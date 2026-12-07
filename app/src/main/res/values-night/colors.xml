@@ -12,7 +12,6 @@ the outline and the divider are derived from those five.
     <color name="toxiBackground">#08090D</color>
     <color name="toxiSurface">#151622</color>
     <color name="colorWarning">#FF6E6E</color>
-    <color name="dividerColor">#2B2C42</color>
     <color name="toxiOnBackground">#F7F7FC</color>
     <color name="toxiOnSurfaceVariant">#A8A8BC</color>
     <!-- At least 4:1 on every container level (3:1 is required for the edge of a control). -->

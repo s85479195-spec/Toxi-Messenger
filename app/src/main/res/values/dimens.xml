@@ -1,7 +1,4 @@
 <resources>
-    <!-- Default screen margins, per the Android Design guidelines. -->
-    <dimen name="variant_icon_size">32dp</dimen>
-
     <dimen name="message_corner_radius_small">5dp</dimen>
     <dimen name="message_corner_radius_large">15dp</dimen>
     <dimen name="message_margin">50dp</dimen>

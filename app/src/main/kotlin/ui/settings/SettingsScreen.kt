@@ -1,0 +1,551 @@
+// SPDX-FileCopyrightText: 2026 Toxi contributors
+// SPDX-License-Identifier: GPL-3.0-only
+
+package im.toxi.app.ui.settings
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import im.toxi.app.R
+import im.toxi.app.settings.BootstrapNodeSource
+import im.toxi.app.settings.FtAutoAccept
+import im.toxi.app.settings.ToxiVariant
+import im.toxi.app.ui.design.Banner
+import im.toxi.app.ui.design.ListRow
+import im.toxi.app.ui.design.RadioRow
+import im.toxi.app.ui.design.Section
+import im.toxi.app.ui.design.SwitchRow
+import im.toxi.app.ui.design.ToxiBottomSheet
+import im.toxi.app.ui.design.ToxiIcons
+import im.toxi.app.ui.design.ToxiScaffold
+import im.toxi.app.ui.design.ToxiTextField
+import im.toxi.app.ui.theme.Spacing
+import im.toxi.domain.tox.ProxyType
+import kotlinx.coroutines.flow.drop
+
+/** Why a file was not taken as the list of bootstrap nodes. */
+enum class NodeImportError { NoNodes, CopyFailed }
+
+/** Everything the settings screen shows. */
+@Immutable
+data class SettingsState(
+    /** 0 follows the system, 1 is light, 2 is dark. */
+    val theme: Int = 2,
+    val accent: ToxiVariant = ToxiVariant.Default,
+    val appIcon: ToxiVariant = ToxiVariant.Default,
+    val hasPassword: Boolean = false,
+    /** Null when Tox is not running; the NoSpam cannot be read or changed then. */
+    val nospam: Int? = 0,
+    val disableScreenshots: Boolean = false,
+    val autoAwayEnabled: Boolean = false,
+    val autoAwaySeconds: Long = 180,
+    val ftAutoAccept: FtAutoAccept = FtAutoAccept.None,
+    val confirmCalling: Boolean = true,
+    val runAtStartup: Boolean = false,
+    val confirmQuitting: Boolean = true,
+    val udpEnabled: Boolean = false,
+    val proxyType: ProxyType = ProxyType.None,
+    val proxyAddress: String = "",
+    val proxyPort: Int = 0,
+    /** What toxcore says about the proxy settings as they are stored. */
+    val proxyStatus: ProxyStatus = ProxyStatus.Good,
+    val bootstrapNodeSource: BootstrapNodeSource = BootstrapNodeSource.BuiltIn,
+    val nodeImportError: NodeImportError? = null,
+    /** Tox is being restarted with the new network settings; the screen closes when it is done. */
+    val applying: Boolean = false,
+    /** "Toxi v1.2 — 34". */
+    val version: String = "",
+)
+
+/** What the settings screen can ask for. Each is called once per change, with the new value. */
+@Immutable
+data class SettingsActions(
+    val onBack: () -> Unit = {},
+    val onTheme: (Int) -> Unit = {},
+    val onAccent: (ToxiVariant) -> Unit = {},
+    val onAppIcon: (ToxiVariant) -> Unit = {},
+    /** Whether the text is the profile's current password; the empty text stands for "no password". */
+    val isCurrentPassword: (String) -> Boolean = { it.isEmpty() },
+    /** The new password; empty removes it. */
+    val onPassword: (String) -> Unit = {},
+    val onNospam: (Int) -> Unit = {},
+    val onDisableScreenshots: (Boolean) -> Unit = {},
+    val onAutoAway: (Boolean) -> Unit = {},
+    val onAutoAwaySeconds: (Long) -> Unit = {},
+    val onFtAutoAccept: (FtAutoAccept) -> Unit = {},
+    val onConfirmCalling: (Boolean) -> Unit = {},
+    val onRunAtStartup: (Boolean) -> Unit = {},
+    val onConfirmQuitting: (Boolean) -> Unit = {},
+    val onUdp: (Boolean) -> Unit = {},
+    val onProxyType: (ProxyType) -> Unit = {},
+    val onProxyAddress: (String) -> Unit = {},
+    /** Only called with a port from 1 to 65535. */
+    val onProxyPort: (Int) -> Unit = {},
+    val onBuiltInNodes: () -> Unit = {},
+    /** Let the user pick a JSON file with bootstrap nodes. */
+    val onImportNodes: () -> Unit = {},
+)
+
+private enum class Overlay { None, Password, Nospam, FtAutoAccept, ProxyType }
+
+private const val MAX_PORT = 65535
+private const val MAX_PORT_DIGITS = 5
+private const val MAX_SECONDS_DIGITS = 9
+
+/** Keeps a field to at most [max] digits. */
+private fun digits(max: Int) = InputTransformation {
+    val text = asCharSequence()
+    if (text.length > max || text.any { it !in '0'..'9' }) revertAllChanges()
+}
+
+/**
+ * The settings, in groups: appearance, privacy and security, chats and
+ * files, calls, general, network, about. Every explanation says what the
+ * code does and nothing more. A change is passed on at once; there is no
+ * "save" for the screen as a whole. The network settings need Tox to
+ * restart, which happens when the screen is left.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    state: SettingsState,
+    actions: SettingsActions,
+    modifier: Modifier = Modifier,
+    snackbarState: SnackbarHostState = remember { SnackbarHostState() },
+) {
+    var overlay by rememberSaveable { mutableStateOf(Overlay.None) }
+    ToxiScaffold(
+        modifier = modifier,
+        title = stringResource(R.string.settings),
+        onBack = actions.onBack,
+        snackbarState = snackbarState,
+    ) { padding ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(padding)
+                    .padding(bottom = Spacing.xl)
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth(),
+            ) {
+                if (state.applying) Banner(stringResource(R.string.settings_applying), icon = ToxiIcons.Refresh)
+                AppearanceSection(state, actions)
+                PrivacySection(state, actions, onPassword = { overlay = Overlay.Password }) {
+                    overlay = Overlay.Nospam
+                }
+                ChatsSection(state, actions) { overlay = Overlay.FtAutoAccept }
+                Section(stringResource(R.string.settings_section_calls)) {
+                    SwitchRow(
+                        stringResource(R.string.pref_confirm_calling),
+                        state.confirmCalling,
+                        actions.onConfirmCalling,
+                        supporting = stringResource(R.string.settings_confirm_call_hint),
+                        leading = { RowIcon(ToxiIcons.Phone) },
+                    )
+                }
+                Section(stringResource(R.string.pref_heading_general)) {
+                    SwitchRow(
+                        stringResource(R.string.pref_run_at_startup),
+                        state.runAtStartup,
+                        actions.onRunAtStartup,
+                        supporting = stringResource(R.string.settings_run_at_boot_hint),
+                        leading = { RowIcon(ToxiIcons.Play) },
+                    )
+                    SwitchRow(
+                        stringResource(R.string.pref_confirm_quitting),
+                        state.confirmQuitting,
+                        actions.onConfirmQuitting,
+                        supporting = stringResource(R.string.settings_confirm_quit_hint),
+                        leading = { RowIcon(ToxiIcons.LogOut) },
+                    )
+                }
+                NetworkSection(state, actions) { overlay = Overlay.ProxyType }
+                Section(stringResource(R.string.settings_section_about)) {
+                    ListRow(
+                        stringResource(R.string.settings_version),
+                        supporting = state.version,
+                        leading = { RowIcon(ToxiIcons.Info) },
+                    )
+                }
+            }
+        }
+    }
+
+    val close = { overlay = Overlay.None }
+    when (overlay) {
+        Overlay.None -> Unit
+
+        Overlay.Password -> PasswordDialog(state.hasPassword, actions.isCurrentPassword, onDismiss = close) {
+            close()
+            actions.onPassword(it)
+        }
+
+        Overlay.Nospam -> state.nospam?.let { current ->
+            NospamDialog(current, onDismiss = close) {
+                close()
+                actions.onNospam(it)
+            }
+        }
+
+        Overlay.FtAutoAccept -> ToxiBottomSheet(close, title = stringResource(R.string.pref_heading_ft_auto_accept)) {
+            Column(Modifier.selectableGroup()) {
+                for (option in FtAutoAccept.entries) {
+                    RadioRow(
+                        ftAutoAcceptLabel(option),
+                        selected = state.ftAutoAccept == option,
+                        onClick = {
+                            close()
+                            if (state.ftAutoAccept != option) actions.onFtAutoAccept(option)
+                        },
+                        supporting = stringResource(
+                            when (option) {
+                                FtAutoAccept.None -> R.string.settings_ft_none_hint
+                                FtAutoAccept.Images -> R.string.settings_ft_images_hint
+                                FtAutoAccept.All -> R.string.settings_ft_all_hint
+                            },
+                        ),
+                    )
+                }
+            }
+        }
+
+        Overlay.ProxyType -> ToxiBottomSheet(close, title = stringResource(R.string.pref_heading_proxy)) {
+            Column(Modifier.selectableGroup()) {
+                for (option in ProxyType.entries) {
+                    RadioRow(
+                        proxyTypeLabel(option),
+                        selected = state.proxyType == option,
+                        onClick = {
+                            close()
+                            if (state.proxyType != option) actions.onProxyType(option)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppearanceSection(state: SettingsState, actions: SettingsActions) {
+    Section(stringResource(R.string.settings_section_appearance)) {
+        ListRow(stringResource(R.string.pref_heading_theme), leading = { RowIcon(ToxiIcons.Moon) })
+        Column(Modifier.selectableGroup()) {
+            val themes = listOf(R.string.pref_theme_follow_system, R.string.pref_theme_light, R.string.pref_theme_dark)
+            themes.forEachIndexed { index, label ->
+                RadioRow(
+                    stringResource(label),
+                    selected = state.theme == index,
+                    onClick = { if (state.theme != index) actions.onTheme(index) },
+                )
+            }
+        }
+        RowDivider()
+        ListRow(
+            stringResource(R.string.pref_heading_accent),
+            supporting = stringResource(R.string.settings_accent_hint),
+            leading = { RowIcon(ToxiIcons.Palette) },
+        )
+        VariantPicker(
+            selected = state.accent,
+            onSelect = actions.onAccent,
+            tagPrefix = ACCENT_TAG,
+        ) { variant, selected -> AccentSwatch(variant, selected) }
+        RowDivider()
+        ListRow(
+            stringResource(R.string.pref_heading_app_icon),
+            supporting = stringResource(R.string.settings_app_icon_hint),
+            leading = { RowIcon(ToxiIcons.Image) },
+        )
+        VariantPicker(
+            selected = state.appIcon,
+            onSelect = actions.onAppIcon,
+            tagPrefix = APP_ICON_TAG,
+        ) { variant, selected -> IconMark(variant, selected) }
+    }
+}
+
+@Composable
+private fun PrivacySection(
+    state: SettingsState,
+    actions: SettingsActions,
+    onPassword: () -> Unit,
+    onNospam: () -> Unit,
+) {
+    Section(stringResource(R.string.settings_section_privacy)) {
+        ListRow(
+            stringResource(
+                if (state.hasPassword) R.string.pref_heading_change_password else R.string.settings_set_password,
+            ),
+            supporting = stringResource(
+                if (state.hasPassword) R.string.settings_password_set_hint else R.string.settings_password_none_hint,
+            ),
+            leading = { RowIcon(ToxiIcons.Key) },
+            trailing = { RowIcon(ToxiIcons.ChevronRight) },
+            onClick = onPassword,
+        )
+        ListRow(
+            stringResource(R.string.pref_nospam),
+            supporting = if (state.nospam != null) {
+                nospamText(state.nospam) + "\n" + stringResource(R.string.pref_nospam_description)
+            } else {
+                stringResource(R.string.pref_disabled_tox_error)
+            },
+            leading = { RowIcon(ToxiIcons.Ban) },
+            trailing = { RowIcon(ToxiIcons.ChevronRight) },
+            onClick = onNospam,
+            enabled = state.nospam != null,
+        )
+        SwitchRow(
+            stringResource(R.string.pref_block_screenshots),
+            state.disableScreenshots,
+            actions.onDisableScreenshots,
+            // The translations mark two words with asterisks, which nothing here renders as bold.
+            supporting = stringResource(R.string.pref_block_screenshots_description).replace("**", ""),
+            leading = { RowIcon(ToxiIcons.EyeOff) },
+        )
+    }
+}
+
+@Composable
+private fun ChatsSection(state: SettingsState, actions: SettingsActions, onFtAutoAccept: () -> Unit) {
+    Section(stringResource(R.string.settings_section_chats)) {
+        SwitchRow(
+            stringResource(R.string.pref_auto_away),
+            state.autoAwayEnabled,
+            actions.onAutoAway,
+            supporting = stringResource(R.string.settings_auto_away_hint),
+            leading = { RowIcon(ToxiIcons.Clock) },
+        )
+        if (state.autoAwayEnabled) {
+            val seconds = rememberTextFieldState(state.autoAwaySeconds.toString())
+            val parsed = seconds.text.toString().toLongOrNull()
+            OnChange({ seconds.text.toString() }) { text -> text.toLongOrNull()?.let(actions.onAutoAwaySeconds) }
+            val focus = LocalFocusManager.current
+            ToxiTextField(
+                seconds,
+                label = stringResource(R.string.seconds),
+                error = if (parsed == null) stringResource(R.string.bad_positive_number) else null,
+                inputTransformation = remember { digits(MAX_SECONDS_DIGITS) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                onSubmit = { focus.clearFocus() },
+                modifier = Modifier.padding(horizontal = Spacing.l).padding(bottom = Spacing.s),
+            )
+        }
+        ListRow(
+            stringResource(R.string.pref_heading_ft_auto_accept),
+            supporting = ftAutoAcceptLabel(state.ftAutoAccept),
+            leading = { RowIcon(ToxiIcons.Download) },
+            trailing = { RowIcon(ToxiIcons.ChevronRight) },
+            onClick = onFtAutoAccept,
+        )
+    }
+}
+
+@Composable
+private fun NetworkSection(state: SettingsState, actions: SettingsActions, onProxyType: () -> Unit) {
+    val proxy = state.proxyType != ProxyType.None
+    Section(stringResource(R.string.pref_heading_network)) {
+        Text(
+            stringResource(R.string.settings_network_restart_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.m),
+        )
+        SwitchRow(
+            stringResource(R.string.pref_udp_enabled),
+            state.udpEnabled,
+            actions.onUdp,
+            supporting = if (proxy) null else stringResource(R.string.settings_udp_hint),
+            enabled = !proxy,
+            leading = { RowIcon(ToxiIcons.Wifi) },
+        )
+        if (proxy) {
+            // Not part of the dimmed row: why the switch is locked has to stay readable.
+            Text(
+                stringResource(R.string.settings_udp_proxy_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = Spacing.l).padding(bottom = Spacing.m),
+            )
+        }
+        RowDivider()
+        ListRow(
+            stringResource(R.string.pref_heading_proxy),
+            supporting = proxyTypeLabel(state.proxyType),
+            leading = { RowIcon(ToxiIcons.Globe) },
+            trailing = { RowIcon(ToxiIcons.ChevronRight) },
+            onClick = onProxyType,
+        )
+        if (state.proxyStatus == ProxyStatus.BadType) FieldError(stringResource(R.string.bad_type))
+        if (proxy) ProxyFields(state, actions)
+        RowDivider()
+        ListRow(
+            stringResource(R.string.pref_heading_bootstrap_nodes),
+            supporting = stringResource(R.string.settings_bootstrap_hint),
+            leading = { RowIcon(ToxiIcons.Server) },
+        )
+        Column(Modifier.selectableGroup()) {
+            RadioRow(
+                stringResource(R.string.pref_bootstrap_node_builtin),
+                selected = state.bootstrapNodeSource == BootstrapNodeSource.BuiltIn,
+                onClick = {
+                    if (state.bootstrapNodeSource != BootstrapNodeSource.BuiltIn) actions.onBuiltInNodes()
+                },
+                supporting = stringResource(R.string.settings_bootstrap_builtin_hint),
+            )
+            RadioRow(
+                stringResource(R.string.pref_bootstrap_node_user_provided),
+                selected = state.bootstrapNodeSource == BootstrapNodeSource.UserProvided,
+                onClick = {
+                    if (state.bootstrapNodeSource != BootstrapNodeSource.UserProvided) actions.onImportNodes()
+                },
+                supporting = stringResource(R.string.pref_bootstrap_nodes_description),
+            )
+        }
+        when (state.nodeImportError) {
+            null -> Unit
+            NodeImportError.NoNodes -> FieldError(stringResource(R.string.settings_nodes_invalid))
+            NodeImportError.CopyFailed -> FieldError(stringResource(R.string.warn_node_json_import_failed))
+        }
+    }
+}
+
+/**
+ * Address and port of the proxy. What is typed is passed on at once, the
+ * port only while it is a valid one. Errors stand under the field they
+ * are about: what toxcore reports for the stored settings, or that the
+ * port typed is not one.
+ */
+@Composable
+private fun ProxyFields(state: SettingsState, actions: SettingsActions) {
+    val address = rememberTextFieldState(state.proxyAddress)
+    val port = rememberTextFieldState(state.proxyPort.toString())
+    val focus = LocalFocusManager.current
+    OnChange({ address.text.toString() }, actions.onProxyAddress)
+    OnChange({ port.text.toString() }) { text -> validPort(text)?.let(actions.onProxyPort) }
+
+    val field = Modifier.padding(horizontal = Spacing.l).padding(bottom = Spacing.s)
+    ToxiTextField(
+        address,
+        label = stringResource(R.string.pref_heading_address),
+        error = when (state.proxyStatus) {
+            ProxyStatus.BadHost -> stringResource(R.string.bad_host)
+            ProxyStatus.NotFound -> stringResource(R.string.proxy_not_found)
+            else -> null
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+        onSubmit = { focus.clearFocus() },
+        modifier = field,
+    )
+    ToxiTextField(
+        port,
+        label = stringResource(R.string.pref_heading_port),
+        error = if (validPort(port.text.toString()) == null || state.proxyStatus == ProxyStatus.BadPort) {
+            stringResource(R.string.bad_port)
+        } else {
+            null
+        },
+        inputTransformation = remember { digits(MAX_PORT_DIGITS) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        onSubmit = { focus.clearFocus() },
+        modifier = field,
+    )
+}
+
+private fun validPort(text: String): Int? = text.toIntOrNull()?.takeIf { it in 1..MAX_PORT }
+
+/** Calls [onChange] with every new value of [value] after the first one. */
+@Composable
+private fun OnChange(value: () -> String, onChange: (String) -> Unit) {
+    val current by rememberUpdatedState(onChange)
+    LaunchedEffect(Unit) { snapshotFlow(value).drop(1).collect { current(it) } }
+}
+
+@Composable
+private fun FieldError(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier
+            .padding(horizontal = Spacing.l)
+            .padding(bottom = Spacing.m)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
+
+@Composable
+private fun RowIcon(icon: Painter) {
+    Icon(icon, contentDescription = null, modifier = Modifier.size(Spacing.xl))
+}
+
+@Composable
+private fun RowDivider() {
+    HorizontalDivider(
+        Modifier.padding(horizontal = Spacing.l),
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
+}
+
+@Composable
+private fun ftAutoAcceptLabel(option: FtAutoAccept) = stringResource(
+    when (option) {
+        FtAutoAccept.None -> R.string.pref_ft_auto_accept_none
+        FtAutoAccept.Images -> R.string.pref_ft_auto_accept_images
+        FtAutoAccept.All -> R.string.pref_ft_auto_accept_all
+    },
+)
+
+@Composable
+private fun proxyTypeLabel(type: ProxyType) = stringResource(
+    when (type) {
+        ProxyType.None -> R.string.pref_proxy_type_none
+        ProxyType.HTTP -> R.string.pref_proxy_type_http
+        ProxyType.SOCKS5 -> R.string.pref_proxy_type_socks5
+    },
+)
+
+/** The NoSpam the way Tox writes it: eight upper-case hex digits. */
+internal fun nospamText(nospam: Int) = "%08X".format(nospam)
+
+/** Test tags of the swatches: the prefix followed by [ToxiVariant.key]. */
+const val ACCENT_TAG = "accent-"
+const val APP_ICON_TAG = "app-icon-"

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_appearance">Darstellung</string>
+    <string name="settings_section_privacy">Privatsphäre und Sicherheit</string>
+    <string name="settings_section_chats">Chats und Dateien</string>
+    <string name="settings_section_calls">Anrufe</string>
+    <string name="settings_section_about">Über</string>
+    <string name="settings_accent_hint">Farbe von Schaltflächen, Schaltern und Hervorhebungen in Toxi.</string>
+    <string name="settings_app_icon_hint">Das Symbol von Toxi in deinem Launcher. Die Akzentfarbe ändert sich dadurch nicht.</string>
+    <string name="settings_set_password">Passwort festlegen</string>
+    <string name="settings_password_set_hint">Dein Profil ist mit deinem Passwort verschlüsselt gespeichert, nur auf diesem Gerät. Toxi fragt beim Start danach.</string>
+    <string name="settings_password_none_hint">Kein Passwort: Dein Profil ist unverschlüsselt auf diesem Gerät gespeichert.</string>
+    <string name="settings_password_remove_hint">Beide Felder leer lassen, um das Passwort zu entfernen.</string>
+    <string name="settings_password_remove_warning">Ohne Passwort ist dein Profil unverschlüsselt auf diesem Gerät gespeichert.</string>
+    <string name="settings_remove_password">Passwort entfernen</string>
+    <string name="settings_nospam_format">8 Zeichen, 0–9 und A–F</string>
+    <string name="settings_auto_away_hint">Nach dieser Zeit im Hintergrund wechselt dein Status von Anwesend zu Abwesend und zurück, sobald du Toxi wieder öffnest.</string>
+    <string name="settings_ft_none_hint">Du nimmst jede Datei selbst an.</string>
+    <string name="settings_ft_images_hint">Dateien mit Bildnamen wie .jpg oder .png werden ohne Nachfrage heruntergeladen.</string>
+    <string name="settings_ft_all_hint">Jede Datei, die ein Kontakt sendet, wird ohne Nachfrage heruntergeladen.</string>
+    <string name="settings_confirm_call_hint">Nachfragen, bevor aus einem Chat ein Anruf gestartet wird.</string>
+    <string name="settings_confirm_quit_hint">Nachfragen, bevor Toxi über das Menü beendet wird.</string>
+    <string name="settings_run_at_boot_hint">Startet Toxi, sobald das Gerät hochgefahren ist. Ein Profil mit Passwort muss erst entsperrt werden; Toxi zeigt dafür eine Benachrichtigung, wenn Benachrichtigungen erlaubt sind.</string>
+    <string name="settings_network_restart_hint">Änderungen in diesem Abschnitt gelten, sobald du die Einstellungen verlässt. Toxi verbindet sich dann neu mit dem Tox-Netzwerk.</string>
+    <string name="settings_udp_hint">Tox darf sich über UDP verbinden. Ist es aus, laufen Verbindungen über TCP-Relays.</string>
+    <string name="settings_udp_proxy_hint">Aus, solange ein Proxy eingestellt ist, weil UDP nicht über den Proxy laufen würde.</string>
+    <string name="settings_bootstrap_hint">Die Knoten, die Toxi zuerst kontaktiert, um dem Tox-Netzwerk beizutreten.</string>
+    <string name="settings_bootstrap_builtin_hint">Die Liste, die Toxi mitbringt.</string>
+    <string name="settings_nodes_invalid">Diese Datei enthält keine verwendbaren Bootstrap-Knoten im erwarteten Format.</string>
+    <string name="settings_applying">Verbindung wird mit den neuen Netzwerkeinstellungen neu aufgebaut …</string>
+    <string name="settings_version">Version</string>
+</resources>

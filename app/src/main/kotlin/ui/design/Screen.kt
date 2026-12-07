@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -191,7 +192,9 @@ fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 /**
  * A dialog that asks for a decision. [confirmText] and [dismissText] are
  * the two answers; tapping outside or pressing back counts as
- * [onDismiss]. Confirming gives the confirm haptic.
+ * [onDismiss]. Confirming gives the confirm haptic. Set [destructive]
+ * when confirming destroys something: the confirm button is then in the
+ * error colour, and its text must name what is destroyed.
  */
 @Composable
 fun ToxiDialog(
@@ -202,22 +205,30 @@ fun ToxiDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     confirmEnabled: Boolean = true,
+    destructive: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val haptics = rememberHaptics()
+    val confirm = {
+        haptics.confirm()
+        onConfirm()
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = content,
         confirmButton = {
-            QuietButton(
-                confirmText,
-                onClick = {
-                    haptics.confirm()
-                    onConfirm()
-                },
-                enabled = confirmEnabled,
-            )
+            if (destructive) {
+                TextButton(
+                    onClick = confirm,
+                    enabled = confirmEnabled,
+                    shape = RoundedCornerShape(Radius.button),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.defaultMinSize(minHeight = Spacing.touchTarget),
+                ) { Text(confirmText, style = MaterialTheme.typography.labelLarge) }
+            } else {
+                QuietButton(confirmText, onClick = confirm, enabled = confirmEnabled)
+            }
         },
         dismissButton = { QuietButton(dismissText, onDismiss) },
         shape = MaterialTheme.shapes.large,

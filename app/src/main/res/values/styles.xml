@@ -81,25 +81,6 @@
         <item name="toxiOnFill">@color/onFillNeon</item>
     </style>
 
-    <style name="OptionGroup">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_margin">16dp</item>
-        <item name="android:elevation">4dp</item>
-    </style>
-
-    <style name="OptionRow">
-        <item name="android:gravity">center_vertical</item>
-        <item name="android:layout_marginStart">16dp</item>
-        <item name="android:orientation">horizontal</item>
-    </style>
-
-    <style name="OptionItemText">
-        <item name="android:fontFamily">sans-serif-light</item>
-        <item name="android:padding">18dp</item>
-        <item name="android:textSize">16sp</item>
-    </style>
-
     <style name="CircleImageView">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">50%</item>
