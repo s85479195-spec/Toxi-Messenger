@@ -244,7 +244,8 @@ fun HomeScreen(state: HomeState, actions: HomeActions, confirmQuit: Boolean = tr
         ) { Text(stringResource(R.string.quit_confirm)) }
     }
 
-    state.share?.let { text ->
+    // Not before the contacts are read: the picker would say that there are none.
+    state.share?.takeIf { state.loaded }?.let { text ->
         ShareSheet(text = text, chats = state.chats, onPick = actions.onShareTo, onDismiss = actions.onDismissShare)
     }
 }
@@ -687,7 +688,8 @@ private fun ShareSheet(text: String, chats: List<ChatRow>, onPick: (String) -> U
             items(chats, key = { it.publicKey }) { chat ->
                 ListRow(
                     chat.name,
-                    supporting = presenceLabel(chat.presence),
+                    // One tap sends, so every row says whose key it is: names can be the same or missing.
+                    supporting = presenceLabel(chat.presence) + " · " + fingerprintOf(chat.publicKey),
                     leading = {
                         Box(Modifier.clearAndSetSemantics {}) {
                             Avatar(

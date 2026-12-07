@@ -242,6 +242,20 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `the share picker tells contacts with the same name apart`() {
+        val alexes = listOf(
+            ChatRow(KEY_A, "Alex", null, Presence.Available, "", ChatLine.None, 0, unread = false),
+            ChatRow(KEY_B, "Alex", null, Presence.Available, "", ChatLine.None, 0, unread = false),
+        )
+        val picked = mutableListOf<String>()
+        show(populated.copy(chats = alexes, share = "for the right Alex"), HomeActions(onShareTo = picked::add))
+
+        rule.onNodeWithText("7651 8406", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("A651 8406", substring = true).performClick()
+        assertEquals(listOf(KEY_B), picked)
+    }
+
+    @Test
     fun `a wrong password can be tried again`() {
         val tried = mutableListOf<String>()
         var wrong by mutableStateOf(false)
