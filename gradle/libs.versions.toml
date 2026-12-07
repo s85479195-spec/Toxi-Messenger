@@ -73,6 +73,9 @@ kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutine
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 
+# SQLCipher for Android (community edition): encrypts the Room database.
+zetetic-sqlcipher-android = "net.zetetic:sqlcipher-android:4.21.0"
+
 nayuki-qrcodegen = "io.nayuki:qrcodegen:1.8.0"
 
 protobuf-javalite = { module = "com.google.protobuf:protobuf-javalite", version.ref = "protobuf" }
