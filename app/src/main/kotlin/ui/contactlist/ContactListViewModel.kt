@@ -72,8 +72,16 @@ class ContactListViewModel @Inject constructor(
 
     fun quittingNeedsConfirmation(): Boolean = settings.confirmQuitting
 
-    fun acceptFriendRequest(friendRequest: FriendRequest) = friendRequestManager.accept(friendRequest)
-    fun rejectFriendRequest(friendRequest: FriendRequest) = friendRequestManager.reject(friendRequest)
+    // An answered request needs no notification anymore; it has the id of the sender's notifications.
+    fun acceptFriendRequest(friendRequest: FriendRequest) {
+        notificationHelper.dismissNotifications(PublicKey(friendRequest.publicKey))
+        friendRequestManager.accept(friendRequest)
+    }
+
+    fun rejectFriendRequest(friendRequest: FriendRequest) {
+        notificationHelper.dismissNotifications(PublicKey(friendRequest.publicKey))
+        friendRequestManager.reject(friendRequest)
+    }
 
     /**
      * Undoes [rejectFriendRequest]. Rejecting only removes the request from this device (Tox has no
