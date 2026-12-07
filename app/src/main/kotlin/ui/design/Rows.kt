@@ -17,6 +17,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
@@ -155,6 +156,8 @@ fun SwitchRow(
  * One choice out of several. The whole row selects it and is announced as
  * a radio button. Put the rows of one question into a parent with
  * `Modifier.selectableGroup()`, so they are announced as a group.
+ * [leading] is a decoration between the radio button and the title, e.g.
+ * an icon or a colour swatch of the choice.
  */
 @Composable
 fun RadioRow(
@@ -164,6 +167,7 @@ fun RadioRow(
     modifier: Modifier = Modifier,
     supporting: String? = null,
     enabled: Boolean = true,
+    leading: @Composable (() -> Unit)? = null,
 ) {
     val haptics = rememberHaptics()
     ListRow(
@@ -178,7 +182,10 @@ fun RadioRow(
             },
         ),
         supporting = supporting,
-        leading = { ToxiRadioButton(selected, onClick = null, enabled = enabled) },
+        leading = {
+            ToxiRadioButton(selected, onClick = null, enabled = enabled)
+            leading?.invoke()
+        },
         enabled = enabled,
     )
 }
@@ -186,7 +193,9 @@ fun RadioRow(
 /**
  * Text input with a visible label and an optional error that replaces the
  * hint. Holds its text in a [TextFieldState], so the caller reads
- * `state.text` instead of tracking every change.
+ * `state.text` instead of tracking every change. With [onSubmit] the
+ * keyboard's action key (Done, unless [keyboardOptions] names another
+ * action) calls it instead of doing its default.
  */
 @Composable
 fun ToxiTextField(
@@ -199,6 +208,7 @@ fun ToxiTextField(
     inputTransformation: InputTransformation? = null,
     lineLimits: TextFieldLineLimits = TextFieldLineLimits.SingleLine,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    onSubmit: (() -> Unit)? = null,
 ) {
     OutlinedTextField(
         state = state,
@@ -208,7 +218,12 @@ fun ToxiTextField(
         supportingText = (error ?: hint)?.let { { Text(it) } },
         isError = error != null,
         lineLimits = lineLimits,
-        keyboardOptions = keyboardOptions,
+        keyboardOptions = if (onSubmit != null && keyboardOptions.imeAction == ImeAction.Unspecified) {
+            keyboardOptions.copy(imeAction = ImeAction.Done)
+        } else {
+            keyboardOptions
+        },
+        onKeyboardAction = onSubmit?.let { submit -> KeyboardActionHandler { submit() } },
         shape = MaterialTheme.shapes.medium,
         colors = toxiTextFieldColors(),
         modifier = modifier.fillMaxWidth(),
