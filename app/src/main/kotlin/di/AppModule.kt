@@ -8,10 +8,10 @@ import android.content.Context
 import dagger.Module
 import dagger.Provides
 import im.toxi.app.tox.BootstrapNodeRegistryImpl
-import im.toxi.domain.tox.AndroidSaveManager
 import im.toxi.app.vpn.AndroidVpnGuard
 import im.toxi.app.vpn.OpenVpnController
 import im.toxi.app.vpn.OpenVpnForAndroid
+import im.toxi.domain.tox.AndroidSaveManager
 import im.toxi.domain.tox.BootstrapNodeRegistry
 import im.toxi.domain.tox.SaveManager
 import im.toxi.domain.vpn.VpnGuard

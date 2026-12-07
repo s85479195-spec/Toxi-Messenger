@@ -143,7 +143,8 @@ class OpenVpnForAndroidTest {
         assertEquals(OpenVpnResult.NotInstalled, await { controller.addProfile("a", "remote x 1") })
         assertEquals(OpenVpnResult.NotInstalled, await { controller.connect("uuid") })
         assertEquals(OpenVpnResult.NotInstalled, await { controller.disconnect() })
-        assertEquals(listOf<OpenVpnResult<OpenVpnStatus>>(OpenVpnResult.NotInstalled), await { controller.status().toList() })
+        val status = await { controller.status().toList() }
+        assertEquals(listOf<OpenVpnResult<OpenVpnStatus>>(OpenVpnResult.NotInstalled), status)
         assertNull(shadowOf(app).nextStartedService)
         assertTrue(shadowOf(app).boundServiceConnections.isEmpty())
     }

@@ -75,7 +75,15 @@ class OvpnConfigTest {
             "management-client", "management-hold", "management-external-key",
         )
         directives.forEach { name ->
-            listOf("$name x", "  \t$name x", "--$name x", "\"$name\" x", "'$name' x", name.uppercase() + " x", "$name\r")
+            listOf(
+                "$name x",
+                "  \t$name x",
+                "--$name x",
+                "\"$name\" x",
+                "'$name' x",
+                name.uppercase() + " x",
+                "$name\r",
+            )
                 .forEach { line ->
                     val result = accepted("$line\n$CLIENT")
                     assertEquals(listOf(Removed(1, name)), result.removed, line)
