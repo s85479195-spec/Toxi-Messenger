@@ -66,8 +66,11 @@ sealed interface DatabaseStartupState {
 
 const val DATABASE_STARTUP_TITLE_TAG = "database-startup-title"
 
-/** How long opening the database may take before the screen says that it is being opened. */
-private const val OPENING_NOTICE_DELAY_MS = 500L
+/**
+ * How long opening the database may take before the screen says that it is being opened. Until then
+ * the start screen stays in front of it (ui/splash/StartScreen.kt).
+ */
+internal const val OPENING_NOTICE_DELAY_MS = 500L
 
 /**
  * [DatabaseStartupScreen] as the activity shows it. Opening an encrypted

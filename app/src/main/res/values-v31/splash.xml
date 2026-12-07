@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Toxi contributors
+
+SPDX-License-Identifier: GPL-3.0-only
+
+Android 12+ draws the start screen itself. Without an icon in the theme it takes the icon of the
+component that was launched: started from the launcher, that is the <activity-alias> of the icon
+variant the user chose (Settings.appIcon), so the start screen shows that variant.
+-->
+<resources>
+    <style name="Theme.Toxi.Starting" parent="Base.Theme.Toxi.Starting">
+        <item name="android:windowSplashScreenAnimatedIcon">@null</item>
+    </style>
+</resources>

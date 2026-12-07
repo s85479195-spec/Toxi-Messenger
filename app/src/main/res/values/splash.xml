@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Toxi contributors
+
+SPDX-License-Identifier: GPL-3.0-only
+
+The start screen (AndroidX SplashScreen). Theme.Toxi.Starting is the theme of MainActivity in the
+manifest, so it is what the system draws while the app starts; MainActivity.installSplashScreen then
+switches to postSplashScreenTheme, the app's own theme.
+
+The system draws it before any code of the app runs. It cannot read the app's settings, so this theme is
+dark, like the app as installed (Settings.theme). Android 13+ is told the light/dark setting ahead of the
+next start (ui/splash/StartScreen.kt, values-v33/splash.xml).
+-->
+<resources>
+    <!-- The Neon Noir canvas: the night background of the app (toxiBackground in values-night/colors.xml). -->
+    <color name="toxiStartBackground">#08090D</color>
+    <!-- The day background of the app (toxiBackground in values/colors.xml), for the light start screen. -->
+    <color name="toxiStartBackgroundLight">#FAFAFD</color>
+
+    <style name="Base.Theme.Toxi.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/toxiStartBackground</item>
+        <!--
+        Below Android 12 the library draws this as the window background of the theme. A theme is the
+        same for every launcher entry (an activity-alias has none of its own), so it cannot show the icon
+        variant the user chose. It shows the brand mark in its one-colour form, the one Android uses for
+        themed icons, rather than a colour the user may not have chosen. Android 12+: values-v31.
+        -->
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_monochrome</item>
+        <item name="postSplashScreenTheme">@style/AppTheme</item>
+    </style>
+
+    <style name="Theme.Toxi.Starting" parent="Base.Theme.Toxi.Starting" />
+</resources>

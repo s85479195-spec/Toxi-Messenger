@@ -6,7 +6,9 @@
 package im.toxi.app
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
@@ -15,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.os.bundleOf
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
@@ -26,6 +29,8 @@ import im.toxi.app.ui.contactlist.ARG_ADD_CONTACT
 import im.toxi.app.ui.contactlist.ARG_SHARE
 import im.toxi.app.ui.database.DatabaseGate
 import im.toxi.app.ui.database.DatabaseStartupState
+import im.toxi.app.ui.splash.keepStartScreen
+import im.toxi.app.ui.splash.updateStartScreenTheme
 import im.toxi.app.ui.theme.ToxiTheme
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -57,6 +62,8 @@ class MainActivity : AppCompatActivity() {
     private var stateBehindGate: Bundle? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // First of all: from the start screen's theme in the manifest to the app's (values/splash.xml).
+        val startScreen = installSplashScreen()
         val startup = (application as App).databaseStartup
         // Only what is already decided: deciding asks the keystore and opens the database, and a
         // plaintext database of an older version is converted first. None of that on this thread.
@@ -70,6 +77,11 @@ class MainActivity : AppCompatActivity() {
             super.onCreate(null)
             applyWindowSettings(settings)
             showDatabaseGate(startup, status, settings)
+            // While the decision is pending, the start screen stays instead of an empty background.
+            val shownAt = SystemClock.uptimeMillis()
+            startScreen.setKeepOnScreenCondition {
+                keepStartScreen(databaseGate, SystemClock.uptimeMillis() - shownAt)
+            }
             return
         }
 
@@ -169,6 +181,12 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         if (::autoAway.isInitialized) autoAway.onBackground()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Also when a change of the light/dark setting recreates the activity.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) updateStartScreenTheme()
     }
 
     override fun onResume() {
