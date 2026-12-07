@@ -649,12 +649,19 @@ Weitere Arbeiten in diesem Zweig:
   einem neuen Test dieses Zweigs (`DatabaseGateTest`, „decides off the main thread“): Er prüfte direkt nach `onCreate`,
   dass noch nichts entschieden war, und verlor das Rennen gegen den Hintergrund-Thread, der korrekt entscheidet. Der
   Test prüft jetzt, dass nichts auf dem Haupt-Thread entschieden wurde.
+- **Beim Zusammenführen mit T6 gefunden:** `OutgoingFilesTest` (T6) schloss die Datenbank noch nach der alten Regel
+  und ließ so `ContactProfileScreenTest` scheitern; er übergibt jetzt seine Leser an `close`. Derselbe Test fand einen
+  aus aTox geerbten Fehler: `ChatManager.setTyping` startete jede Tipp-Benachrichtigung einzeln auf
+  `Dispatchers.Default`, ein „tippt nicht mehr“ konnte das „tippt“ davor überholen, und der Kontakt sah einen weiter
+  tippen. Jetzt nimmt höchstens eine Coroutine die Warteschlange der Reihe nach ab und endet, wenn sie leer ist (ein
+  erster Entwurf mit dauerhaft laufendem Abnehmer ließ Test-Hilfen, die auf alle Kinder des App-Scopes warten, ewig
+  warten). Danach 5 von 5 Läufen von `OutgoingFilesTest` + `ChatViewModelTest` grün.
 - **`IntegrationTest` der App** verwies auf View-IDs der entfernten XML-Bildschirme. Neu gegen die Compose-Bildschirme
   geschrieben (Profil anlegen, Name erscheint auf dem Startbildschirm); Espresso ist keine direkte Abhängigkeit mehr.
 
 | Schritt | Ergebnis |
 |---|---|
-| `./gradlew build` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | BUILDRESULT |
+| `./gradlew build assembleDebugAndroidTest --no-build-cache --rerun-tasks` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`, Stand `25bdcbe7`, zusammen mit T6 und T8) | **gebaut + getestet**: 509/509 Unit-Tests (app 370, core 80, domain 59); Lint 0 Fehler, 14 Warnungen; Release-APK 16 317 354 Bytes; `reuse lint` konform |
 | ktlint | sauber |
 | `./gradlew assembleDebugAndroidTest` (alle Module) | **kompiliert** (app, core, domain, tox4j); **nicht ausgeführt** – kein Gerät, kein Emulator |
 | `EncryptedDatabaseTest` | 13 instrumentierte Tests (vorher 6), **nicht ausgeführt** |
