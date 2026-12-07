@@ -8,15 +8,17 @@
     <string name="vpn_paused_connect">Connect</string>
     <string name="vpn_paused_settings">VPN settings</string>
 
-    <string name="vpn_section_rule">Protection</string>
+    <string name="vpn_section_rule">Connection rule</string>
     <string name="vpn_only">Tox only through a VPN</string>
-    <string name="vpn_only_hint">Toxi takes Tox off the network whenever the network Toxi uses is not a VPN, and puts it back on when one is. Works with any VPN app.</string>
-    <string name="vpn_only_effects">While this is on, Toxi does not look for contacts in the local network and does not use IPv6.</string>
+    <string name="vpn_only_hint">Tox goes online only while the network Toxi uses is a VPN that carries all internet traffic, and goes offline when it is not. Works with any VPN app.</string>
+    <string name="vpn_only_effects">While this is on, Tox does not announce itself in the local network, and its UDP traffic uses IPv4 only.</string>
     <string name="vpn_state_active">A VPN is active for Toxi.</string>
     <string name="vpn_state_none">No VPN is active for Toxi.</string>
     <string name="vpn_state_none_paused">No VPN is active for Toxi. Tox is paused.</string>
-    <string name="vpn_state_unknown">Android does not tell Toxi whether a VPN is active.</string>
-    <string name="vpn_state_unknown_paused">Android does not tell Toxi whether a VPN is active. Tox stays paused.</string>
+    <string name="vpn_state_partial">A VPN is active for Toxi, but it lets some internet addresses pass beside it (split tunnelling).</string>
+    <string name="vpn_state_partial_paused">A VPN is active for Toxi, but it lets some internet addresses pass beside it (split tunnelling). Tox is paused.</string>
+    <string name="vpn_state_unknown">Android does not tell Toxi whether a VPN carries its traffic.</string>
+    <string name="vpn_state_unknown_paused">Android does not tell Toxi whether a VPN carries its traffic. Tox stays paused.</string>
 
     <string name="vpn_section_openvpn">OpenVPN for Android</string>
     <string name="vpn_openvpn_missing">To use an .ovpn file, install the app “OpenVPN for Android” (de.blinkt.openvpn, on F-Droid and on Google Play). Toxi has no VPN of its own: it hands the profile to that app and asks it to connect. The switch above works with any other VPN app as well.</string>
@@ -49,7 +51,8 @@
     <string name="vpn_section_about">What this does and does not do</string>
     <string name="vpn_about_does">With a VPN, your contacts and the Tox nodes Toxi connects to see the VPN\'s address instead of yours.</string>
     <string name="vpn_about_provider">The VPN provider sees that you use Tox, when and how much, and knows your real address.</string>
-    <string name="vpn_about_not">It does not hide your Tox ID, and it does not hide from your contacts when you are online.</string>
+    <string name="vpn_about_not">It changes only the address others see. Your Tox ID, your name and status, who your contacts are and when you are online are not hidden by it.</string>
+    <string name="vpn_about_local">Toxi cannot see whose VPN it is or where it ends. A firewall or ad blocker that works as a local VPN on this device counts as a VPN too, although your traffic leaves the device as before.</string>
     <string name="vpn_about_proxy">A proxy set under Network stays in use together with this switch.</string>
 
     <string name="vpn_review_title">Hand over profile</string>

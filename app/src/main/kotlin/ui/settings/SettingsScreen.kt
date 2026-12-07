@@ -495,7 +495,7 @@ private fun NetworkSection(state: SettingsState, actions: SettingsActions, onPro
         ListRow(
             stringResource(R.string.vpn_title),
             supporting = stringResource(R.string.vpn_row_hint),
-            leading = { RowIcon(ToxiIcons.ShieldCheck) },
+            leading = { RowIcon(ToxiIcons.Link) },
             trailing = { RowIcon(ToxiIcons.ChevronRight) },
             onClick = actions.onVpn,
         )

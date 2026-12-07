@@ -50,8 +50,8 @@ class VpnRuleTest {
     }
 
     @Test
-    fun `with the rule and no VPN or an unknown state the instance is offline`() {
-        listOf(VpnState.NoVpn, VpnState.Unknown).forEach { vpn ->
+    fun `with the rule and no VPN, a partial one or an unknown state the instance is offline`() {
+        listOf(VpnState.NoVpn, VpnState.PartialVpn, VpnState.Unknown).forEach { vpn ->
             listOf(plain, proxied).forEach { set ->
                 val options = set.underVpnRule(vpnOnly = true, vpn)
                 assertTrue(options.offline, "$vpn")

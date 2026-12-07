@@ -15,7 +15,16 @@ enum class VpnState {
     /** There is no default network, or it is not a VPN, or this app is excluded from the VPN. */
     NoVpn,
 
-    /** The default network of this app is a VPN. Says nothing about whose VPN it is or where it ends. */
+    /**
+     * The default network of this app is a VPN, but by its routes traffic to some public addresses
+     * passes beside it ([carriesAllPublicTraffic]). Treated like [NoVpn] wherever a VPN is required.
+     */
+    PartialVpn,
+
+    /**
+     * The default network of this app is a VPN that takes, or drops, the traffic to every public
+     * address. Says nothing about whose VPN it is or where it ends.
+     */
     VpnActive,
 }
 

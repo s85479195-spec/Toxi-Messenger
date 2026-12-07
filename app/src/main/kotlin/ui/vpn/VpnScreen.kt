@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
@@ -50,6 +51,7 @@ import im.toxi.app.vpn.OpenVpnLevel
 import im.toxi.app.vpn.OpenVpnProfile
 import im.toxi.domain.vpn.OvpnConfig
 import im.toxi.domain.vpn.VpnState
+import kotlinx.coroutines.launch
 
 private const val BYTES_PER_KB = 1024
 
@@ -85,11 +87,16 @@ fun VpnScreen(
     snackbarState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val notice = state.notice?.let { noticeText(it) }
+    // The snackbar runs in the screen's scope: onNoticeShown clears the notice, which restarts this
+    // effect and would cancel a snackbar shown from inside it at once.
+    val scope = rememberCoroutineScope()
     LaunchedEffect(state.notice) {
         if (notice != null) {
             actions.onNoticeShown()
-            snackbarState.currentSnackbarData?.dismiss()
-            snackbarState.showSnackbar(notice)
+            scope.launch {
+                snackbarState.currentSnackbarData?.dismiss()
+                snackbarState.showSnackbar(notice)
+            }
         }
     }
 
@@ -100,7 +107,10 @@ fun VpnScreen(
         snackbarState = snackbarState,
     ) { padding ->
         val direction = LocalLayoutDirection.current
-        Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()), contentAlignment = Alignment.TopCenter) {
+        Box(
+            Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
+            contentAlignment = Alignment.TopCenter,
+        ) {
             Column(
                 Modifier
                     .verticalScroll(rememberScrollState())
@@ -127,6 +137,7 @@ fun VpnScreen(
                     Note(stringResource(R.string.vpn_about_does))
                     Note(stringResource(R.string.vpn_about_provider))
                     Note(stringResource(R.string.vpn_about_not))
+                    Note(stringResource(R.string.vpn_about_local))
                     Note(stringResource(R.string.vpn_about_proxy))
                 }
             }
@@ -158,7 +169,7 @@ private fun RuleSection(state: VpnUiState, actions: VpnActions) {
             actions.onVpnOnly,
             modifier = Modifier.testTag("vpn-only"),
             supporting = stringResource(R.string.vpn_only_hint),
-            leading = { RowIcon(ToxiIcons.ShieldCheck) },
+            leading = { RowIcon(ToxiIcons.Link) },
         )
         // What is true right now; announced when it changes.
         Text(
@@ -168,6 +179,9 @@ private fun RuleSection(state: VpnUiState, actions: VpnActions) {
 
                     VpnState.NoVpn ->
                         if (state.vpnOnly) R.string.vpn_state_none_paused else R.string.vpn_state_none
+
+                    VpnState.PartialVpn ->
+                        if (state.vpnOnly) R.string.vpn_state_partial_paused else R.string.vpn_state_partial
 
                     VpnState.Unknown ->
                         if (state.vpnOnly) R.string.vpn_state_unknown_paused else R.string.vpn_state_unknown

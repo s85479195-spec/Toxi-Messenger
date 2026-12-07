@@ -33,6 +33,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * "Tox only through a VPN" on real toxcore: the start, the loss and the return of the VPN, the
@@ -40,6 +41,9 @@ import org.robolectric.Shadows.shadowOf
  * its starter, the policy and the enforcer are the real ones.
  */
 @RunWith(AndroidJUnit4::class)
+// The JVM loads libtox4j-c into one class loader only, and Robolectric gives each graphics mode its own:
+// like every other test on real toxcore, this one runs in the NATIVE sandbox.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class VpnEnforcementTest {
     private lateinit var graph: TestGraph
 
@@ -73,7 +77,7 @@ class VpnEnforcementTest {
         assertTrue(started.localDiscoveryEnabled)
         assertTrue(started.ipv6Enabled)
 
-        for (vpn in listOf(VpnState.VpnActive, VpnState.Unknown, VpnState.NoVpn)) {
+        for (vpn in listOf(VpnState.VpnActive, VpnState.PartialVpn, VpnState.Unknown, VpnState.NoVpn)) {
             graph.vpnGuard.state.value = vpn
             assertTrue(enforce())
             assertEquals(started, network, "$vpn")
@@ -83,7 +87,8 @@ class VpnEnforcementTest {
     @Test
     fun `with the switch on and no VPN Tox is not put on the network`() {
         graph.vpnPolicy.setVpnOnly(true)
-        for (vpn in listOf(VpnState.NoVpn, VpnState.Unknown)) {
+        // A VPN that lets public addresses pass beside it is no VPN here.
+        for (vpn in listOf(VpnState.NoVpn, VpnState.PartialVpn, VpnState.Unknown)) {
             graph.vpnGuard.state.value = vpn
             if (graph.tox.started) runBlocking { graph.tox.stop().join() }
 
