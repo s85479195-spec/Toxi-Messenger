@@ -103,7 +103,7 @@ object OvpnConfig {
             decoder.decode(ByteBuffer.wrap(bytes)).toString()
         } catch (_: CharacterCodingException) {
             return null
-        }.removePrefix("﻿")
+        }.removePrefix("\uFEFF")
         return text.takeIf { all -> all.none { it.isISOControl() && it != '\n' && it != '\r' && it != '\t' } }
     }
 
