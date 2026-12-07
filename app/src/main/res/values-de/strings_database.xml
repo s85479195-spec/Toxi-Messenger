@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="database_working_migrating_title">Nachrichtenverlauf wird verschlüsselt</string>
+    <string name="database_working_migrating_body">Toxi verschlüsselt die Datenbank mit deinen Nachrichten und Kontakten auf diesem Gerät. Das geschieht einmalig und kann einen Moment dauern. Bitte lass Toxi geöffnet.</string>
+    <string name="database_working_title">Nachrichtendatenbank wird geöffnet …</string>
+
+    <string name="database_unreadable_title">Toxi kann deinen Nachrichtenverlauf nicht lesen</string>
+    <string name="database_unreadable_body">Die Datenbank mit deinen Nachrichten auf diesem Gerät ist verschlüsselt. Ihr Schlüssel liegt im Schlüsselspeicher dieses Geräts, und Toxi kann die Datenbank damit nicht öffnen: Der Schlüssel fehlt, passt nicht, oder die Datenbank ist beschädigt. Das passiert zum Beispiel, wenn App-Daten auf ein anderes Gerät kopiert wurden oder der Schlüsselspeicher zurückgesetzt wurde. Toxi hat nichts verändert oder gelöscht.</string>
+    <string name="database_unreadable_profile">Dein Tox-Profil (deine Identität und deine Kontaktliste) liegt in einer eigenen Datei und ist nicht betroffen.</string>
+    <string name="database_unreadable_options">Du kannst es erneut versuchen, zum Beispiel nach einem Neustart des Geräts. Bleibt der Verlauf unlesbar, kannst du ihn löschen und mit deinem Profil weitermachen.</string>
+    <string name="database_delete_history">Nachrichtenverlauf löschen</string>
+    <string name="database_delete_history_title">Nachrichtenverlauf löschen?</string>
+    <string name="database_delete_history_text">Die unlesbare Datenbank wird von diesem Gerät gelöscht: Nachrichten, Entwürfe und die Liste der Dateiübertragungen. Das lässt sich nicht rückgängig machen. Dein Tox-Profil mit deiner Kontaktliste bleibt erhalten; Namen und Bilder deiner Kontakte erscheinen wieder, sobald sie online sind.</string>
+    <string name="database_delete_failed">Die Datenbank konnte nicht gelöscht werden.</string>
+
+    <string name="database_not_encrypted_title">Der Nachrichtenverlauf konnte nicht verschlüsselt werden</string>
+    <string name="database_not_encrypted_body">Toxi verschlüsselt die Datenbank mit deinen Nachrichten und Kontakten auf diesem Gerät. Das Einrichten ist fehlgeschlagen. Es wurde nichts gelöscht; ein bereits vorhandener Verlauf ist unverändert und weiterhin unverschlüsselt gespeichert.</string>
+    <string name="database_not_encrypted_options">Du kannst es erneut versuchen oder vorerst ohne diese Verschlüsselung weitermachen. Toxi versucht es bei jedem Start erneut.</string>
+    <string name="database_continue_unencrypted">Ohne Verschlüsselung fortfahren</string>
+    <string name="database_try_again">Erneut versuchen</string>
+    <string name="database_details">Angabe für einen Fehlerbericht: %1$s</string>
+
+    <string name="database_boot_not_started">Toxi wurde nicht gestartet</string>
+    <string name="database_boot_channel">Erscheint, wenn Toxi nach dem Gerätestart nicht von selbst starten konnte</string>
+    <string name="database_boot_open_toxi">Öffne Toxi, um fortzufahren</string>
+
+    <string name="settings_database_title">Nachrichten auf diesem Gerät</string>
+    <string name="settings_database_encrypted">Nachrichten, Kontakte und Freundschaftsanfragen liegen in einer Datenbank, die Toxi verschlüsselt. Der Schlüssel ist an dieses Gerät gebunden und braucht kein Passwort: Er schützt vor jemandem, der eine Kopie der Dateien bekommt, nicht vor jemandem, der dieses Gerät entsperrt benutzt. Der Verlauf ist nicht Teil von Backups und lässt sich nicht auf ein anderes Gerät übertragen. Empfangene Dateien und Avatare sind unverschlüsselt gespeichert.</string>
+    <string name="settings_database_leftover">Nachrichten, Kontakte und Freundschaftsanfragen liegen in einer Datenbank, die Toxi mit einem an dieses Gerät gebundenen Schlüssel verschlüsselt. Eine ältere, unverschlüsselte Kopie der Datenbank konnte noch nicht gelöscht werden; Toxi versucht es beim Start erneut. Empfangene Dateien und Avatare sind unverschlüsselt gespeichert.</string>
+    <string name="settings_database_not_encrypted">Nachrichten, Kontakte und Freundschaftsanfragen sind unverschlüsselt auf diesem Gerät gespeichert, weil die Verschlüsselung nicht eingerichtet werden konnte. Toxi versucht es beim Start erneut. Empfangene Dateien und Avatare sind ebenfalls unverschlüsselt gespeichert.</string>
+</resources>

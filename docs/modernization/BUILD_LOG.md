@@ -531,6 +531,91 @@ Bilder (verkleinert, Robolectric-Render): `docs/modernization/evidence/c2-c5/`.
 - Neue Texte gibt es nur auf Englisch und Deutsch; die übrigen Sprachen zeigen dort Englisch.
 - Nicht behobene Kleinigkeiten der Prüfung (u. a. Chat-Blase lokal statt gemeinsamer `MessageBubble`).
 
+## 17. T3: Nachrichtendatenbank verschlüsselt (SQLCipher, Schlüssel im Android Keystore)
+
+Die Room-Datenbank (Kontakte, Nachrichten, Freundschaftsanfragen, Dateiübertragungen, eigenes Profil) wird auf dem
+Gerät verschlüsselt gespeichert. Verschlüsselt wird mit **SQLCipher for Android 4.21.0**
+(`net.zetetic:sqlcipher-android`, Community-Edition, über dessen `SupportOpenHelperFactory`); eigene Kryptografie
+gibt es nicht. Die Tox-Profildatei ist **nicht** Teil dieses Schritts (siehe „Entscheidungen“).
+
+**Schlüssel.** 32 Zufallsbytes aus `SecureRandom`. Auf dem Datenträger liegt der Schlüssel nur eingepackt
+(AES-256-GCM der Plattform, Format: Version, Nonce-Länge, 12-Byte-Nonce, Chiffrat + 128-Bit-Tag) in
+`no_backup/core_db.key`. Der einpackende Schlüssel liegt nicht exportierbar im Android Keystore (StrongBox, wo das
+Gerät eine meldet; sonst die Standard-Implementierung). SQLCipher erhält den Schlüssel in der dokumentierten
+Rohschlüssel-Form `x'<64 Hex>'`, also ohne Passwort-Ableitung; alle Cipher-Einstellungen bleiben SQLCipher-Standard.
+Die Rohbytes werden nach Gebrauch überschrieben; SQLCipher selbst behält seine Kopie, solange die Datenbank offen ist.
+
+**Was der Schlüssel schützt – und was nicht.** Der Keystore-Schlüssel verlangt **keine** Nutzer-Authentifizierung,
+weil der Tox-Dienst die Datenbank nach einem Neustart und im Hintergrund öffnen muss. Geschützt ist damit, wer nur
+an die Dateien kommt (Kopie des Speichers, Backup, anderes Gerät). **Nicht** geschützt ist, wer auf dem entsperrten
+Gerät als diese App Code ausführen kann (Root, Debugger) – der kann den Keystore den Schlüssel auspacken lassen.
+Empfangene Dateien und Avatare liegen weiter unverschlüsselt im App-Verzeichnis.
+
+**Umstellung bestehender Installationen** (`DatabaseEncryption`, vor dem ersten Öffnen der Datenbank):
+verschlüsselte Kopie per `sqlcipher_export` nach `core_db_enc.tmp` → `fsync` → Vergleich mit dem Original
+(`user_version`, Zahl der Schema-Objekte, Zeilenzahl jeder Tabelle; Kopie beginnt nicht mit „SQLite format 3“; kein
+Inhalt in `-wal`/`-journal` der Kopie; Original unverändert) → atomares `rename` nach `core_db_enc` → erst dann
+Löschen von `core_db` samt `-wal`/`-shm`/`-journal`. Jeder Schritt ist wiederholbar.
+
+**Entscheidungen**
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Dateiname | Die verschlüsselte Datenbank heißt `core_db_enc` und ersetzt `core_db` nicht unter gleichem Namen (**Abweichung vom Auftrag**) | Nach einem Absturz ließe sich ein übrig gebliebenes Klartext-`core_db-wal` nicht vom WAL der neuen Datenbank unterscheiden; mit eigenem Namen heißt „`core_db_enc` existiert“ eindeutig „Umstellung fertig“ |
+| Umstellung scheitert | Klartext-Datenbank bleibt unangetastet; ein Bildschirm sagt das und bietet „Erneut versuchen“ und „Ohne Verschlüsselung fortfahren“; nächster Start versucht es wieder | Niemand soll wegen eines Migrationsfehlers ausgesperrt sein oder Verlauf verlieren. Die Einstellungen zeigen dann „unverschlüsselt“ |
+| Schlüssel verloren / DB nicht lesbar | Kein Absturz, kein stilles Löschen: Bildschirm mit Ursache-Kürzel, „Erneut versuchen“ und „Nachrichtenverlauf löschen“ (mit zweiter Bestätigung). Dienst und Receiver starten in diesem Zustand nicht | Der Verlauf ist ohne Schlüssel endgültig verloren, das Tox-Profil nicht; ein Keystore-Fehler kann vorübergehend sein |
+| Backup / Gerätewechsel | Datenbank ist von Cloud-Backup und Gerät-zu-Gerät-Übertragung ausgenommen (`data_extraction_rules.xml`, `backup_rules.xml`); der eingepackte Schlüssel liegt in `no_backup` | Der Keystore-Schlüssel verlässt das Gerät nie, eine übertragene Datenbank wäre unlesbar. Profildatei und Einstellungen werden wie bisher behandelt (`allowBackup="false"`). **Folge: Der Verlauf lässt sich nicht auf ein neues Gerät mitnehmen** (verschlüsseltes Backup: Phase G) |
+| Start-Prüfung | `DatabaseStartup` entscheidet einmal pro Prozess; Activity, Dienst und Receiver fragen dort, bevor sie den Dagger-Graphen anfassen. Die Umstellung läuft nur aus der Activity und nicht auf dem Haupt-Thread; beim Gerätestart mit ausstehender Umstellung erscheint stattdessen eine Benachrichtigung | Eine nicht öffnbare Datenbank darf nicht bei jedem Start abstürzen |
+| Korruptions-Handler | Eigene Öffnungen laufen mit einem Handler, der nie löscht; SQLCiphers Standard-Handler löscht bei Codec-Builds ebenfalls nicht (im Quelltext nachgelesen) | Ein falscher Schlüssel sieht für SQLite wie eine defekte Datei aus |
+| **Profil ohne Passwort (zweiter Teil der Roadmap-Zeile)** | **Nicht umgesetzt**, Profildatei unverändert | Eine Keystore-Schicht um die Profildatei würde die Identität an dieses Gerät binden: Keystore-Reset oder Gerätewechsel ohne vorherigen Export = Tox-ID unwiederbringlich verloren. Das ist schwerer als der heutige Zustand (Datei im privaten App-Verzeichnis) und braucht zuerst einen geführten, getesteten Export-/Wiederherstellungsweg (Phase G). Die Einstellungen sagen weiterhin, dass die Profildatei ohne Passwort unverschlüsselt ist |
+
+Nebenbefund: Die Tabelle `users` hat eine Spalte `password`, die der Code nicht verwendet (immer leer).
+
+Lizenz: SQLCipher for Android und SQLCipher sind BSD-3-Clause (Zetetic LLC), die übernommenen AOSP-Klassen
+Apache-2.0, LibTomCrypt und SQLite gemeinfrei – alles mit GPL-3.0-only vereinbar. Texte und Herkunft:
+`third_party/sqlcipher/`. R8: Die Regeln liefert die Bibliothek selbst mit (in `configuration.txt` des Release-Builds
+nachgesehen), eigene sind nicht nötig.
+
+| Schritt | Ergebnis |
+|---|---|
+| `./gradlew build --rerun-tasks` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | **gebaut + getestet**: 407/407 Unit-Tests (app 313, core 63, domain 31); davon neu 82 (core 59, app 23) |
+| Lint (app) | 0 Fehler, 11 Warnungen (vorher 13; `DataExtractionRules` erledigt) |
+| ktlint | sauber |
+| `assembleRelease` (unsigniert) | 16 210 315 Bytes, vorher 12 205 214 (**+4 005 101**); `libsqlcipher.so` für arm64-v8a, armeabi-v7a, x86, x86_64 enthalten (zusammen 3 924 767 Bytes komprimiert, 7 684 608 entpackt) |
+| `assembleDebug` | 32 816 708 Bytes, vorher 28 499 702 |
+| `:core:assembleDebugAndroidTest`, `:domain:assembleDebugAndroidTest` | **kompiliert** (6 neue instrumentierte Tests in `EncryptedDatabaseTest`), **nicht ausgeführt** |
+| `:app:assembleDebugAndroidTest` | **schlägt fehl, schon vor T3**: `IntegrationTest` verweist auf View-IDs der entfernten XML-Bildschirme |
+| SQL-Ablauf der Umstellung (ATTACH mit Rohschlüssel als gebundene Bytes, `sqlcipher_export`, `user_version`) | auf dem Build-Rechner mit SQLCipher 4.12.0 (Python-Paket `sqlcipher3-wheels`) nachgestellt: Zeilen, Index, `user_version` übernommen, `cipher_integrity_check` leer, falscher Schlüssel und Klartext-SQLite scheitern. **Nicht** dieselbe Version und nicht die Android-Bindung |
+
+Was die JVM-Tests belegen: Ein-/Auspacken des Schlüssels mit einem JCA-AES-Schlüssel an Stelle des Keystore-Schlüssels
+(jedes veränderte Byte, gekürzte Blobs, fremder Schlüssel werden abgewiesen); die Entscheidungslogik mit Attrappen für
+SQLCipher, Keystore und Dateioperationen, darunter **ein simulierter Absturz an jedem der Haltepunkte der Umstellung**
+(danach ist entweder die alte oder die neue Datenbank vollständig lesbar, der nächste Start beendet die Arbeit) sowie
+Doppelabstürze; alle Fälle „Schlüssel weg“ (Datenbank und Schlüsseldatei bleiben byte-gleich, jeder weitere Start
+endet im selben Zustand); Bildschirm, Activity-Sperre, Dienst und Receiver unter Robolectric. Gegenprobe: Mit
+vertauschter Reihenfolge (Klartext vor dem `rename` löschen) schlagen 5 dieser Tests fehl.
+
+Bilder (Robolectric-Render): `docs/modernization/evidence/t3/screens.jpg`.
+
+**Offen / nicht verifiziert:**
+- **Kein Lauf auf Gerät oder Emulator** (kein Emulator, kein `/dev/kvm`). Der echte Pfad – SQLCipher-Bibliothek laden,
+  Android Keystore inkl. StrongBox-Rückfall, `sqlcipher_export` über die Android-Bindung, Room auf SQLCipher,
+  Room-Migrationen 1→5 auf verschlüsselter Datenbank, `fsync`/`rename` – ist nur kompiliert und gegen den Quelltext
+  der Bibliothek gelesen. `EncryptedDatabaseTest` prüft genau das und muss vor einer Veröffentlichung auf Geräten
+  laufen (mindestens API 24, eine aktuelle Version, ein Gerät mit StrongBox). Bis dahin ist T3 nicht verifiziert.
+- Profildatei ohne Passwort ist weiter unverschlüsselt (siehe Entscheidung); empfangene Dateien und Avatare ebenso.
+- Die gelöschte Klartext-Datenbank wird nicht überschrieben; auf Flash-Speicher können Reste bleiben, bis der Platz
+  neu vergeben wird. Lässt sich eine Klartext-Datei nicht löschen, sagen das die Einstellungen; der nächste Start
+  versucht es erneut.
+- Dauer der Umstellung bei großem Verlauf und Speicherbedarf (vorübergehend doppelte Datenbankgröße) sind nicht
+  gemessen. Einfluss von SQLCipher auf Start- und Abfragezeiten ebenfalls nicht.
+- Start beim Booten: Der Keystore-Zugriff läuft dort auf dem Haupt-Thread (wie zuvor schon das Laden von Tox).
+- Die BSD-Lizenztexte müssen einer verteilten APK beiliegen bzw. in der App stehen (T8).
+- `ChatViewModelTest` schließt beim Aufräumen die Datenbank, während eine Abfrage läuft; die Ausnahme lässt
+  gelegentlich den nächsten Compose-Test (`HomeScreenTest`) scheitern (in 2 von 7 Läufen beobachtet, Ursache im
+  Stacktrace: `TestGraph.close`). Älter als T3, nicht behoben.
+- Neue Texte nur auf Englisch und Deutsch.
+
 ## 18. T8: Urheberrecht und Lizenzen (REUSE, NOTICE, Lizenzseite)
 
 (§17 ist für einen parallel laufenden Arbeitsschritt reserviert.)

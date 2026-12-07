@@ -9,11 +9,25 @@ package im.toxi.app
 import android.app.Application
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AppCompatDelegate
+import im.toxi.app.db.DatabaseStartup
+import im.toxi.app.db.EncryptedDatabaseStartup
 import im.toxi.app.di.AppComponent
 import im.toxi.app.di.DaggerAppComponent
 import im.toxi.app.settings.Settings
 
-class App : Application() {
+open class App : Application() {
+    /**
+     * Asked before [component] is touched: the component opens the database, and whether and how it
+     * can be opened is decided here.
+     */
+    val databaseStartup: DatabaseStartup
+        get() = databaseStartupOverride ?: realDatabaseStartup
+
+    private val realDatabaseStartup by lazy { EncryptedDatabaseStartup(this) }
+
+    @VisibleForTesting
+    var databaseStartupOverride: DatabaseStartup? = null
+
     val component: AppComponent by lazy {
         componentOverride ?: DaggerAppComponent.factory().create(applicationContext)
     }

@@ -10,18 +10,32 @@ import android.os.Bundle
 import android.util.Log
 import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
 import androidx.core.os.bundleOf
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
+import im.toxi.app.db.DatabaseStartup
+import im.toxi.app.db.DatabaseStatus
 import im.toxi.app.di.ViewModelFactory
 import im.toxi.app.settings.Settings
 import im.toxi.app.ui.contactlist.ARG_ADD_CONTACT
 import im.toxi.app.ui.contactlist.ARG_SHARE
+import im.toxi.app.ui.database.DatabaseStartupScreen
+import im.toxi.app.ui.database.DatabaseStartupState
+import im.toxi.app.ui.theme.ToxiTheme
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val TAG = "MainActivity"
 private const val SCHEME = "tox:"
 private const val TOX_ID_LENGTH = 76
+private const val STATE_DATABASE_GATE = "database_gate"
 
 class MainActivity : AppCompatActivity() {
     @Inject
@@ -33,7 +47,24 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var settings: Settings
 
+    /** The database is not open; this activity shows why instead of the app (see [DatabaseStartup]). */
+    private var databaseGate: DatabaseStartupState? by mutableStateOf(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        val startup = (application as App).databaseStartup
+        // The conversion of an old database is not run here, on the main thread.
+        val status = if (startup.migrationPending) null else startup.status()
+        if (status !is DatabaseStatus.Ready) {
+            // Nothing of the app's object graph is touched on this path: it would open the database.
+            val settings = Settings(this)
+            theme.applyStyle(settings.accent.accentOverlay, true)
+            // Without the saved state: it may hold the screens of a run in which the database was open.
+            super.onCreate(null)
+            applyWindowSettings(settings)
+            showDatabaseGate(startup, status, settings)
+            return
+        }
+
         (application as App).component.inject(this)
 
         // Before super.onCreate so that AppCompat and every view see the accent colour.
@@ -41,6 +72,17 @@ class MainActivity : AppCompatActivity() {
 
         super.onCreate(savedInstanceState)
 
+        applyWindowSettings(settings)
+
+        setContentView(R.layout.activity_main)
+
+        // Only handle intent the first time it triggers the app: on a new start, or when the
+        // start-up screen of the database gave way to the app.
+        if (savedInstanceState != null && !savedInstanceState.getBoolean(STATE_DATABASE_GATE)) return
+        handleIntent(intent)
+    }
+
+    private fun applyWindowSettings(settings: Settings) {
         if (settings.disableScreenshots) {
             window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         } else {
@@ -48,27 +90,77 @@ class MainActivity : AppCompatActivity() {
         }
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
+    }
 
-        setContentView(R.layout.activity_main)
+    /** [status] is null while it is still to be decided, which is then done off the main thread. */
+    private fun showDatabaseGate(startup: DatabaseStartup, status: DatabaseStatus?, settings: Settings) {
+        databaseGate = status?.let(::gateStateOf) ?: DatabaseStartupState.Working(migrating = true)
+        setContentView(
+            ComposeView(this).apply {
+                setContent {
+                    ToxiTheme(settings.accent) {
+                        databaseGate?.let { state ->
+                            DatabaseStartupScreen(
+                                state,
+                                onRetry = { decide { startup.retry() } },
+                                onContinueUnencrypted = { decide { startup.continueUnencrypted() } },
+                                onDeleteHistory = { decide(deleting = true) { startup.deleteUnreadable() } },
+                            )
+                        }
+                    }
+                }
+            },
+        )
+        if (status == null) decide(migrating = true) { startup.status() }
+    }
 
-        // Only handle intent the first time it triggers the app.
-        if (savedInstanceState != null) return
-        handleIntent(intent)
+    private fun decide(migrating: Boolean = false, deleting: Boolean = false, action: () -> DatabaseStatus) {
+        // One at a time; the first call finds the state it has just been given.
+        if (databaseGate is DatabaseStartupState.Working && !migrating) return
+        databaseGate = DatabaseStartupState.Working(migrating)
+        lifecycleScope.launch {
+            val status = withContext(Dispatchers.IO) { action() }
+            if (status is DatabaseStatus.Ready) {
+                // Start over, this time into the app.
+                recreate()
+            } else {
+                // Still unreadable after deleting means that the deletion did not work.
+                databaseGate = gateStateOf(status).let {
+                    if (it is DatabaseStartupState.Unreadable) it.copy(deleteFailed = deleting) else it
+                }
+            }
+        }
+    }
+
+    private fun gateStateOf(status: DatabaseStatus): DatabaseStartupState = when (status) {
+        is DatabaseStatus.Unreadable -> DatabaseStartupState.Unreadable(status.code)
+        is DatabaseStatus.NotEncrypted -> DatabaseStartupState.NotEncrypted(status.code)
+        is DatabaseStatus.Ready -> DatabaseStartupState.Working(migrating = false)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_DATABASE_GATE, databaseGate != null)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (databaseGate != null) {
+            // Kept for when the app itself is on the screen.
+            setIntent(intent)
+            return
+        }
         handleIntent(intent)
     }
 
     override fun onPause() {
         super.onPause()
-        autoAway.onBackground()
+        if (::autoAway.isInitialized) autoAway.onBackground()
     }
 
     override fun onResume() {
         super.onResume()
-        autoAway.onForeground()
+        if (::autoAway.isInitialized) autoAway.onForeground()
     }
 
     private fun handleIntent(intent: Intent) {

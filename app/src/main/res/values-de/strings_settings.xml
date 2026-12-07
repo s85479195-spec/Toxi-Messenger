@@ -8,8 +8,8 @@
     <string name="settings_accent_hint">Farbe von Schaltflächen, Schaltern und Hervorhebungen in Toxi.</string>
     <string name="settings_app_icon_hint">Das Symbol von Toxi in deinem Launcher. Die Akzentfarbe ändert sich dadurch nicht.</string>
     <string name="settings_set_password">Passwort festlegen</string>
-    <string name="settings_password_set_hint">Verschlüsselt deine Tox-Profildatei auf diesem Gerät: deine Schlüssel, deinen Namen und deine Kontaktliste. Toxi fragt beim Start nach dem Passwort. Nachrichten und empfangene Dateien auf diesem Gerät verschlüsselt Toxi nicht.</string>
-    <string name="settings_password_none_hint">Kein Passwort: Deine Tox-Profildatei (deine Schlüssel, dein Name und deine Kontaktliste) ist unverschlüsselt auf diesem Gerät gespeichert. Ein Passwort würde nur diese Datei verschlüsseln, nicht deine Nachrichten oder empfangenen Dateien.</string>
+    <string name="settings_password_set_hint">Verschlüsselt deine Tox-Profildatei auf diesem Gerät: deine Schlüssel, deinen Namen und deine Kontaktliste. Toxi fragt beim Start nach dem Passwort. Nachrichten und empfangene Dateien schützt das Passwort nicht; wie sie gespeichert sind, steht darunter.</string>
+    <string name="settings_password_none_hint">Kein Passwort: Deine Tox-Profildatei (deine Schlüssel, dein Name und deine Kontaktliste) ist unverschlüsselt auf diesem Gerät gespeichert. Ein Passwort würde nur diese Datei verschlüsseln; wie Nachrichten und empfangene Dateien gespeichert sind, steht darunter.</string>
     <string name="settings_password_remove_hint">Beide Felder leer lassen, um das Passwort zu entfernen.</string>
     <string name="settings_password_remove_warning">Ohne Passwort ist deine Tox-Profildatei (deine Schlüssel, dein Name und deine Kontaktliste) unverschlüsselt auf diesem Gerät gespeichert.</string>
     <string name="settings_remove_password">Passwort entfernen</string>

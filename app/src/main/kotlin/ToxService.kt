@@ -112,6 +112,14 @@ class ToxService : LifecycleService() {
     }
 
     override fun onCreate() {
+        // The system can restart this service in a new process. If the database cannot be opened
+        // there, the user has to see why; that is the activity's part.
+        if (!(application as App).databaseStartup.readyInBackground()) {
+            Log.e(TAG, "Not starting: the database is not ready")
+            super.onCreate()
+            stopSelf()
+            return
+        }
         (application as App).component.inject(this)
 
         super.onCreate()
@@ -203,6 +211,6 @@ class ToxService : LifecycleService() {
     override fun onDestroy() {
         super.onDestroy()
         bootstrapTimer.cancel()
-        tox.stop()
+        if (::tox.isInitialized) tox.stop()
     }
 }

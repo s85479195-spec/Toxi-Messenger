@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -30,6 +31,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import im.toxi.app.db.DatabaseProtection
 import im.toxi.app.settings.BootstrapNodeSource
 import im.toxi.app.settings.FtAutoAccept
 import im.toxi.app.settings.ToxiVariant
@@ -290,7 +292,8 @@ class SettingsScreenTest {
         // The password protects the profile file and nothing else, and the screen says so.
         rule.onNodeWithText(
             "Encrypts your Tox profile file on this device: your keys, name and contact list. Toxi asks for the " +
-                "password when it starts. Messages and received files on this device are not encrypted by Toxi.",
+                "password when it starts. The password does not protect messages or received files; how those " +
+                "are stored is described below.",
         ).assertExists()
         rule.onNodeWithText("Change password").performScrollTo().performClick()
 
@@ -338,7 +341,8 @@ class SettingsScreenTest {
         // What a password would and would not protect is said before one is set.
         rule.onNodeWithText(
             "No password: your Tox profile file (your keys, name and contact list) is stored unencrypted on this " +
-                "device. A password would encrypt that file only, not your messages or received files.",
+                "device. A password would encrypt that file only; how messages and received files are stored is " +
+                "described below.",
         ).assertExists()
         rule.onNodeWithText("Set password").performScrollTo().performClick()
 
@@ -533,6 +537,42 @@ class SettingsScreenTest {
         rule.waitForIdle()
         rule.onAllNodesWithText("Settings")[0].assertIsDisplayed()
         saveScreenshot(rule.activity.window.decorView, name)
+    }
+
+    @Test
+    fun `the note on stored messages says how the database in use is stored and no more`() {
+        var state by mutableStateOf(defaults.copy(databaseProtection = DatabaseProtection.Encrypted))
+        show { state }
+
+        rule.onNodeWithTag(DATABASE_NOTE_TAG).performScrollTo().assertHasNoClickAction()
+        rule.onNodeWithText("Messages on this device").assertExists()
+        rule.onNodeWithText("a database that Toxi encrypts", substring = true).assertExists()
+        rule.onNodeWithText("not against someone who uses this device unlocked", substring = true).assertExists()
+        rule.onNodeWithText("Received files and avatars are stored unencrypted.", substring = true).assertExists()
+        saveScreenshot(rule.activity.window.decorView, "settings-database-note")
+
+        state = state.copy(databaseProtection = DatabaseProtection.EncryptedWithPlaintextLeftover)
+        rule.waitForIdle()
+        rule.onNodeWithText(
+            "unencrypted copy of the database could not be deleted yet",
+            substring = true,
+        ).assertExists()
+
+        state = state.copy(databaseProtection = DatabaseProtection.NotEncrypted)
+        rule.waitForIdle()
+        rule.onNodeWithText("are stored unencrypted on this device", substring = true).assertExists()
+        rule.onNodeWithText("a database that Toxi encrypts", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the password hints no longer speak for the message database`() {
+        var state by mutableStateOf(defaults.copy(hasPassword = true))
+        show { state }
+        rule.onNodeWithText("The password does not protect messages or received files", substring = true).assertExists()
+        state = state.copy(hasPassword = false)
+        rule.waitForIdle()
+        rule.onNodeWithText("A password would encrypt that file only", substring = true).assertExists()
+        rule.onNodeWithText("are not encrypted by Toxi", substring = true).assertDoesNotExist()
     }
 
     private fun show(state: () -> SettingsState) {

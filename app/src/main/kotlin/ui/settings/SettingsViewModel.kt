@@ -17,6 +17,9 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import im.toxi.app.db.DatabaseProtection
+import im.toxi.app.db.DatabaseStartup
+import im.toxi.app.db.DatabaseStatus
 import im.toxi.app.settings.BootstrapNodeSource
 import im.toxi.app.settings.FtAutoAccept
 import im.toxi.app.settings.Settings
@@ -60,6 +63,7 @@ class SettingsViewModel @Inject constructor(
     private val tox: Tox,
     private val nodeParser: BootstrapNodeJsonParser,
     private val nodeRegistry: BootstrapNodeRegistry,
+    private val databaseStartup: DatabaseStartup,
 ) : ViewModel() {
     private var restartNeeded = false
     private var committing = false
@@ -86,6 +90,9 @@ class SettingsViewModel @Inject constructor(
         accent = getAccent(),
         appIcon = getAppIcon(),
         hasPassword = !isCurrentPassword(""),
+        // The settings are only reachable with the database open, so its status is decided.
+        databaseProtection = (databaseStartup.status() as? DatabaseStatus.Ready)?.protection
+            ?: DatabaseProtection.NotEncrypted,
         nospam = if (nospamAvailable()) getNospam() else null,
         disableScreenshots = getDisableScreenshots(),
         autoAwayEnabled = getAutoAwayEnabled(),

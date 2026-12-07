@@ -4,6 +4,9 @@
 package im.toxi.app.ui.settings
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import im.toxi.app.FakeDatabaseStartup
+import im.toxi.app.db.DatabaseProtection
+import im.toxi.app.db.DatabaseStatus
 import im.toxi.app.ui.TestGraph
 import im.toxi.app.ui.awaitUntil
 import im.toxi.domain.tox.BootstrapNodeJsonParser
@@ -61,7 +64,25 @@ class SettingsViewModelTest {
             tox,
             BootstrapNodeJsonParser(),
             nodeRegistry,
+            FakeDatabaseStartup(),
         )
+    }
+
+    @Test
+    fun `the state carries the protection of the database that is open`() {
+        fun protectionWith(protection: DatabaseProtection) = graph.run {
+            SettingsViewModel(
+                context,
+                context.contentResolver,
+                settings,
+                toxStarter,
+                tox,
+                BootstrapNodeJsonParser(),
+                nodeRegistry,
+                FakeDatabaseStartup(DatabaseStatus.Ready("name", null, protection)),
+            ).state.databaseProtection
+        }
+        for (protection in DatabaseProtection.entries) assertEquals(protection, protectionWith(protection))
     }
 
     /** The NoSpam in a profile as it was written. */

@@ -1,13 +1,6 @@
 {
   "schema": 1,
   "comment": "Single source of the third-party components that end up in the APK. The in-app licences screen reads this file; NOTICE.md is generated from it (./gradlew :app:generateNotice); ./gradlew :app:checkLicenseInventory fails when the release runtime classpath and this list differ.",
-  "reserved": [
-    {
-      "id": "sqlcipher",
-      "artifact": "net.zetetic:sqlcipher-android",
-      "note": "Entry and notice file are added together with the dependency (database encryption work)."
-    }
-  ],
   "components": [
     {
       "id": "c-toxcore",
@@ -1057,7 +1050,7 @@
     {
       "id": "androidx-sqlite",
       "name": "AndroidX SQLite",
-      "version": "2.6.2",
+      "version": "2.7.0",
       "license": "Apache-2.0",
       "copyright": [
         "The Android Open Source Project"
@@ -1068,10 +1061,10 @@
         "LICENSES/Apache-2.0.txt"
       ],
       "artifacts": [
-        "androidx.sqlite:sqlite-android:2.6.2",
-        "androidx.sqlite:sqlite-framework-android:2.6.2",
-        "androidx.sqlite:sqlite-framework:2.6.2",
-        "androidx.sqlite:sqlite:2.6.2"
+        "androidx.sqlite:sqlite-android:2.7.0",
+        "androidx.sqlite:sqlite-framework-android:2.7.0",
+        "androidx.sqlite:sqlite-framework:2.7.0",
+        "androidx.sqlite:sqlite:2.7.0"
       ]
     },
     {
@@ -1401,6 +1394,24 @@
       ],
       "artifacts": [
         "javax.inject:javax.inject:1"
+      ]
+    },
+    {
+      "id": "sqlcipher",
+      "name": "SQLCipher for Android (with SQLCipher core, SQLite and LibTomCrypt)",
+      "version": "4.21.0",
+      "license": "BSD-3-Clause",
+      "copyright": [
+        "2008-2025 Zetetic LLC",
+        "The Android Open Source Project (Java classes taken over from AOSP, Apache-2.0)"
+      ],
+      "url": "https://github.com/sqlcipher/sqlcipher-android",
+      "part": "library",
+      "texts": [
+        "third_party/sqlcipher/LICENSE"
+      ],
+      "artifacts": [
+        "net.zetetic:sqlcipher-android:4.21.0"
       ]
     },
     {

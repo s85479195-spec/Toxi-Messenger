@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -46,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import im.toxi.app.R
+import im.toxi.app.db.DatabaseProtection
 import im.toxi.app.settings.BootstrapNodeSource
 import im.toxi.app.settings.FtAutoAccept
 import im.toxi.app.settings.ToxiVariant
@@ -73,6 +75,8 @@ data class SettingsState(
     val accent: ToxiVariant = ToxiVariant.Default,
     val appIcon: ToxiVariant = ToxiVariant.Default,
     val hasPassword: Boolean = false,
+    /** How the message database in use is stored; the note below the password says exactly this. */
+    val databaseProtection: DatabaseProtection = DatabaseProtection.NotEncrypted,
     /** Null when Tox is not running; the NoSpam cannot be read or changed then. */
     val nospam: Int? = 0,
     val disableScreenshots: Boolean = false,
@@ -349,6 +353,22 @@ private fun PrivacySection(
             enabled = !state.applying,
         )
         ListRow(
+            stringResource(R.string.settings_database_title),
+            supporting = stringResource(
+                when (state.databaseProtection) {
+                    DatabaseProtection.Encrypted -> R.string.settings_database_encrypted
+                    DatabaseProtection.EncryptedWithPlaintextLeftover -> R.string.settings_database_leftover
+                    DatabaseProtection.NotEncrypted -> R.string.settings_database_not_encrypted
+                },
+            ),
+            leading = {
+                RowIcon(
+                    if (state.databaseProtection == DatabaseProtection.Encrypted) ToxiIcons.Lock else ToxiIcons.Alert,
+                )
+            },
+            modifier = Modifier.testTag(DATABASE_NOTE_TAG),
+        )
+        ListRow(
             stringResource(R.string.pref_nospam),
             supporting = if (state.nospam != null) {
                 nospamText(state.nospam) + "\n" + stringResource(R.string.pref_nospam_description)
@@ -574,5 +594,6 @@ private fun proxyTypeLabel(type: ProxyType) = stringResource(
 internal fun nospamText(nospam: Int) = "%08X".format(nospam)
 
 /** Test tags of the swatches: the prefix followed by [ToxiVariant.key]. */
+const val DATABASE_NOTE_TAG = "database-note"
 const val ACCENT_TAG = "accent-"
 const val APP_ICON_TAG = "app-icon-"

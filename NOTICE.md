@@ -109,16 +109,12 @@ The names in `code` are the Maven artifacts of the release runtime classpath.
 | QR Code generator library<br>`io.nayuki:qrcodegen` | 1.8.0 | MIT | Copyright 2022 Project Nayuki | https://github.com/nayuki/QR-Code-generator | [qrcodegen-LICENSE.txt](third_party/notices/qrcodegen-LICENSE.txt) |
 | Jakarta Dependency Injection API<br>`jakarta.inject:jakarta.inject-api` | 2.0.1 | Apache-2.0 | Copyright 2009 The JSR-330 Expert Group<br>Copyright the respective authors (Eclipse Jakarta Dependency Injection project) | https://github.com/eclipse-ee4j/injection-api | [jakarta-inject-NOTICE.md](third_party/notices/jakarta-inject-NOTICE.md)<br>[Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | javax.inject (JSR-330)<br>`javax.inject:javax.inject` | 1 | Apache-2.0 | Copyright 2009 The JSR-330 Expert Group | https://github.com/javax-inject/javax-inject | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
+| SQLCipher for Android (with SQLCipher core, SQLite and LibTomCrypt)<br>`net.zetetic:sqlcipher-android` | 4.21.0 | BSD-3-Clause | Copyright 2008-2025 Zetetic LLC<br>Copyright The Android Open Source Project (Java classes taken over from AOSP, Apache-2.0) | https://github.com/sqlcipher/sqlcipher-android | [LICENSE](third_party/sqlcipher/LICENSE) |
 | JetBrains Java annotations<br>`org.jetbrains:annotations` | 23.0.0 | Apache-2.0 | Copyright JetBrains s.r.o. | https://github.com/JetBrains/java-annotations | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | Kotlin standard library<br>`org.jetbrains.kotlin:kotlin-stdlib` | 2.2.20 | Apache-2.0 | Copyright JetBrains s.r.o. and Kotlin Programming Language contributors | https://github.com/JetBrains/kotlin | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | kotlinx.coroutines<br>`org.jetbrains.kotlinx:kotlinx-coroutines-android`<br>`org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm`<br>`org.jetbrains.kotlinx:kotlinx-coroutines-core` | 1.11.0 | Apache-2.0 | Copyright JetBrains s.r.o. and contributors | https://github.com/Kotlin/kotlinx.coroutines | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | kotlinx.serialization<br>`org.jetbrains.kotlinx:kotlinx-serialization-core-jvm`<br>`org.jetbrains.kotlinx:kotlinx-serialization-core` | 1.7.3 | Apache-2.0 | Copyright JetBrains s.r.o. and contributors | https://github.com/Kotlin/kotlinx.serialization | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | JSpecify annotations<br>`org.jspecify:jspecify` | 1.0.0 | Apache-2.0 | Copyright The JSpecify Authors | https://github.com/jspecify/jspecify | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
-
-## Not merged yet
-
-<!-- RESERVED sqlcipher: merge the entry for net.zetetic:sqlcipher-android here -->
-- `net.zetetic:sqlcipher-android`: Entry and notice file are added together with the dependency (database encryption work).
 
 ## Not third-party, but not settled either
 

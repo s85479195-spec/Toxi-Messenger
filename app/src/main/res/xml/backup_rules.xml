@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Toxi contributors
+SPDX-License-Identifier: GPL-3.0-only
+
+Android 11 and earlier. android:allowBackup="false" already keeps all of the
+app's data out of backups there; this says the same for the message database
+in the terms of those versions, should allowBackup ever change. The reason is
+in data_extraction_rules.xml.
+-->
+<full-backup-content>
+    <exclude domain="database" path="." />
+</full-backup-content>
