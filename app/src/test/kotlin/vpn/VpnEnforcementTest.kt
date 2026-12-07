@@ -28,12 +28,17 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assume.assumeTrue
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
+
+private const val TIMEOUT_MS = 10_000L
 
 /**
  * "Tox only through a VPN" on real toxcore: the start, the loss and the return of the VPN, the
@@ -257,6 +262,25 @@ class VpnEnforcementTest {
         assertTrue(graph.tox.started)
         assertFalse(network.offline)
         assertFalse(network.localDiscoveryEnabled)
+    }
+
+    @Test
+    fun `stopping Tox right after its start leaves nothing that calls into the killed instance`() {
+        graph.vpnPolicy.setVpnOnly(true)
+        graph.vpnGuard.state.value = VpnState.NoVpn
+        // The database is held, so the start-up work that runs beside Tox waits until Tox is stopped again,
+        // as it can on a slow device.
+        graph.db.beginTransaction()
+        try {
+            start()
+            runBlocking { graph.tox.stop().join() }
+            assertFalse(graph.tox.started)
+            graph.db.setTransactionSuccessful()
+        } finally {
+            graph.db.endTransaction()
+        }
+        runBlocking { withTimeout(TIMEOUT_MS) { graph.scope.coroutineContext.job.children.toList().joinAll() } }
+        assertEquals(emptyList(), graph.failures.toList())
     }
 
     @Test

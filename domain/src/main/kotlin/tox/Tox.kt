@@ -141,12 +141,17 @@ open class Tox @Inject constructor(
         startLoops()
     }
 
-    private fun loadContacts() = scope.launch {
-        contactRepository.resetTransientData()
+    // The friend list is read here, from the instance that was just made: by the time the coroutine
+    // gets to it, stop() or switchNetwork() may have killed that instance.
+    private fun loadContacts(): Job {
+        val contacts = tox.getContacts()
+        return scope.launch {
+            contactRepository.resetTransientData()
 
-        for ((publicKey, _) in tox.getContacts()) {
-            if (!contactRepository.exists(publicKey.string())) {
-                contactRepository.add(Contact(publicKey.string()))
+            for ((publicKey, _) in contacts) {
+                if (!contactRepository.exists(publicKey.string())) {
+                    contactRepository.add(Contact(publicKey.string()))
+                }
             }
         }
     }
@@ -190,7 +195,8 @@ open class Tox @Inject constructor(
     private fun startLoops() {
         loadContacts()
         if (network.offline) {
-            scope.launch { userRepository.updateConnection(publicKey.string(), ConnectionStatus.None) }
+            val self = publicKey.string()
+            scope.launch { userRepository.updateConnection(self, ConnectionStatus.None) }
             return
         }
         // Set here and not in the loops, so that stopping right after starting waits for them.
