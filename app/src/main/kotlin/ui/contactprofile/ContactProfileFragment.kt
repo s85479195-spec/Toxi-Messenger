@@ -1,56 +1,118 @@
 // SPDX-FileCopyrightText: 2019-2025 Robin Lindén <dev@robinlinden.eu>
 // SPDX-FileCopyrightText: 2021-2022 aTox contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
 package im.toxi.app.ui.contactprofile
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.os.Build
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePadding
+import android.view.ViewGroup
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.core.content.getSystemService
+import androidx.core.os.bundleOf
+import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.lifecycleScope
+import androidx.navigation.fragment.findNavController
+import androidx.navigation.navOptions
 import im.toxi.app.R
-import im.toxi.app.databinding.FragmentContactProfileBinding
 import im.toxi.app.requireStringArg
-import im.toxi.app.ui.BaseFragment
 import im.toxi.app.ui.chat.CONTACT_PUBLIC_KEY
+import im.toxi.app.ui.design.composeScreen
+import im.toxi.app.ui.design.rememberAvatarPicture
 import im.toxi.app.vmFactory
 import im.toxi.core.vo.ConnectionStatus
+import im.toxi.core.vo.Contact
 import im.toxi.core.vo.PublicKey
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 
-class ContactProfileFragment : BaseFragment<FragmentContactProfileBinding>(FragmentContactProfileBinding::inflate) {
+class ContactProfileFragment : Fragment() {
     private val viewModel: ContactProfileViewModel by viewModels { vmFactory }
+    private val snackbar = SnackbarHostState()
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) = binding.run {
-        ViewCompat.setOnApplyWindowInsetsListener(view) { _, compat ->
-            val insets = compat.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
-            appBar.updatePadding(left = insets.left, right = insets.right)
-            content.updatePadding(left = insets.left, right = insets.right)
-            compat
-        }
-
-        toolbar.setNavigationIcon(R.drawable.ic_back)
-        toolbar.setNavigationOnClickListener {
-            requireActivity().onBackPressedDispatcher.onBackPressed()
-        }
-
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         viewModel.publicKey = PublicKey(requireStringArg(CONTACT_PUBLIC_KEY))
-        viewModel.contact.observe(viewLifecycleOwner) { contact ->
-            contact.name = contact.name.ifEmpty { getString(R.string.contact_default_name) }
+        return composeScreen {
+            // Restored before the profile was unlocked: onViewCreated leaves the screen.
+            if (!viewModel.isToxRunning()) return@composeScreen
 
-            headerMainText.text = contact.name
-            avatarImageView.setFrom(contact)
-
-            contactPublicKey.text = contact.publicKey
-            contactName.text = contact.name
-            contactStatusMessage.text = contact.statusMessage
-            contactConnectionStatus.text = when (contact.connectionStatus) {
-                ConnectionStatus.None -> getText(R.string.toxi_offline)
-                ConnectionStatus.TCP -> getText(R.string.toxi_connected_with_tcp)
-                ConnectionStatus.UDP -> getText(R.string.toxi_connected_with_udp)
+            // The contact and whether Toxi itself is connected; null until both were read.
+            val loaded by produceState<Pair<Contact?, Boolean>?>(null) {
+                combine(viewModel.contact, viewModel.self) { contact, self ->
+                    // Until the own profile is known, nothing is claimed about the connection.
+                    contact to (self == null || self.connectionStatus != ConnectionStatus.None)
+                }.collect { value = it }
             }
+            val contact = loaded?.first
+            val picture = rememberAvatarPicture(contact?.avatarUri.orEmpty())
+            ContactProfileScreen(
+                state = when {
+                    loaded == null -> ContactProfileState.Loading
+
+                    contact == null -> ContactProfileState.NotFound
+
+                    else -> ContactProfileState.Found(
+                        name = contact.name,
+                        statusMessage = contact.statusMessage,
+                        status = contact.status,
+                        connection = contact.connectionStatus,
+                        publicKey = contact.publicKey,
+                        picture = picture,
+                        selfConnected = loaded?.second != false,
+                    )
+                },
+                onBack = { requireActivity().onBackPressedDispatcher.onBackPressed() },
+                onMessage = ::openChat,
+                onCopyKey = ::copyKey,
+                onDelete = ::delete,
+                snackbarState = snackbar,
+            )
         }
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        // The contact list asks for the password and starts Tox.
+        if (!viewModel.isToxRunning()) findNavController().popBackStack(R.id.contactListFragment, false)
+    }
+
+    private fun openChat() {
+        val navigation = findNavController()
+        // Opened from the chat: that chat is one step back.
+        if (navigation.previousBackStackEntry?.destination?.id == R.id.chatFragment) {
+            navigation.popBackStack()
+        } else {
+            navigation.navigate(
+                R.id.chatFragment,
+                bundleOf(CONTACT_PUBLIC_KEY to viewModel.publicKey.string()),
+                navOptions { popUpTo(R.id.contactListFragment) },
+            )
+        }
+    }
+
+    private fun copyKey() {
+        val clipboard = requireContext().getSystemService<ClipboardManager>() ?: return
+        clipboard.setPrimaryClip(
+            ClipData.newPlainText(getText(R.string.profiles_public_key), viewModel.publicKey.string()),
+        )
+        // From Android 13 the system itself shows what was copied.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            val text = getString(R.string.copied)
+            viewLifecycleOwner.lifecycleScope.launch { snackbar.showSnackbar(text) }
+        }
+    }
+
+    private fun delete() {
+        viewModel.deleteContact()
+        // Neither this profile nor a chat with the contact below it has anything left to show.
+        findNavController().popBackStack(R.id.contactListFragment, false)
     }
 }
