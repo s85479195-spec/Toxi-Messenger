@@ -13,6 +13,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
+import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.app.ui.RecordingTox
 import im.toxi.app.ui.TestGraph
@@ -126,8 +127,8 @@ class OutgoingFilesTest {
 
     @AfterTest
     fun tearDown() {
-        collecting.cancel()
-        graph.close()
+        // The rows are put together by flows that live in the view model's scope, not in the collector's.
+        graph.close(collecting, vm.viewModelScope.coroutineContext.job)
     }
 
     // --- Files ---
