@@ -14,5 +14,6 @@
     <string name="home_request_hint">Eine Tox-Freundschaftsanfrage enthält nur den öffentlichen Schlüssel des Absenders und eine Nachricht. Nimm sie an, wenn du weißt, von wem sie kommt.</string>
     <string name="home_unlock_failed">Das Profil konnte nicht geöffnet werden (%1$s).</string>
     <string name="home_scan_qr">QR-Code scannen</string>
+    <string name="home_add_contact_refused">Tox hat diesen Kontakt nicht angenommen (%1$s).</string>
     <string name="home_tox_id_hint">76 Zeichen oder ein tox:-Link</string>
 </resources>

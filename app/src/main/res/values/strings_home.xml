@@ -15,5 +15,7 @@
     <!-- The password was right, but Tox did not start. %1$s is the reason as Tox names it. -->
     <string name="home_unlock_failed">The profile could not be opened (%1$s).</string>
     <string name="home_scan_qr">Scan QR code</string>
+    <!-- Adding a contact failed inside Tox. %1$s is the reason as Tox names it. -->
+    <string name="home_add_contact_refused">Tox did not accept this contact (%1$s).</string>
     <string name="home_tox_id_hint">76 characters, or a tox: link</string>
 </resources>

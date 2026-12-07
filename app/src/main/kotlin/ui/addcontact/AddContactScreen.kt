@@ -25,6 +25,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import im.toxi.app.R
+import im.toxi.app.ui.design.Banner
+import im.toxi.app.ui.design.BannerTone
 import im.toxi.app.ui.design.PrimaryButton
 import im.toxi.app.ui.design.SecondaryButton
 import im.toxi.app.ui.design.ToxiIcons
@@ -91,7 +93,8 @@ private val ToxIdInput = InputTransformation {
 /**
  * Sends a friend request to a Tox ID. [onScan] starts the QR scanner and
  * is null on devices without a camera. [onAdd] gets a Tox ID that passed
- * every check and a message that is not empty.
+ * every check and a message that is not empty. While [adding], nothing
+ * more can be added; [addError] says why Tox did not take the contact.
  */
 @Composable
 fun AddContactScreen(
@@ -102,6 +105,8 @@ fun AddContactScreen(
     onScan: (() -> Unit)?,
     onAdd: (toxId: String, message: String) -> Unit,
     onBack: () -> Unit,
+    adding: Boolean = false,
+    addError: String? = null,
 ) {
     val id = toxId.text.toString()
     val problem = toxIdProblem(id, ownPublicKey, contactKeys)
@@ -151,11 +156,12 @@ fun AddContactScreen(
                     inputTransformation = maxUtf8Bytes(MAX_FRIEND_REQUEST_BYTES),
                     lineLimits = TextFieldLineLimits.MultiLine(3, 5),
                 )
+                if (addError != null) Banner(addError, tone = BannerTone.Error)
                 PrimaryButton(
                     stringResource(R.string.add),
                     onClick = { onAdd(id, message.text.toString()) },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = problem == null && !messageEmpty,
+                    enabled = problem == null && !messageEmpty && !adding,
                     icon = ToxiIcons.UserPlus,
                 )
             }

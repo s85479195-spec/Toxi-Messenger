@@ -4,6 +4,8 @@
 
 package im.toxi.domain.feature
 
+import android.util.Log
+import im.tox.tox4j.core.exceptions.ToxFriendAddException
 import im.toxi.core.repository.ContactRepository
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.PublicKey
@@ -12,8 +14,19 @@ import im.toxi.domain.tox.ToxID
 import java.util.Date
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+
+private const val TAG = "ContactManager"
+
+/** How [ContactManager.add] ended. */
+sealed interface AddContactResult {
+    data object Added : AddContactResult
+
+    /** Tox did not take the contact; [reason] is the error as Tox names it. Nothing was stored. */
+    data class Refused(val reason: String) : AddContactResult
+}
 
 class ContactManager @Inject constructor(
     private val scope: CoroutineScope,
@@ -24,12 +37,22 @@ class ContactManager @Inject constructor(
     fun get(publicKey: PublicKey): Flow<Contact?> = contactRepository.get(publicKey.string())
     fun getAll() = contactRepository.getAll()
 
-    fun add(toxID: ToxID, message: String) = scope.launch {
+    /**
+     * Adds the contact to Tox, which sends the friend request once it finds the contact, and stores
+     * it. Runs in the app's scope: a caller that goes away does not leave the contact half added.
+     */
+    suspend fun add(toxID: ToxID, message: String): AddContactResult = scope.async {
         val publicKeyTxt = toxID.toPublicKey().string()
-        tox.addContact(toxID, message)
+        try {
+            tox.addContact(toxID, message)
+        } catch (e: ToxFriendAddException) {
+            Log.e(TAG, "Tox refused to add ${toxID.toPublicKey().fingerprint()}: $e")
+            return@async AddContactResult.Refused(e.code.name)
+        }
         contactRepository.add(Contact(publicKeyTxt))
         contactRepository.setLastMessage(publicKeyTxt, Date().time)
-    }
+        AddContactResult.Added
+    }.await()
 
     fun delete(publicKey: PublicKey) = scope.launch {
         tox.deleteContact(publicKey)
