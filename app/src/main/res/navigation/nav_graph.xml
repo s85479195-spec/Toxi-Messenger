@@ -57,6 +57,12 @@
                 app:exitAnim="@anim/fade_out"
                 app:popEnterAnim="@anim/fade_in"
                 app:popExitAnim="@anim/slide_out_right"/>
+        <action android:id="@+id/action_contactListFragment_to_vpnFragment"
+                app:destination="@id/vpnFragment"
+                app:enterAnim="@anim/slide_in_right"
+                app:exitAnim="@anim/fade_out"
+                app:popEnterAnim="@anim/fade_in"
+                app:popExitAnim="@anim/slide_out_right"/>
         <action
                 android:id="@+id/action_contactListFragment_to_userProfileFragment"
                 app:destination="@id/userProfileFragment"
@@ -108,7 +114,17 @@
                 app:exitAnim="@anim/fade_out"
                 app:popEnterAnim="@anim/fade_in"
                 app:popExitAnim="@anim/slide_out_right"/>
+        <action android:id="@+id/action_settingsFragment_to_vpnFragment"
+                app:destination="@id/vpnFragment"
+                app:enterAnim="@anim/slide_in_right"
+                app:exitAnim="@anim/fade_out"
+                app:popEnterAnim="@anim/fade_in"
+                app:popExitAnim="@anim/slide_out_right"/>
     </fragment>
+
+    <fragment android:id="@+id/vpnFragment"
+            android:name="im.toxi.app.ui.vpn.VpnFragment"
+            android:label="VpnFragment"/>
 
     <fragment android:id="@+id/licensesFragment"
             android:name="im.toxi.app.ui.licenses.LicensesFragment"

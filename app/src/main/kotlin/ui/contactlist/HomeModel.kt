@@ -62,7 +62,13 @@ data class HomeState(
     val chats: List<ChatRow> = emptyList(),
     /** Text another app shared with Toxi and that waits for a contact to be picked. */
     val share: String? = null,
+    /** Set while "Tox only through a VPN" keeps Tox off the network. */
+    val vpnPause: VpnPause? = null,
 )
+
+/** [canConnect]: OpenVPN for Android is installed and a profile is chosen, so Toxi can ask it to connect. */
+@Immutable
+data class VpnPause(val canConnect: Boolean)
 
 fun presenceOf(status: UserStatus, connection: ConnectionStatus): Presence = when {
     connection == ConnectionStatus.None -> Presence.Offline

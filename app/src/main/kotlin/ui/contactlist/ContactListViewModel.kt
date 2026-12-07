@@ -16,6 +16,9 @@ import androidx.lifecycle.asLiveData
 import im.toxi.app.R
 import im.toxi.app.settings.Settings
 import im.toxi.app.tox.ToxStarter
+import im.toxi.app.vpn.OpenVpnController
+import im.toxi.app.vpn.OpenVpnResult
+import im.toxi.app.vpn.VpnPolicy
 import im.toxi.app.ui.NotificationHelper
 import im.toxi.core.repository.FriendRequestRepository
 import im.toxi.core.vo.Contact
@@ -40,6 +43,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -58,6 +62,8 @@ class ContactListViewModel @Inject constructor(
     private val tox: Tox,
     private val toxStarter: ToxStarter,
     private val settings: Settings,
+    private val vpnPolicy: VpnPolicy,
+    private val openVpn: OpenVpnController,
     userManager: UserManager,
 ) : ViewModel() {
     val publicKey by lazy { tox.publicKey }
@@ -67,6 +73,20 @@ class ContactListViewModel @Inject constructor(
     val friendRequests: LiveData<List<FriendRequest>> = friendRequestManager.getAll().asLiveData()
 
     fun isToxRunning() = tox.started
+
+    /** Set while "Tox only through a VPN" keeps Tox off the network. */
+    val vpnPause: LiveData<VpnPause?> = vpnPolicy.paused.map { paused ->
+        if (paused) VpnPause(canConnect = settings.openVpnProfile != null && openVpn.isInstalled()) else null
+    }.asLiveData()
+
+    /**
+     * Asks OpenVPN for Android to connect the chosen profile. False if it did not take the request:
+     * the VPN settings then show what is in the way.
+     */
+    suspend fun connectVpn(): Boolean {
+        val profile = settings.openVpnProfile ?: return false
+        return openVpn.connect(profile.first) is OpenVpnResult.Ok
+    }
     fun tryLoadTox(password: String?): ToxSaveStatus = toxStarter.tryLoadTox(password)
     fun quitTox() = toxStarter.stopTox()
 

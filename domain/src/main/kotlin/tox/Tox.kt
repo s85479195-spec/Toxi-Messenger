@@ -28,10 +28,12 @@ import kotlin.collections.forEach as kForEach
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 private const val TAG = "Tox"
 private const val SLOW_ITERATION_LIMIT_MS = 10
@@ -212,21 +214,24 @@ open class Tox @Inject constructor(
      * If the new instance cannot be made (toxcore reports a bad proxy, for example), the old one is
      * put back to what it was doing and the exception is thrown.
      */
-    suspend fun switchNetwork(options: SaveOptions) = lifecycleMutex.withLock {
-        if (!started) return@withLock
-        stopLoops()
-        val old = tox
-        val replacement = try {
-            ToxWrapper(listener, avListener, options.copy(saveData = saveMutex.withLock { old.getSaveData() }))
-        } catch (e: ToxNewException) {
+    suspend fun switchNetwork(options: SaveOptions) = withContext(NonCancellable) {
+        // Not to be left half done: a cancelled switch would leave an instance that nothing iterates.
+        lifecycleMutex.withLock {
+            if (!started) return@withLock
+            stopLoops()
+            val old = tox
+            val replacement = try {
+                ToxWrapper(listener, avListener, options.copy(saveData = saveMutex.withLock { old.getSaveData() }))
+            } catch (e: ToxNewException) {
+                startLoops()
+                throw e
+            }
+            saveMutex.withLock { tox = replacement }
+            old.stop()
+            network = options.copy(saveData = null)
+            isBootstrapNeeded = true
             startLoops()
-            throw e
         }
-        saveMutex.withLock { tox = replacement }
-        old.stop()
-        network = options.copy(saveData = null)
-        isBootstrapNeeded = true
-        startLoops()
     }
 
     /** Ends the instance: the loops stop, the profile is written, toxcore is killed. Does nothing twice. */

@@ -51,3 +51,8 @@
 *.bks binary
 *.db binary
 *.sqlite binary
+
+# Unchanged copies from OpenVPN for Android (remoteExample), kept byte for byte, CRLF included.
+app/src/main/aidl/de/blinkt/openvpn/api/* -text
+app/src/main/java/de/blinkt/openvpn/api/* -text
+third_party/notices/ics-openvpn-remoteExample-LICENSE.txt -text

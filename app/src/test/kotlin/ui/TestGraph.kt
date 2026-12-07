@@ -11,6 +11,9 @@ import com.squareup.picasso.Picasso
 import im.toxi.app.settings.Settings
 import im.toxi.app.tox.EventListenerCallbacks
 import im.toxi.app.tox.ToxStarter
+import im.toxi.app.vpn.FakeVpnGuard
+import im.toxi.app.vpn.VpnEnforcer
+import im.toxi.app.vpn.VpnPolicy
 import im.toxi.core.db.Database
 import im.toxi.core.repository.ContactRepository
 import im.toxi.core.repository.FileTransferRepository
@@ -156,6 +159,9 @@ class TestGraph {
     )
     val metadataScrubber = MetadataScrubber(context)
     val notificationHelper = NotificationHelper(context)
+    val vpnGuard = FakeVpnGuard()
+    val vpnPolicy = VpnPolicy(settings, vpnGuard)
+    val vpnEnforcer = VpnEnforcer(tox, vpnPolicy, fileTransferManager, callManager)
     val toxStarter = ToxStarter(
         fileTransferManager,
         saveManager,
@@ -177,7 +183,7 @@ class TestGraph {
         ToxEventListener(),
         ToxAvEventListener(),
         context,
-        settings,
+        vpnPolicy,
     )
 
     /**

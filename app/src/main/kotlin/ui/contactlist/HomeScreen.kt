@@ -111,6 +111,9 @@ class HomeActions(
     val onSettings: () -> Unit = {},
     val onExport: () -> Unit = {},
     val onQuit: () -> Unit = {},
+    /** Asks OpenVPN for Android to connect the chosen profile. */
+    val onVpnConnect: () -> Unit = {},
+    val onVpnSettings: () -> Unit = {},
 )
 
 /**
@@ -163,7 +166,19 @@ fun HomeScreen(state: HomeState, actions: HomeActions, confirmQuit: Boolean = tr
             contentWindowInsets = WindowInsets.safeDrawing,
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
-                if (state.self?.connected == false) {
+                if (state.vpnPause != null) {
+                    // Says why there is no connection, instead of "Toxi keeps trying", which it does not.
+                    Banner(
+                        stringResource(R.string.vpn_paused),
+                        tone = BannerTone.Warning,
+                        icon = ToxiIcons.Pause,
+                        action = if (state.vpnPause.canConnect) {
+                            stringResource(R.string.vpn_paused_connect) to actions.onVpnConnect
+                        } else {
+                            stringResource(R.string.vpn_paused_settings) to actions.onVpnSettings
+                        },
+                    )
+                } else if (state.self?.connected == false) {
                     Banner(
                         stringResource(R.string.home_not_connected),
                         tone = BannerTone.Warning,

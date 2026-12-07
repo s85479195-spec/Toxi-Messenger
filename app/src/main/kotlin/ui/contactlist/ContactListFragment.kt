@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.os.bundleOf
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import im.toxi.app.R
 import im.toxi.app.hasPermission
@@ -40,6 +41,7 @@ import im.toxi.core.vo.FriendRequest
 import im.toxi.core.vo.PublicKey
 import im.toxi.domain.tox.ToxID
 import im.toxi.domain.tox.ToxSaveStatus
+import kotlinx.coroutines.launch
 
 const val ARG_ADD_CONTACT = "add_contact"
 const val ARG_SHARE = "share"
@@ -198,6 +200,7 @@ class ContactListFragment : Fragment() {
         val user by viewModel.user.observeAsState()
         val contacts by viewModel.contacts.observeAsState()
         val requests by viewModel.friendRequests.observeAsState()
+        val vpnPause by viewModel.vpnPause.observeAsState()
         val defaultName = stringResource(R.string.contact_default_name)
         val chats = remember(contacts, defaultName) { chatRows(contacts.orEmpty(), defaultName) }
         val requestRows = remember(requests) { requests.orEmpty().map { it.toRow() } }
@@ -209,6 +212,7 @@ class ContactListFragment : Fragment() {
                 requests = requestRows,
                 chats = chats,
                 share = share,
+                vpnPause = vpnPause,
             ),
             actions = remember { homeActions() },
             confirmQuit = viewModel.quittingNeedsConfirmation(),
@@ -249,7 +253,18 @@ class ContactListFragment : Fragment() {
             viewModel.quitTox()
             activity?.finishAffinity()
         },
+        onVpnConnect = {
+            viewLifecycleOwner.lifecycleScope.launch { if (!viewModel.connectVpn()) openVpnSettings() }
+        },
+        onVpnSettings = ::openVpnSettings,
     )
+
+    private fun openVpnSettings() {
+        val nav = findNavController()
+        if (nav.currentDestination?.id == R.id.contactListFragment) {
+            nav.navigate(R.id.action_contactListFragment_to_vpnFragment)
+        }
+    }
 
     private fun dropShare() {
         arguments?.remove(ARG_SHARE)

@@ -56,6 +56,8 @@ android {
         }
     }
     buildFeatures {
+        // The remote-control interface of OpenVPN for Android (src/main/aidl).
+        aidl = true
         buildConfig = true
         compose = true
         viewBinding = true

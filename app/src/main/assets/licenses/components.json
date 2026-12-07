@@ -242,6 +242,22 @@
       "note": "Seven icons: attach_file, arrow_back, call, call_end, not_interested, qr_code, send."
     },
     {
+      "id": "ics-openvpn-remote-api",
+      "name": "OpenVPN for Android, remote-control interface (AIDL files and APIVpnProfile of the remoteExample module)",
+      "version": "0.7.69 (commit 406ca60e28a6a927064539c32f97a0b6839f8d3f)",
+      "license": "Apache-2.0",
+      "copyright": [
+        "2012-2016 Arne Schwabe"
+      ],
+      "url": "https://github.com/schwabe/ics-openvpn/tree/master/remoteExample",
+      "part": "library",
+      "texts": [
+        "third_party/notices/ics-openvpn-remoteExample-LICENSE.txt",
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "note": "Four unchanged files that describe the interface of the separately installed app; no code of OpenVPN or of OpenVPN for Android itself is part of Toxi."
+    },
+    {
       "id": "androidx-activity",
       "name": "AndroidX Activity",
       "version": "1.13.0",
