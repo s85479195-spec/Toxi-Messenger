@@ -145,6 +145,12 @@ class AddContactScreenTest {
     }
 
     @Test
+    fun `a link is recognized however its scheme is written`() {
+        assertEquals(TOX_ID, normalizeToxId("Tox:" + TOX_ID.lowercase()))
+        assertEquals(TOX_ID, normalizeToxId("tox:$TOX_ID"))
+    }
+
+    @Test
     fun `an empty message blocks adding`() {
         show(toxId = TOX_ID, message = "")
         rule.onNodeWithText("Write something to send first").assertIsDisplayed()

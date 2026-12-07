@@ -60,8 +60,7 @@ sealed interface ToxIdProblem {
  * case would never be matched). Other characters stay, so that a mistake
  * remains visible.
  */
-fun normalizeToxId(input: String): String =
-    input.filterNot { it.isWhitespace() }.removePrefix("tox:").removePrefix("TOX:").uppercase()
+fun normalizeToxId(input: String): String = input.filterNot { it.isWhitespace() }.uppercase().removePrefix("TOX:")
 
 /**
  * Checks a normalized Tox ID. [ownPublicKey] and [contactKeys] are public
