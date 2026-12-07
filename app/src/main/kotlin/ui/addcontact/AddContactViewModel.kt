@@ -1,9 +1,12 @@
 // SPDX-FileCopyrightText: 2019-2022 aTox contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
 package im.toxi.app.ui.addcontact
 
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
@@ -32,6 +35,19 @@ class AddContactViewModel @Inject constructor(
 ) : ViewModel() {
     val toxId by lazy { tox.toxId }
     val contacts: LiveData<List<Contact>> = contactManager.getAll().asLiveData()
+
+    /** What is typed into the form; kept here so that it survives a rotation and a trip to the QR scanner. */
+    val toxIdField = TextFieldState()
+    val messageField = TextFieldState()
+    private var prefilled = false
+
+    /** Sets the form's first content, once. */
+    fun prefill(toxId: String, message: String) {
+        if (prefilled) return
+        prefilled = true
+        toxIdField.setTextAndPlaceCursorAtEnd(toxId)
+        messageField.setTextAndPlaceCursorAtEnd(message)
+    }
 
     fun isToxRunning() = tox.started
     fun tryLoadTox(): Boolean = toxStarter.tryLoadTox(null) == ToxSaveStatus.Ok
