@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Strings of the chat screen (ui/chat). -->
+    <!-- Spoken for the button that opens the menu with "Export history" and "Clear history". -->
+    <string name="chat_more_options">More options</string>
+    <!-- Spoken as what tapping the contact's name in the top bar does. -->
+    <string name="chat_open_profile">Open profile</string>
+    <string name="chat_empty_title">No messages yet</string>
+    <!-- %1$s is the contact's name. -->
+    <string name="chat_empty_body">Write %1$s a first message below.</string>
+    <!-- Spoken before a message the user wrote, to tell it from the contact's. -->
+    <string name="chat_from_you">You</string>
+    <!-- A file the contact offers; it can be accepted or rejected. -->
+    <string name="chat_transfer_offered">Incoming file</string>
+    <!-- A file offered to the contact (%1$s) who has not accepted it yet. -->
+    <string name="chat_transfer_waiting">Waiting for %1$s to accept</string>
+    <!-- Progress of a file transfer, e.g. "1.2 MB of 4 MB". -->
+    <string name="chat_transfer_progress">%1$s of %2$s</string>
+    <!-- The message of a file transfer whose details are no longer stored. -->
+    <string name="chat_transfer_missing">The details of this transfer are gone</string>
+    <!-- Opens a received file in another app. -->
+    <string name="chat_transfer_open">Open</string>
+    <string name="chat_jump_to_newest">Jump to the newest message</string>
+</resources>

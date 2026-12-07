@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_more_options">Weitere Optionen</string>
+    <string name="chat_open_profile">Profil öffnen</string>
+    <string name="chat_empty_title">Noch keine Nachrichten</string>
+    <string name="chat_empty_body">Schreib %1$s unten eine erste Nachricht.</string>
+    <string name="chat_from_you">Du</string>
+    <string name="chat_transfer_offered">Eingehende Datei</string>
+    <string name="chat_transfer_waiting">Wartet darauf, dass %1$s annimmt</string>
+    <string name="chat_transfer_progress">%1$s von %2$s</string>
+    <string name="chat_transfer_missing">Die Angaben zu dieser Übertragung sind nicht mehr vorhanden</string>
+    <string name="chat_transfer_open">Öffnen</string>
+    <string name="chat_jump_to_newest">Zur neuesten Nachricht springen</string>
+</resources>
