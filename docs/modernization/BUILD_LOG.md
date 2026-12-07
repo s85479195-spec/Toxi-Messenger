@@ -1015,6 +1015,15 @@ Schirm, rechts-nach-links, Prüfdialog); `HomeScreenTest` (+2, Banner, Lage des 
 dunkel, RTL, ohne OpenVPN for Android), `vpn-screen-small-font2.jpg` (320 dp, Schrift ×2, in drei Spalten
 geschnitten), `review-and-home-banner.jpg` (Prüfdialog, Banner hell/dunkel/×2-RTL).
 
+**Stand auf `main` nach dem Zusammenführen (Merge `b3294f61` + Korrektur `eb7b150f`):** Der erste ungecachte
+Build nach dem Merge war bei den Unit-Tests grün, scheiterte aber an `:app:kspDebugAndroidTestKotlin`: Die eigene
+Dagger-Komponente des instrumentierten `IntegrationTest` kannte `VpnGuard` und `OpenVpnController` nicht (T4 hatte
+sie nur in `AppModule` eingetragen). Nach der Ergänzung im `TestModule`:
+`./gradlew build assembleDebugAndroidTest --no-build-cache --rerun-tasks` → BUILD SUCCESSFUL (13 min 30 s,
+523 Tasks ausgeführt); Unit-Tests **592/592** (app 430, core 80, domain 82, 0 übersprungen); Lint 0 Fehler,
+13 Warnungen; Release-APK (unsigniert) 16 384 449 Bytes, Test-APK 1 182 397 Bytes; ktlint sauber; `reuse lint`
+konform. Instrumentierte Tests weiterhin nur kompiliert, **nicht ausgeführt** (kein Emulator).
+
 **Offen / nicht verifiziert:**
 - **Kein Lauf auf Gerät oder Emulator.** Die AIDL-Bindung an das echte „OpenVPN for Android“ ist **NICHT
   GELAUFEN**, nur gegen einen Stand-in im Robolectric-Prozess. Ungeprüft: Zustimmungsdialog, VPN-Rückfrage von
