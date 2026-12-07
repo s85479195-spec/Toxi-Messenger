@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Toxi contributors
+
+SPDX-License-Identifier: GPL-3.0-only
+
+The parent of AppTheme: the AppCompat theme, plus the attributes that Theme.SplashScreen sets and AppCompat
+leaves unset, set to @null ("not set") here. MainActivity starts in the start screen's theme
+(values/splash.xml) and applies AppTheme over it; without these, the start screen's values would stay in
+the app's window and views (the window's display cutout mode, the colour of the navigation buttons,
+"opaque" for every layer-list drawable, ...). With them the app looks as if there had been no start
+screen. ui/splash/StartScreenTest compares every attribute of the two.
+-->
+<resources>
+    <style name="Base.Platform.AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:fitsSystemWindows">@null</item>
+        <item name="android:opacity">@null</item>
+    </style>
+
+    <style name="Platform.AppTheme" parent="Base.Platform.AppTheme" />
+</resources>
