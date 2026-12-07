@@ -138,8 +138,9 @@ dependencies {
     androidTestImplementation(kotlin("test-junit"))
     androidTestImplementation(libs.test.rules)
     androidTestImplementation(libs.test.runner)
-    androidTestImplementation(libs.test.espresso.core)
-    androidTestImplementation(libs.test.espresso.contrib)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.test.core)
     androidTestImplementation(libs.test.junit.ext)
     kspAndroidTest(libs.google.dagger.compiler)
 

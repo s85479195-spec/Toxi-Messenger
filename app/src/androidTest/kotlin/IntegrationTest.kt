@@ -4,27 +4,25 @@
 
 package im.toxi.app
 
-import android.app.Activity
 import android.content.Context
 import android.os.Build
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.room.Room
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
-import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
-import androidx.test.espresso.action.ViewActions.typeText
-import androidx.test.espresso.assertion.ViewAssertions.matches
-import androidx.test.espresso.contrib.DrawerActions
-import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
-import androidx.test.espresso.matcher.ViewMatchers.withId
-import androidx.test.espresso.matcher.ViewMatchers.withText
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.rule.ActivityTestRule
 import dagger.BindsInstance
 import dagger.Component
 import dagger.Module
 import dagger.Provides
+import im.toxi.app.db.DatabaseProtection
 import im.toxi.app.db.DatabaseStartup
+import im.toxi.app.db.DatabaseStatus
+import im.toxi.app.db.PLAINTEXT_DATABASE
 import im.toxi.app.di.AndroidModule
 import im.toxi.app.di.AppComponent
 import im.toxi.app.di.DaoModule
@@ -35,18 +33,29 @@ import im.toxi.core.vo.PublicKey
 import im.toxi.domain.tox.BootstrapNodeRegistry
 import im.toxi.domain.tox.SaveManager
 import javax.inject.Singleton
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Rule
 import org.junit.runner.RunWith
 
-class InjectedActivityTestRule<T : Activity>(activityClass: Class<T>, private val listener: () -> Unit) :
-    ActivityTestRule<T>(activityClass, false, true) {
-    override fun beforeActivityLaunched() {
-        super.beforeActivityLaunched()
-        listener()
-    }
+private const val TIMEOUT_MS = 30_000L
+
+/**
+ * The database of this test is in memory (see [TestModule]); the start-up
+ * check of the real, encrypted one is not what is tested here, so it is
+ * answered with "ready" (EncryptedDatabaseTest in :core covers the real one).
+ */
+private object ReadyDatabaseStartup : DatabaseStartup {
+    private val ready = DatabaseStatus.Ready(PLAINTEXT_DATABASE, null, DatabaseProtection.NotEncrypted)
+    override val migrationPending = false
+    override val decided: DatabaseStatus = ready
+    override fun status(): DatabaseStatus = ready
+    override fun retry(): DatabaseStatus = ready
+    override fun continueUnencrypted(): DatabaseStatus = ready
+    override fun deleteUnreadable(): DatabaseStatus = ready
 }
 
 class FakeSaveManager : SaveManager {
@@ -92,31 +101,44 @@ interface TestComponent : AppComponent {
     }
 }
 
+/** The app from its first screen on, through the Compose screens, with real toxcore. */
 @RunWith(AndroidJUnit4::class)
 class IntegrationTest {
     @get:Rule
-    val activityRule = InjectedActivityTestRule(MainActivity::class.java) {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val app = instrumentation.targetContext.applicationContext as App
+    val rule = createEmptyComposeRule()
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val app = instrumentation.targetContext.applicationContext as App
+
+    @BeforeTest
+    fun setUp() {
+        app.databaseStartupOverride = ReadyDatabaseStartup
         app.componentOverride = DaggerTestComponent.factory().create(app)
-    }
-
-    @Test
-    fun profileCreationWorks() {
-        // ProfileFragment
-        onView(withId(R.id.username)).perform(typeText("mr robotto"), closeSoftKeyboard())
-        onView(withId(R.id.btnCreate)).perform(click())
-
-        if (Build.VERSION.SDK_INT >= 33) {
-            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(
+        // Otherwise the system's permission dialog covers the screen after the profile is created.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            instrumentation.uiAutomation.grantRuntimePermission(
                 BuildConfig.APPLICATION_ID,
                 android.Manifest.permission.POST_NOTIFICATIONS,
             )
         }
+    }
 
-        // ContactListFragment
-        onView(withId(R.id.drawerLayout)).perform(DrawerActions.open())
-        onView(withId(R.id.profileName)).check(matches(isDisplayed()))
-        onView(withId(R.id.profileName)).check(matches(withText("mr robotto")))
+    @AfterTest
+    fun tearDown() {
+        app.databaseStartupOverride = null
+    }
+
+    @Test
+    fun profileCreationWorks() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            // The first screen: no profile yet.
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodesWithText("Create").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithText("Name").performTextInput("mr robotto")
+            rule.onNodeWithText("Create").performClick()
+
+            // The home screen shows the new profile's name in its header.
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodesWithText("mr robotto").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithText("mr robotto").assertExists()
+        }
     }
 }
