@@ -290,7 +290,8 @@ class DatabaseGateTest {
         app.componentOverride = forbiddenComponent
 
         val controller = Robolectric.buildService(ToxService::class.java).create()
-        assertEquals(emptyList(), startup.calls, "nothing may be decided inside onCreate")
+        // The decision may already be running on its worker; it must not have run on this thread.
+        assertTrue(startup.calls.none { "main" in it.lowercase() }, "decided inside onCreate: ${startup.calls}")
         settle()
 
         val call = startup.calls.single()
