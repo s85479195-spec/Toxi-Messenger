@@ -46,8 +46,7 @@ class PushUrlReceiveTest {
     fun tearDown() = graph.close()
 
     private fun receive(vararg data: Byte) = listener.friendLosslessPacket(ToxFriendNumber(FRIEND), data, Unit)
-    private fun receive(url: String) =
-        receive(PUSH_URL_PACKET_ID.toByte(), *url.toByteArray(Charsets.UTF_8))
+    private fun receive(url: String) = receive(PUSH_URL_PACKET_ID.toByte(), *url.toByteArray(Charsets.UTF_8))
 
     private fun urls() = runBlocking { checkNotNull(graph.contactRepository.get(PK).first()) }
         .let { it.pushUrlOffered to it.pushUrlApproved }
