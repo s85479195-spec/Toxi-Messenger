@@ -67,8 +67,12 @@ class SettingsViewModel @Inject constructor(
     private val _committed = MutableLiveData<Boolean>().apply { value = false }
     val committed: LiveData<Boolean> get() = _committed
 
-    /** What the screen shows. Every setter below brings it up to date. */
-    var state by mutableStateOf(readState(ProxyStatus.Good))
+    /**
+     * What the screen shows. Everything is read once, here; after that each setter below changes the one
+     * value it is about, so that a key press in a text field costs no round of preference, package
+     * manager and toxcore calls on the main thread.
+     */
+    var state by mutableStateOf(readState())
         private set
 
     init {
@@ -77,11 +81,7 @@ class SettingsViewModel @Inject constructor(
         checkProxy()
     }
 
-    private fun readState(
-        proxyStatus: ProxyStatus = state.proxyStatus,
-        nodeImportError: NodeImportError? = null,
-        applying: Boolean = false,
-    ) = SettingsState(
+    private fun readState() = SettingsState(
         theme = getTheme(),
         accent = getAccent(),
         appIcon = getAppIcon(),
@@ -98,15 +98,8 @@ class SettingsViewModel @Inject constructor(
         proxyType = getProxyType(),
         proxyAddress = getProxyAddress(),
         proxyPort = getProxyPort(),
-        proxyStatus = proxyStatus,
         bootstrapNodeSource = getBootstrapNodeSource(),
-        nodeImportError = nodeImportError,
-        applying = applying,
     )
-
-    private fun refresh() {
-        state = readState(nodeImportError = state.nodeImportError, applying = state.applying)
-    }
 
     fun nospamAvailable(): Boolean = tox.started
     fun getNospam(): Int = tox.nospam
@@ -138,7 +131,7 @@ class SettingsViewModel @Inject constructor(
             2 -> AppCompatDelegate.MODE_NIGHT_YES
             else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
         }
-        refresh()
+        state = state.copy(theme = getTheme())
     }
 
     fun getAccent(): ToxiVariant = settings.accent
@@ -147,7 +140,7 @@ class SettingsViewModel @Inject constructor(
     fun setAccent(accent: ToxiVariant): Boolean {
         if (settings.accent == accent) return false
         settings.accent = accent
-        refresh()
+        state = state.copy(accent = accent)
         return true
     }
 
@@ -157,14 +150,14 @@ class SettingsViewModel @Inject constructor(
     fun setAppIcon(icon: ToxiVariant): Boolean {
         if (settings.appIcon == icon) return false
         settings.appIcon = icon
-        refresh()
+        state = state.copy(appIcon = icon)
         return true
     }
 
     fun getFtAutoAccept(): FtAutoAccept = settings.ftAutoAccept
     fun setFtAutoAccept(autoAccept: FtAutoAccept) {
         settings.ftAutoAccept = autoAccept
-        refresh()
+        state = state.copy(ftAutoAccept = autoAccept)
     }
 
     fun getUdpEnabled(): Boolean = settings.udpEnabled
@@ -172,37 +165,37 @@ class SettingsViewModel @Inject constructor(
         if (enabled == getUdpEnabled()) return
         settings.udpEnabled = enabled
         restartNeeded = true
-        refresh()
+        state = state.copy(udpEnabled = enabled)
     }
 
     fun getRunAtStartup(): Boolean = settings.runAtStartup
     fun setRunAtStartup(enabled: Boolean) {
         settings.runAtStartup = enabled
-        refresh()
+        state = state.copy(runAtStartup = enabled)
     }
 
     fun getAutoAwayEnabled() = settings.autoAwayEnabled
     fun setAutoAwayEnabled(enabled: Boolean) {
         settings.autoAwayEnabled = enabled
-        refresh()
+        state = state.copy(autoAwayEnabled = enabled)
     }
 
     fun getConfirmQuitting(): Boolean = settings.confirmQuitting
     fun setConfirmQuitting(enabled: Boolean) {
         settings.confirmQuitting = enabled
-        refresh()
+        state = state.copy(confirmQuitting = enabled)
     }
 
     fun getConfirmCalling(): Boolean = settings.confirmCalling
     fun setConfirmCalling(enabled: Boolean) {
         settings.confirmCalling = enabled
-        refresh()
+        state = state.copy(confirmCalling = enabled)
     }
 
     fun getAutoAwaySeconds() = settings.autoAwaySeconds
     fun setAutoAwaySeconds(seconds: Long) {
         settings.autoAwaySeconds = seconds
-        refresh()
+        state = state.copy(autoAwaySeconds = seconds)
     }
 
     fun commit() {
@@ -256,7 +249,7 @@ class SettingsViewModel @Inject constructor(
             restartNeeded = true
             // All traffic is meant to go through the proxy, so UDP is off (and locked) while one is set.
             if (type != ProxyType.None) setUdpEnabled(false)
-            refresh()
+            state = state.copy(proxyType = type)
             checkProxy()
         }
     }
@@ -268,7 +261,7 @@ class SettingsViewModel @Inject constructor(
             if (getProxyType() != ProxyType.None) {
                 restartNeeded = true
             }
-            refresh()
+            state = state.copy(proxyAddress = address)
             checkProxy()
         }
     }
@@ -280,7 +273,7 @@ class SettingsViewModel @Inject constructor(
             if (getProxyType() != ProxyType.None) {
                 restartNeeded = true
             }
-            refresh()
+            state = state.copy(proxyPort = port)
             checkProxy()
         }
     }
@@ -303,7 +296,7 @@ class SettingsViewModel @Inject constructor(
         settings.bootstrapNodeSource = source
         nodeRegistry.reset()
         restartNeeded = true
-        state = readState()
+        state = state.copy(bootstrapNodeSource = source, nodeImportError = null)
     }
 
     /**
@@ -358,6 +351,6 @@ class SettingsViewModel @Inject constructor(
     fun getDisableScreenshots(): Boolean = settings.disableScreenshots
     fun setDisableScreenshots(disable: Boolean) {
         settings.disableScreenshots = disable
-        refresh()
+        state = state.copy(disableScreenshots = disable)
     }
 }
