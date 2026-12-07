@@ -40,6 +40,9 @@ class VpnPolicy @Inject constructor(private val settings: Settings, private val 
     fun toxOptions(save: ByteArray? = null): SaveOptions =
         settings.toxOptions(save).underVpnRule(_vpnOnly.value, guard.state.value)
 
+    /** Whether the rule keeps Tox off the network right now. */
+    val isPaused: Boolean get() = _vpnOnly.value && guard.state.value != VpnState.VpnActive
+
     /** True while the rule keeps Tox off the network. */
     val paused: Flow<Boolean> =
         combine(_vpnOnly, guard.state) { only, vpn -> only && vpn != VpnState.VpnActive }.distinctUntilChanged()

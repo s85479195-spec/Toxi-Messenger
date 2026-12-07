@@ -14,6 +14,8 @@ import im.toxi.app.tox.ToxStarter
 import im.toxi.app.vpn.FakeVpnGuard
 import im.toxi.app.vpn.VpnEnforcer
 import im.toxi.app.vpn.VpnPolicy
+import im.toxi.app.wake.FriendWaker
+import im.toxi.app.wake.RecordingWakeTransport
 import im.toxi.core.db.Database
 import im.toxi.core.repository.ContactRepository
 import im.toxi.core.repository.FileTransferRepository
@@ -117,8 +119,9 @@ class RecordingTox(
 
 /**
  * The real classes behind the view models, wired by hand the way Dagger wires them in the app, over a
- * database in memory. Nothing is faked but the two interfaces at the edge: where profiles are written
- * ([saveManager]) and the bootstrap nodes (none, so that Tox stays off the network).
+ * database in memory. Nothing is faked but the interfaces at the edge: where profiles are written
+ * ([saveManager]), the bootstrap nodes (none, so that Tox stays off the network), the VPN ([vpnGuard])
+ * and the calls to push URLs ([wakeTransport]).
  *
  * What fails in a coroutine of the app's scope ends up in [failures] instead of ending the process.
  */
@@ -163,6 +166,10 @@ class TestGraph {
     val vpnGuard = FakeVpnGuard()
     val vpnPolicy = VpnPolicy(settings, vpnGuard)
     val vpnEnforcer = VpnEnforcer(tox, vpnPolicy, fileTransferManager, callManager)
+
+    /** Calls to push URLs are written down instead of sent; see [RecordingWakeTransport]. */
+    val wakeTransport = RecordingWakeTransport()
+    val friendWaker = FriendWaker(scope, contactRepository, settings, vpnPolicy, wakeTransport)
     val eventListenerCallbacks = EventListenerCallbacks(
         context,
         contactRepository,
