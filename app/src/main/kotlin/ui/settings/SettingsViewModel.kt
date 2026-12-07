@@ -36,6 +36,8 @@ import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -108,9 +110,21 @@ class SettingsViewModel @Inject constructor(
 
     fun nospamAvailable(): Boolean = tox.started
     fun getNospam(): Int = tox.nospam
+    private val _nospamSaved = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Emits each time a new NoSpam has been written to the profile on disk. */
+    val nospamSaved: SharedFlow<Unit> get() = _nospamSaved
+
+    /** Does nothing while Tox is not running or is being restarted by [commit]. */
     fun setNospam(value: Int) {
-        tox.nospam = value
-        refresh()
+        if (committing || !tox.started) return
+        val written = tox.changeNospam(value)
+        state = state.copy(nospam = value)
+        viewModelScope.launch {
+            written.join()
+            // A save that failed ends cancelled; then nothing is claimed.
+            if (!written.isCancelled) _nospamSaved.emit(Unit)
+        }
     }
 
     // The trickery here is because the values in the dropdown are 0, 1, 2 for auto, no, yes;

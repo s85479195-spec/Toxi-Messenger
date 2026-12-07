@@ -26,6 +26,7 @@ import javax.inject.Singleton
 import kotlin.collections.forEach as kForEach
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -44,9 +45,13 @@ class Tox @Inject constructor(
 ) {
     val toxId: ToxID get() = tox.getToxId()
     val publicKey: PublicKey by lazy { tox.getPublicKey() }
-    var nospam: Int
-        get() = tox.getNospam()
-        set(value) = tox.setNospam(value)
+    val nospam: Int get() = tox.getNospam()
+
+    /** Changes the NoSpam and writes the profile with it. The job ends when the profile is written. */
+    fun changeNospam(value: Int): Job {
+        tox.setNospam(value)
+        return save()
+    }
 
     var started = false
     var isBootstrapNeeded = true

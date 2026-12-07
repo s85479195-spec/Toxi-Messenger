@@ -53,6 +53,11 @@ class SettingsFragment : Fragment() {
             if (vm.state.proxyStatus == ProxyStatus.Good) vm.commit() else say(R.string.warn_proxy_broken)
         }
 
+        // Only said once the profile with the new NoSpam is on disk.
+        viewLifecycleOwner.lifecycleScope.launch {
+            vm.nospamSaved.collect { say(R.string.saved) }
+        }
+
         vm.committed.observe(viewLifecycleOwner) { committed ->
             if (committed) findNavController().popBackStack()
         }
@@ -72,10 +77,8 @@ class SettingsFragment : Fragment() {
             vm.setPassword(it)
             say(R.string.password_updated)
         },
-        onNospam = {
-            vm.setNospam(it)
-            say(R.string.saved)
-        },
+        // "Saved" is said from nospamSaved, once the profile is written.
+        onNospam = { vm.setNospam(it) },
         onDisableScreenshots = { disable ->
             vm.setDisableScreenshots(disable)
             val window = requireActivity().window
