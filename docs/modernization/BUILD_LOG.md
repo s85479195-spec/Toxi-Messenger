@@ -1040,3 +1040,128 @@ geschnitten), `review-and-home-banner.jpg` (Prüfdialog, Banner hell/dunkel/×2-
   `OutgoingFilesTest`/`ChatViewModelTest`; dort bei Konflikt die Fassung von `main` nehmen, wenn sie den Collector
   ebenfalls vor dem Schließen der Datenbank beendet. `ChatManager.setTyping` (auf `main` mit Warteschlange) berührt
   T4 nicht.
+
+## 21. T5 Teil 1: Hintergrund und Aufwecken von Kontakten (GEMP, Paket 181)
+
+Ziel (E9): erreichbar sein ohne zentralen Push-Dienst. Teil 1 umfasst zweierlei: (a) Toxi selbst bleibt wie bisher
+über seinen Vordergrunddienst erreichbar, und die Einstellungen sagen, ob Androids Akku-Optimierung für Toxi gilt;
+(b) Toxi weckt Kontakte, deren Client (TRIfA) eine Push-URL nach dem GEMP-Vorschlag geschickt hat, bevor es ihnen
+schreibt oder sie anzurufen versucht. **Teil 2 ist offen:** Toxi selbst per UnifiedPush wecken lassen und eine eigene
+Push-URL an Kontakte schicken. `ToxService` ist unverändert (läuft immer im Vordergrund); kein UnifiedPush, keine neue
+Abhängigkeit.
+
+**Grundlage.** „GEMP – GEneric Mobile Push (proposal)“, `doc/generic_mobile_wakeup_proposal_spec.md` im Repository
+`zoff99/ToxAndroidRefImpl` (Zweig `zoff99/dev003`), gelesen am 2026-12-07: verlustfreies Paket mit erstem Byte 181,
+danach die Push-URL (0 bis 1000 Bytes, „an HTTPS: URL“, leer = entfernen); vor einer Nachricht oder einem Anruf an
+einen Freund, der nicht online ist, ein POST mit einem beliebigen Formularparameter an die URL, User-Agent immer
+`Mozilla/5.0 (Windows NT 6.1; rv:60.0) Gecko/20100101 Firefox/60.0`; Zustimmung des Nutzers mit sichtbarer URL. Keine
+eigene Protokollerweiterung: Toxi liest ein Paket, das TRIfA schon schickt, und ruft eine URL auf.
+
+**Aufbau.**
+- **Empfang:** `readPushUrlPacket` (domain, `wake/PushUrl.kt`, reine Funktion) beachtet nur Pakete mit erstem Byte
+  181; alle anderen IDs bleiben unbeachtet wie bisher. Abgelehnt werden: mehr als 1000 Bytes, ungültiges UTF-8
+  (strikter Decoder), Leerraum-, Steuer- und Formatzeichen, nicht lesbare URIs, ein anderes Schema als `https`
+  (Groß-/Kleinschreibung egal), kein Host, Benutzerangaben (`user@`), Port außerhalb 1–65535. Ein Hostname mit
+  Nicht-ASCII-Zeichen hat für `java.net.URI` keinen Host und wird daher abgelehnt (in Punycode geht er).
+  Nicht-ASCII-Zeichen im Pfad werden beim Senden UTF-8-prozentkodiert. Leer = zurückgezogen.
+  `EventListenerCallbacks.friendLosslessPacketHandler` speichert das Ergebnis; Abgelehntes wird mit dem
+  Fingerabdruck des Kontakts und dem Grund geloggt, nie mit der URL.
+- **Speicher:** zwei Spalten in `contacts`, `push_url_offered` und `push_url_approved`, Migration 5 → 6 (`ALTER
+  TABLE … ADD COLUMN`, beide NULL), Schema `core/schemas/im.toxi.core.db.Database/6.json` (von Room erzeugt). Eine
+  neue oder andere URL wird angeboten und hebt eine frühere Zustimmung auf; dieselbe URL wie die zugestimmte ändert
+  nichts. Zustimmen und Ablehnen nennen die URL, die der Nutzer gesehen hat (`WHERE push_url_offered = :shownUrl`):
+  Hat der Kontakt sie inzwischen geändert, wird nichts zugestimmt. Kontakt löschen löscht die Zeile mit der URL.
+- **Abweichung vom Vorschlag:** Ein leeres Paket löscht Angebot und Zustimmung **ohne Rückfrage** (GEMP: „show some
+  UI to get user consent, before deleting“). Begründung: Das Löschen verringert nur, wohin Toxi Daten schickt. Der
+  Kontakt hat die Adresse zurückgezogen und will darüber nicht mehr geweckt werden; ein „Nein“ auf eine Rückfrage
+  hieße, eine zurückgezogene Adresse, die inzwischen jemand anderem gehören kann, weiter aufzurufen.
+- **Zustimmung im Kontaktprofil:** Abschnitt „Aufweck-Adresse“, nur wenn eine URL angeboten oder zugestimmt ist. Er
+  zeigt die ganze URL (auswählbar, Festbreitenschrift) und die Folgen: Toxi ruft sie auf, wenn der Nutzer dem
+  Kontakt schreibt oder ihn anruft, während er offline ist; wer den Server betreibt, sieht die IP-Adresse (außer Tox
+  läuft über ein VPN oder einen Proxy) und wann der Nutzer den Kontakt zu erreichen versucht; kein
+  Nachrichteninhalt; Toxi kann nicht erkennen, wer den Server betreibt. Knöpfe „Zustimmen“/„Ablehnen“, nach der
+  Zustimmung „Entfernen“. GEMP spricht von einem Dialog; hier steht dasselbe im Profil.
+- **Senden:** `FriendWaker` (app, `wake/FriendWaker.kt`) entscheidet in `decideWake` (reine Funktion): Kontakt
+  vorhanden, Verbindungsstatus `None`, zugestimmte URL, „Tox nur über ein VPN“ nicht pausiert, URL beim Senden erneut
+  geprüft, Proxy-Einstellung vollständig, höchstens ein Aufruf je Kontakt in 60 s (Uhr `elapsedRealtime`). Auslöser:
+  Nachricht senden (Chat und Antwort aus der Benachrichtigung), Datei senden (`ChatViewModel.createFt`), Anruf-Knopf.
+  Der Aufruf läuft auf `Dispatchers.IO` im App-Scope; nichts wartet darauf.
+- **Transport:** `HttpsWakeTransport` mit dem `HttpURLConnection` der Plattform, keine Bibliothek. Nur `https`
+  (vor dem Öffnen und noch einmal am Typ der Verbindung geprüft), POST `ping=1` als
+  `application/x-www-form-urlencoded`, fester User-Agent, keine Weiterleitungen, keine Caches, je 15 s Verbindungs-
+  und Lesezeitlimit, höchstens 45 s insgesamt, von der Antwort höchstens 16 KiB gelesen und verworfen. Proxy:
+  Toxis Einstellung (SOCKS5 → `Proxy.Type.SOCKS`, HTTP → `Proxy.Type.HTTP`, Adresse unaufgelöst übergeben); ohne
+  Proxy ausdrücklich `Proxy.NO_PROXY`, also auch kein System-Proxy: Der Aufruf nimmt denselben Weg wie Tox. Die URL
+  wird nie geloggt (`WakeDecision.Send.toString()` lässt sie weg); geloggt werden Fingerabdruck, Proxy-Typ und
+  HTTP-Status bzw. der Name der Ausnahme.
+- **Anruf:** toxcore kann keinen Freund anrufen, der offline ist; bisher war der Knopf dann gesperrt. Mit
+  zugestimmter URL ist er aktiv („<Name> aufwecken“), ruft die URL auf und sagt per Toast, was geschah (aufgerufen,
+  vor weniger als einer Minute schon, Tox pausiert, Proxy unvollständig, inzwischen online). Es wird **kein** Anruf
+  gestartet. Den Wartebildschirm des Vorschlags, der automatisch anruft, sobald der Freund online ist, gibt es nicht;
+  der Nutzer ruft selbst an. Die Rückfrage „Anruf bestätigen“ gilt dem Anrufen und wird beim Aufwecken nicht gestellt.
+- **Datei:** Solange der Kontakt offline ist, lässt sich keine Datei anhängen (Knopf gesperrt, unverändert). Das
+  Aufwecken in `createFt` greift daher nur, wenn der Kontakt zwischen Auswahl und Senden offline geht.
+- **Einstellungen → Hintergrund** (nach „Allgemein“): `PowerManager.isIgnoringBatteryOptimizations(packageName)` →
+  „Akku-Optimierung ist für Toxi aus/an“ (bzw. „Android sagt nicht …“, wenn es keinen `PowerManager` gibt), neu
+  gelesen in `onResume`. Die Zeile darunter öffnet `Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`;
+  `ActivityNotFoundException`/`SecurityException` → Snackbar „Android konnte die Einstellungen … nicht öffnen“.
+  **Keine** Berechtigung `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, kein Direktdialog. Text: Toxi bleibt über seinen
+  Vordergrunddienst erreichbar (dauerhafte Benachrichtigung); mit Akku-Optimierung können Android oder der Hersteller
+  ihn trotzdem beenden, dann ist Toxi offline, bis es wieder läuft; es ist kein Push-Server beteiligt.
+
+**Tests (67 neue Unit-Tests).**
+- `PushUrlTest` (domain, 13): Paket-ID, 0/1000/1001 Bytes, UTF-8, Schemata, Steuer-, Leer- und Formatzeichen,
+  Host (auch Nicht-ASCII), Benutzerangabe, Port.
+- `ToxWrapperIntegrationTest` (+1, echtes toxcore): Alice schickt Bob Paket 181 mit einer 1000-Byte-URL und danach
+  ein leeres; beides kommt unverändert an.
+- `SchemaMigrationTest` (2, Robolectric): Datenbank v5 aus `5.json` gebaut und mit Room und allen Migrationen
+  geöffnet (Room vergleicht das Ergebnis mit den Entities); Hash in `6.json` gleich dem einer frischen Datenbank.
+  Gegenprobe: Migration ohne eine der Spalten → Test rot.
+- `PushUrlStoreTest` (10, Semantik der Spalten); `PushUrlReceiveTest` (5, vom `ToxEventListener` bis in die
+  Datenbank, Logs ohne URL).
+- `HttpsWakeTransportTest` (10): das echte `HttpURLConnection` des JDK gegen lokale HTTPS-Server mit einem zur
+  Testzeit erzeugten Zertifikat, dem nur die Test-JVM vertraut. Methode, Header, Body, Pfad, keine Cookies und
+  keine Anmeldedaten; 302 wird nicht verfolgt; 500 und eine 1-MiB-Antwort; http/ftp/file abgewiesen, ohne dass der
+  Server etwas sieht; fremdes Zertifikat scheitert; niemand hört zu; HTTP-CONNECT- und SOCKS5-Proxy (mitgeschnitten),
+  toter Proxy; eine tröpfelnde Antwort endet an der Frist. Einen http-Weg für Tests gibt es im Programm nicht: Die
+  Tests nehmen den Produktionsweg über TLS.
+- `FriendWakerTest` (13): offline + zugestimmt, online, nicht zugestimmt/abgelehnt/entfernt, Antworten aus dem
+  Profil gelten nur für die gezeigte URL, kein Kontakt, 60 s je Kontakt, VPN pausiert/aktiv, SOCKS- und HTTP-Proxy,
+  unvollständiger Proxy, nicht-https beim Senden, Prozentkodierung, keine URL im Log.
+- `ChatViewModelTest` (+3: Zustand des Anruf-Knopfs, Aufwecken ohne Anruf, Nachricht weckt auch in der
+  Warteschlange), `ChatScreenTest` (+1), `ContactProfileScreenTest` (+6, Bilder EN/DE), `SettingsScreenTest` (+2,
+  Bilder EN/DE), `SettingsViewModelTest` (+1, `PowerManager` von Robolectric, Wert ändert sich nach Rückkehr).
+- Gerätetests `DatabaseMigrationTest.migrate_5_to_6` und `EncryptedDatabaseTest` (bis v6): **nur kompiliert**, nicht
+  gelaufen.
+
+Bilder in `docs/modernization/evidence/t5/`: `contact-profile-push-url.jpg` (Angebot EN, Angebot DE, zugestimmt DE
+dunkel), `settings-background.jpg` (EN hell „an“, DE dunkel „aus“).
+
+| Schritt (Stand dieses Abschnitts) | Ergebnis |
+|---|---|
+| `./gradlew build` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | **gebaut + getestet**: 659 Unit-Tests (app 483, core 80, domain 96), 0 übersprungen, 0 fehlgeschlagen |
+| `assembleRelease` (unsigniert) | 16 413 045 Bytes |
+| Lint | app 0 Fehler, 13 Warnungen (keine in den Dateien dieses Abschnitts außer der alten `StaticFieldLeak`-Meldung zum `Context` von `ChatViewModel`/`SettingsViewModel`); domain 0 Fehler, 1 Warnung (alt); core keine |
+| ktlint | sauber |
+| `reuse lint` | konform (982 Dateien mit Urheber- und Lizenzangabe) |
+| Gerätetests | kompiliert (`:app:` und `:core:compileDebugAndroidTestKotlin`), **nicht gelaufen** (kein Gerät/Emulator) |
+
+**Offen / nicht verifiziert:**
+- **Kein Lauf auf Gerät oder Emulator, kein Test gegen TRIfA.** Ob und wann TRIfA Paket 181 an Toxi schickt und ob
+  ein echter Push-Dienst auf den Aufruf reagiert, ist nicht beobachtet; geprüft ist der Empfang zwischen zwei
+  toxcore-Instanzen und der Aufruf gegen lokale Server.
+- Androids `HttpURLConnection` (OkHttp-basiert) ist **nicht gelaufen**, nur das des JDK. Bei SOCKS kann Android den
+  Namen der Push-URL lokal auflösen (DNS am Proxy vorbei); nicht geprüft. Die Frist für den Kopf der Antwort beruht
+  auf `disconnect()` aus einem anderen Thread; auf Android nicht geprüft.
+- Die Push-URL kann auf jede HTTPS-Adresse zeigen, auch auf eine IP-Adresse oder ein Gerät im lokalen Netz. Toxi
+  zeigt sie vor der Zustimmung vollständig an, kann aber nicht prüfen, wem sie gehört.
+- Abgelehnt ist nicht „nie wieder“: Schickt der Kontakt die URL erneut, steht sie wieder im Profil. Außerhalb des
+  Profils weist Toxi nicht auf ein neues Angebot hin.
+- Kein Wartebildschirm beim Anruf (siehe oben). Das 60-s-Limit lebt im Speicher; nach einem Neustart des Prozesses
+  ist ein sofortiger Aufruf wieder möglich.
+- **Teil 2 offen:** Toxi selbst per UnifiedPush wecken lassen und eine eigene Push-URL (Paket 181) an Kontakte
+  schicken.
+- Für die Zusammenführung: Die Datenbank geht auf Version 6 (Migration 5 → 6, `6.json`). Hat ein anderer Zweig
+  inzwischen eine eigene Version 6, muss eine der beiden Migrationen umnummeriert werden. `TestGraph` erzeugt
+  `EventListenerCallbacks` jetzt als eigenes Feld und hat `wakeTransport`/`friendWaker`; `ChatViewModel` hat einen
+  Konstruktorparameter mehr.
