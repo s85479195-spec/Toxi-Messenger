@@ -16,7 +16,7 @@ import im.toxi.domain.feature.CallManager
 import im.toxi.domain.feature.ContactManager
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
 class CallViewModel @Inject constructor(
@@ -28,7 +28,8 @@ class CallViewModel @Inject constructor(
 ) : ViewModel() {
     private var publicKey = PublicKey("")
 
-    val contact: LiveData<Contact> by lazy {
+    /** Null once the contact is deleted. */
+    val contact: LiveData<Contact?> by lazy {
         contactManager.get(publicKey).asLiveData()
     }
 
@@ -38,7 +39,12 @@ class CallViewModel @Inject constructor(
 
     fun startCall() {
         callManager.startCall(publicKey)
-        scope.launch { notificationHelper.showOngoingCallNotification(contactManager.get(publicKey).first()) }
+        val pk = publicKey
+        scope.launch {
+            // Without a stored contact the notification names the key, as the one for an incoming call does.
+            val contact = contactManager.get(pk).firstOrNull() ?: Contact(pk.string(), name = pk.fingerprint())
+            notificationHelper.showOngoingCallNotification(contact)
+        }
     }
 
     fun endCall() = scope.launch {

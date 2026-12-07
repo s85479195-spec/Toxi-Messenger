@@ -8,7 +8,4 @@
     -->
     <attr name="toxiFill" format="color" />
     <attr name="toxiOnFill" format="color" />
-    <declare-styleable name="AvatarImageView">
-        <attr name="statusIndicatorVisible" format="boolean" />
-    </declare-styleable>
 </resources>

@@ -41,7 +41,6 @@
     <string name="completed">Կատարված</string>
     <string name="delete">Ջնջել</string>
     <string name="attach_file">Կցել ֆայլը</string>
-    <string name="status_dialog_edit_user_status">Փոխել ստատուսը</string>
     <string name="status_busy">Զբաղված</string>
     <string name="status_available">Հասանելի</string>
     <string name="pref_heading_general">Հիմնական</string>
@@ -54,20 +53,16 @@
     <string name="profile_status_message">Փոխել ստատուսը</string>
     <string name="profile_nickname">Փոխել մականունը</string>
     <string name="profile_settings">Պրոֆիլի պարամետրեր</string>
-    <string name="profile_information">Պրոֆիլի ինֆորմացիա</string>
     <string name="pref_proxy_type_socks5">SOCKS5</string>
     <string name="pref_proxy_type_http">HTTP</string>
-    <string name="pref_heading_type">Տեսալ</string>
     <string name="pref_ft_auto_accept_all">Բոլոր</string>
     <string name="pref_ft_auto_accept_images">Նկարներ</string>
     <string name="pref_theme_dark">Մուգ</string>
     <string name="pref_theme_light">Բաց</string>
-    <string name="read_qr">QR</string>
     <string name="toxi_connected_with_udp">Կապը հաստատված է (UDP)</string>
     <string name="toxi_connected_with_tcp">Կապը հաստատված է (TCP)</string>
     <string name="toxi_offline">Օֆլայն</string>
     <string name="info">Ինֆո</string>
-    <string name="never">Երբեք</string>
     <string name="import_tox_save_failed">Ներմուծումը չստացվեց` %1$s</string>
     <string name="import_tox_save">Ներմուծել</string>
     <string name="delete_message_confirm">Ցանկանում ե՞ք ջնջել 《%1$s》 նամակը</string>
@@ -75,7 +70,6 @@
     <string name="clear_history_cleared">Նամակները ջնջված են</string>
     <string name="clear_history">Ջնջել նամակները</string>
     <string name="friend_request_from">Ընկերության առաջարկ %1$s-իղ</string>
-    <string name="profile_photo_description">Պրոֆիլի նկար</string>
     <string name="send">Ուղարկել</string>
     <string name="sending">Ուղարկվում է…</string>
     <string name="quit">Լքել</string>

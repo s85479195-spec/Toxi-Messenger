@@ -16,6 +16,7 @@ import im.toxi.core.vo.Contact
 import im.toxi.core.vo.Message
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.Sender
+import im.toxi.domain.feature.AddContactResult
 import im.toxi.domain.feature.ContactManager
 import im.toxi.domain.tox.Tox
 import im.toxi.domain.tox.ToxID
@@ -23,8 +24,20 @@ import im.toxi.domain.tox.ToxSaveStatus
 import java.util.Date
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+
+/** Where adding the contact in the form stands. */
+sealed interface AddState {
+    data object Idle : AddState
+    data object Adding : AddState
+
+    /** Tox refused [toxId] for [reason], an error name of Tox. */
+    data class Failed(val toxId: String, val reason: String) : AddState
+
+    data class Added(val publicKey: String) : AddState
+}
 
 class AddContactViewModel @Inject constructor(
     private val scope: CoroutineScope,
@@ -52,21 +65,27 @@ class AddContactViewModel @Inject constructor(
     fun isToxRunning() = tox.started
     fun tryLoadTox(): Boolean = toxStarter.tryLoadTox(null) == ToxSaveStatus.Ok
 
-    private fun addToChatLog(publicKey: String, message: String) = scope.launch {
-        messageRepository.add(
-            Message(
-                publicKey,
-                message,
-                Sender.Sent,
-                MessageType.Normal,
-                0,
-                Date().time,
-            ),
-        )
-    }
+    private val _addState = MutableStateFlow<AddState>(AddState.Idle)
+    val addState: StateFlow<AddState> = _addState
 
-    fun addContact(toxId: ToxID, message: String) = runBlocking {
-        contactManager.add(toxId, message).join()
-        addToChatLog(toxId.toPublicKey().string(), message)
+    /**
+     * Adds the contact and puts the request's message into the chat, off the main thread. The
+     * outcome arrives in [addState]; a call while one is running, or after one succeeded, is ignored.
+     */
+    fun addContact(toxId: ToxID, message: String) {
+        val before = _addState.value
+        if (before == AddState.Adding || before is AddState.Added) return
+        if (!_addState.compareAndSet(before, AddState.Adding)) return
+        scope.launch {
+            _addState.value = when (val result = contactManager.add(toxId, message)) {
+                AddContactResult.Added -> {
+                    val publicKey = toxId.toPublicKey().string()
+                    messageRepository.add(Message(publicKey, message, Sender.Sent, MessageType.Normal, 0, Date().time))
+                    AddState.Added(publicKey)
+                }
+
+                is AddContactResult.Refused -> AddState.Failed(toxId.string(), result.reason)
+            }
+        }
     }
 }

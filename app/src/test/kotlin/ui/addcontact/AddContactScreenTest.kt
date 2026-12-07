@@ -48,6 +48,8 @@ class AddContactScreenTest {
         own: String = OTHER_KEY,
         contacts: Set<String> = emptySet(),
         camera: Boolean = true,
+        adding: Boolean = false,
+        addError: String? = null,
     ) = rule.setContent {
         ToxiTheme {
             AddContactScreen(
@@ -58,6 +60,8 @@ class AddContactScreenTest {
                 onScan = if (camera) ({ scans++ }) else null,
                 onAdd = { id, text -> added += id to text },
                 onBack = {},
+                adding = adding,
+                addError = addError,
             )
         }
     }
@@ -121,6 +125,29 @@ class AddContactScreenTest {
         show(toxId = TOX_ID, contacts = setOf(PUBLIC_KEY))
         rule.onNodeWithText("A contact with that Tox ID already exists").assertIsDisplayed()
         rule.onNodeWithText("Add").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `nothing is added twice while a contact is being added`() {
+        show(toxId = TOX_ID, adding = true)
+
+        rule.onNodeWithText("Add").assertIsNotEnabled().performClick()
+        assertEquals(emptyList(), added)
+    }
+
+    @Test
+    fun `a contact that Tox refuses is reported and can be tried again`() {
+        show(toxId = TOX_ID, addError = "Tox did not accept this contact (ALREADY_SENT).")
+
+        rule.onNodeWithText("Tox did not accept this contact (ALREADY_SENT).").assertIsDisplayed()
+        rule.onNodeWithText("Add").assertIsEnabled().performClick()
+        assertEquals(listOf(TOX_ID to DEFAULT_MESSAGE), added)
+    }
+
+    @Test
+    fun `a link is recognized however its scheme is written`() {
+        assertEquals(TOX_ID, normalizeToxId("Tox:" + TOX_ID.lowercase()))
+        assertEquals(TOX_ID, normalizeToxId("tox:$TOX_ID"))
     }
 
     @Test

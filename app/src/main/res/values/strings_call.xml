@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Strings of the call screen (ui/call). -->
+    <!-- Under the contact's name: the kind of call. Toxi calls carry sound only. -->
+    <string name="call_audio_call">Audio call</string>
+    <string name="call_microphone_on">Your microphone is on</string>
+    <string name="call_microphone_off">Your microphone is off</string>
+    <!-- Spoken as the state of the microphone and speakerphone switches. -->
+    <string name="call_state_on">On</string>
+    <string name="call_state_off">Off</string>
+</resources>

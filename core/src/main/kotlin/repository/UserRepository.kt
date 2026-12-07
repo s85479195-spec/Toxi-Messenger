@@ -20,7 +20,7 @@ class UserRepository @Inject constructor(private val userDao: UserDao) {
 
     fun update(user: User) = userDao.update(user)
 
-    fun get(publicKey: String): Flow<User> = userDao.load(publicKey)
+    fun get(publicKey: String): Flow<User?> = userDao.load(publicKey)
 
     fun updateName(publicKey: String, name: String) = userDao.updateName(publicKey, name)
 

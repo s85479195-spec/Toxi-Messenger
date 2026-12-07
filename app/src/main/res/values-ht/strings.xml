@@ -3,7 +3,6 @@
     <string name="clear_history">Klè istwa</string>
     <string name="add_contact">Ajoute kontak</string>
     <string name="add_contact_message_default">Pale avè m sou Toxi tankou yon moun rezonab.</string>
-    <string name="never">Pa janm</string>
     <string name="quit">Kite</string>
     <string name="messages_incoming">Mesaj kap vini yo</string>
     <string name="accept">Aksepte</string>
@@ -21,14 +20,11 @@
     <string name="name">Non</string>
     <string name="name_default">Itilizatè Toxi</string>
     <string name="no_contacts_call_to_action">Kisa wap tann? Ajoute yon kontak pou kòmanse!</string>
-    <string name="navigation_drawer_close">Fèmen tiwa navigasyon an</string>
     <string name="navigation_drawer_open">Louvri tiwa navigasyon</string>
-    <string name="profile_photo_description">Foto pwofil</string>
     <string name="reject">Rejte</string>
     <string name="send">Voye</string>
     <string name="sending">Voye…</string>
     <string name="settings">Anviwònman</string>
-    <string name="status_indicator">Endikatè estati</string>
     <string name="status_message">Mesaj sitiyasyon</string>
     <string name="status_message_default">Pote ba ou ap viv, pa Toxi</string>
     <string name="tox_id">Tox ID</string>
@@ -48,7 +44,6 @@
     <string name="toxi_offline">Offline</string>
     <string name="toxi_connected_with_tcp">Konekte (TCP)</string>
     <string name="toxi_connected_with_udp">Konekte (UDP)</string>
-    <string name="read_qr">QR</string>
     <string name="pref_heading_theme">Tèm</string>
     <string name="pref_theme_follow_system">Swiv sistèm</string>
     <string name="pref_theme_light">Limyè</string>

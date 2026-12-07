@@ -29,8 +29,9 @@ interface ContactDao {
     @Query("SELECT COUNT(*) FROM contacts WHERE public_key = :publicKey")
     fun exists(publicKey: String): Boolean
 
+    // Nullable on purpose: Room throws from a flow of a non-null type when the row does not exist (anymore).
     @Query("SELECT * FROM contacts WHERE public_key = :publicKey")
-    fun load(publicKey: String): Flow<Contact>
+    fun load(publicKey: String): Flow<Contact?>
 
     @Query("SELECT * FROM contacts")
     fun loadAll(): Flow<List<Contact>>

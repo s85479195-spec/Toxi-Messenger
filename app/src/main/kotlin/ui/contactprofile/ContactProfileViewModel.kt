@@ -7,6 +7,7 @@ package im.toxi.app.ui.contactprofile
 
 import androidx.lifecycle.ViewModel
 import im.toxi.app.ui.NotificationHelper
+import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.PublicKey
 import im.toxi.core.vo.User
@@ -19,6 +20,7 @@ import im.toxi.domain.tox.Tox
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 class ContactProfileViewModel @Inject constructor(
@@ -38,6 +40,14 @@ class ContactProfileViewModel @Inject constructor(
 
     /** The own profile, for its connection to the Tox network. Only while Tox is running; see [isToxRunning]. */
     val self: Flow<User?> by lazy { userManager.get(tox.publicKey) }
+
+    /** The contact and whether Toxi itself is connected. */
+    val profile: Flow<Pair<Contact?, Boolean>> by lazy {
+        combine(contact, self) { contact, self ->
+            // Until the own profile is known, nothing is claimed about the connection.
+            contact to (self == null || self.connectionStatus != ConnectionStatus.None)
+        }
+    }
 
     /** False when the screen was restored before the profile was unlocked. */
     fun isToxRunning() = tox.started

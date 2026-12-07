@@ -4,6 +4,7 @@
 
 package im.toxi.domain.feature
 
+import android.util.Log
 import im.toxi.core.repository.ContactRepository
 import im.toxi.core.repository.MessageRepository
 import im.toxi.core.vo.ConnectionStatus
@@ -21,6 +22,8 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+
+private const val TAG = "ChatManager"
 
 private fun String.chunked(chunkSizeInBytes: Int): MutableList<String> {
     val encoder = StandardCharsets.UTF_8.newEncoder()
@@ -60,7 +63,14 @@ class ChatManager @Inject constructor(
     fun messagesFor(publicKey: PublicKey) = messageRepository.get(publicKey.string())
 
     fun sendMessage(publicKey: PublicKey, message: String, type: MessageType = MessageType.Normal) = scope.launch {
-        if (contactRepository.get(publicKey.string()).first().connectionStatus == ConnectionStatus.None) {
+        val contact = contactRepository.get(publicKey.string()).first()
+        if (contact == null) {
+            // Deleted between writing and sending: Tox has no friend to send this to.
+            Log.e(TAG, "Not sending a message to ${publicKey.fingerprint()}, who is not a contact")
+            return@launch
+        }
+
+        if (contact.connectionStatus == ConnectionStatus.None) {
             queueMessage(publicKey, message, type)
             return@launch
         }

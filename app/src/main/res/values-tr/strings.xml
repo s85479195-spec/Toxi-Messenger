@@ -8,8 +8,6 @@
     <string name="pref_heading_ft_auto_accept">Dosya aktarımlarını kendiliğinden kabul et</string>
     <string name="export_tox_save">Tox kaydını dışarı aktar</string>
     <string name="friend_request_from">%1$s arkadaşlık isteği gönderdi</string>
-    <string name="profile_photo_description">Profil görseli</string>
-    <string name="navigation_drawer_close">Gezinti Çekmecesini kapat</string>
     <string name="return_to_chat">Konuşmaya geri dön</string>
     <string name="pref_block_screenshots">Toxi ekran görüntüsü almayı engelle</string>
     <string name="passwords_must_match">Parolalar aynı olmak zorundadır</string>
@@ -60,7 +58,6 @@
     <string name="delete">Sil</string>
     <string name="attach_file">Dosya ekle</string>
     <string name="mimetype_handler_not_found">\"%1$s\" ortam türünü kullanabilecek kurulu bir uygulama bulunamadı</string>
-    <string name="status_dialog_edit_user_status">Durumunuzu düzenleyin</string>
     <string name="from">Kimden</string>
     <string name="status_busy">Meşgul</string>
     <string name="status_away">Dışarıda</string>
@@ -77,18 +74,15 @@
     <string name="profile_status_message">Durum iletinizi değiştirin</string>
     <string name="profile_nickname">Takma adınızı değiştirin</string>
     <string name="profile_settings">Profil ayarları</string>
-    <string name="profile_information">Profil bilgisi</string>
     <string name="or_import_existing_save">veya zaten var olan Tox kaydı olarak içeri al</string>
     <string name="send_as_action">İşlem olarak gönder</string>
     <string name="pref_bootstrap_nodes_description">Kullanıcı tarafından sağlanan JSON dosyaları https://nodes.tox.chat/json ile aynı şekli sağlamalıdır</string>
     <string name="pref_bootstrap_node_user_provided">Kullanıcı-Tanımlı</string>
     <string name="pref_bootstrap_node_builtin">Var-olan</string>
     <string name="pref_heading_bootstrap_nodes">Bootstrap kaynak noktası</string>
-    <string name="pref_heading_advanced">Gelişmiş</string>
     <string name="pref_proxy_type_socks5">SOCKS5</string>
     <string name="pref_proxy_type_http">HTTP</string>
     <string name="pref_proxy_type_none">Hiçbiri</string>
-    <string name="pref_heading_type">Tür</string>
     <string name="pref_ft_auto_accept_all">Hepsi</string>
     <string name="pref_ft_auto_accept_images">Görseller</string>
     <string name="pref_ft_auto_accept_none">Hiçbiri</string>
@@ -96,12 +90,10 @@
     <string name="pref_theme_dark">Koyu</string>
     <string name="pref_theme_follow_system">Sistemi Takip Et</string>
     <string name="pref_heading_theme">Tema</string>
-    <string name="read_qr">QR</string>
     <string name="toxi_connected_with_udp">Bağlandı (UDP)</string>
     <string name="toxi_connected_with_tcp">Bağlandı (TCP)</string>
     <string name="toxi_offline">Çevrimdışı</string>
     <string name="info">Bilgi</string>
-    <string name="never">Asla</string>
     <string name="tox_save_exported">Tox kaydı dışarı aktarıldı</string>
     <string name="import_tox_save_failed">İçeri alma hatası: %1$s</string>
     <string name="import_tox_save">İçeri al</string>
@@ -120,7 +112,6 @@
     <string name="tox_id">Tox Kimliği</string>
     <string name="status_message_default">Toxi tarafından sizin için canlı olarak sağlanmıştır</string>
     <string name="status_message">Durum iletisi</string>
-    <string name="status_indicator">Durum belirteci</string>
     <string name="settings">Ayarlar</string>
     <string name="sending">Gönderiyor…</string>
     <string name="send">Gönder</string>

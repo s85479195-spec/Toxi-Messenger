@@ -6,7 +6,6 @@
     <string name="action_copy">कॉपी</string>
     <string name="create">बनाएं</string>
     <string name="delete_contact">संपर्क मिटा दें</string>
-    <string name="navigation_drawer_close">मार्गदर्शक ड्रॉअर बंद करें</string>
     <string name="status_message">उपलब्ध-स्थिति संदेश</string>
     <string name="tox_id_error_checksum">अमान्य चेकसम</string>
     <string name="tox_id_share">टॉक्स आईडी भेजें</string>
@@ -27,15 +26,12 @@
     <string name="pref_theme_dark">गहरे रंग</string>
     <string name="pref_ft_auto_accept_images">तस्वीरें</string>
     <string name="pref_ft_auto_accept_all">सभी</string>
-    <string name="pref_heading_type">प्रकार</string>
     <string name="pref_proxy_type_none">शेष नहीं</string>
     <string name="pref_proxy_type_http">HTTP</string>
-    <string name="pref_heading_advanced">अधिक नियंत्रण</string>
     <string name="pref_heading_bootstrap_nodes">बूटस्ट्रैप नोड सोर्स</string>
     <string name="pref_bootstrap_node_builtin">अंतर्निहित</string>
     <string name="pref_bootstrap_nodes_description">उपयोगकर्ता द्वारा प्रदान की JSON फ़ाइलों का प्रारूप वही होना चाहिए जो यहाँ है https://nodes.tox.chat/json</string>
     <string name="send_as_action">कार्रवाई के रूप में भेजें</string>
-    <string name="profile_information">स्वयं जानकारी</string>
     <string name="profile_nickname">अपना उपनाम बदलें</string>
     <string name="profile_status_message">अपना स्थिति संदेश बदलें</string>
     <string name="profile_status">अपनी स्थिति बदलें</string>
@@ -98,7 +94,6 @@
     <string name="settings">सेटिंग्स</string>
     <string name="tox_id">एटॉक्स आई.डी</string>
     <string name="from">ओर से</string>
-    <string name="status_dialog_edit_user_status">अपनी स्थिति संपादित करें</string>
     <string name="delete">नष्ट करो</string>
     <string name="export_file_success">फ़ाइल निर्यात की गई</string>
     <string name="status_message_default">एटॉक्स द्वारा आपके लिए प्रस्तुत है</string>
@@ -110,11 +105,9 @@
     <string name="completed">समाप्त</string>
     <string name="export_file_failure">उसका निर्यात करने में कोई गड़बड़ी हुई. पूर्व-0.5.1 स्थानान्तरण डिफ़ॉल्ट रूप से निर्यात किए गए थे।</string>
     <string name="import_tox_save">आयात करें</string>
-    <string name="never">कदापि नहीं</string>
     <string name="pref_heading_ft_auto_accept">फ़ाइल स्थानांतरण स्वतः स्वीकार करें</string>
     <string name="pref_ft_auto_accept_none">कुछ भी शेष नहीं</string>
     <string name="toxi_connected_with_tcp">संपर्क (TCP)</string>
-    <string name="read_qr">QR</string>
     <string name="or_import_existing_save">या किसी मौजूदा टॉक्स सेव को आयात करें</string>
     <string name="pref_heading_theme">थीम</string>
     <string name="pref_proxy_type_socks5">SOCKS5</string>
@@ -156,8 +149,6 @@
     <string name="file_not_found">फ़ाइल प्राप्त नहीं हुई</string>
     <string name="export_history">निर्यात इतिहास</string>
     <string name="export_history_failure">संदेश इतिहास निर्यात विफल: %1$s</string>
-    <string name="profile_photo_description">स्वयं की तस्वीर</string>
     <string name="sending">भेजा जा रहा है…</string>
-    <string name="status_indicator">उपलब्ध-स्थिति संकेतक</string>
     <string name="error_simultaneous_calls">एक ही समय में कई कॉल में भाग लेना समर्थित नहीं है</string>
 </resources>

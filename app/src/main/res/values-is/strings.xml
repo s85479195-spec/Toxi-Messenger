@@ -21,7 +21,6 @@
     <string name="name_default">Toxi notandi</string>
     <string name="no_contacts_call_to_action">Eftir hverju ertu að bíða\? Bættu við tengiliða til að byrja!</string>
     <string name="pref_ft_auto_accept_none">Engin</string>
-    <string name="profile_photo_description">Notandamynd</string>
     <string name="tox_id">Tox auðkenni</string>
     <string name="clear_history_cleared">Ferill hreinsaður</string>
     <string name="export_tox_save">Flytja út Tox reikning</string>
@@ -33,13 +32,11 @@
     <string name="status_message">Stöðuskilaboð</string>
     <string name="tox_save_exported">Tox reikningur útfluttur</string>
     <string name="pref_heading_ft_auto_accept">Samþykkja sjálfvirkt skráaflutninga</string>
-    <string name="status_indicator">Stöðuvísir</string>
     <string name="tox_id_error_length">Tox auðkenni verður að vera 76 stafir (%1$d/76)</string>
     <string name="friend_request_from">Vinabeiðni frá %1$s</string>
     <string name="toxi_connected_with_tcp">Tengt (TCP)</string>
     <string name="update">Uppfæra</string>
     <string name="quit">Hætta</string>
-    <string name="never">Aldrei</string>
     <string name="tox_id_error_checksum">Ógild gátsumma</string>
     <string name="cancelled">Hætt við</string>
     <string name="tox_id_error_hex">Aðeins sextándukerfisform leyfilegt</string>
@@ -53,14 +50,12 @@
     <string name="import_tox_save_failed">Innflutningur mistókst: %1$s</string>
     <string name="info">Upplýsingar</string>
     <string name="toxi_offline">Utan nets</string>
-    <string name="read_qr">Reitamerki</string>
     <string name="pref_heading_theme">Þema</string>
     <string name="pref_theme_follow_system">Fylgja kerfi</string>
     <string name="toxi_connected_with_udp">Tengt (UDP)</string>
     <string name="pref_theme_light">Ljós</string>
     <string name="pref_theme_dark">Dökk</string>
     <string name="pref_ft_auto_accept_images">Myndir</string>
-    <string name="pref_heading_type">Gerð</string>
     <string name="pref_ft_auto_accept_all">Öll</string>
     <string name="pref_heading_address">Vistfang</string>
     <string name="pref_proxy_type_none">Nei</string>
@@ -69,7 +64,6 @@
     <string name="send_as_action">Senda sem aðgerð</string>
     <string name="pref_new_password">Nýtt lykilorð</string>
     <string name="return_to_chat">Fara aftur í spjallið</string>
-    <string name="pref_heading_advanced">Nánari</string>
     <string name="pref_bootstrap_node_builtin">Innbyggt</string>
     <string name="pref_proxy_type_socks5">SOCKS5</string>
     <string name="profile_settings">Notandastillingar</string>
@@ -77,7 +71,6 @@
     <string name="pref_bootstrap_node_user_provided">Uppgefið af notanda</string>
     <string name="or_import_existing_save">eða flytja inn núverandi Tox reikning</string>
     <string name="pref_heading_port">Gátt</string>
-    <string name="profile_information">Notandaupplýsingar</string>
     <string name="profile_nickname">Skipta um gælunafn þitt</string>
     <string name="profile_status">Breyta stöðu þinni</string>
     <string name="pref_heading_network">Netkerfi</string>
@@ -93,7 +86,6 @@
     <string name="status_away">Í burtu</string>
     <string name="pref_confirm_quitting">Staðfesta á útgöngu forrits</string>
     <string name="friend_request">Vinabeiðni</string>
-    <string name="status_dialog_edit_user_status">Breyta stöðu þinni</string>
     <string name="mimetype_handler_not_found">Það eru engin forrit uppsett til að sjá um \"%1$s\" miðlunargerðina</string>
     <string name="attach_file">Hengja skrá við</string>
     <string name="notification_file_transfer">Komandi skráaflutningur „%1$s“</string>

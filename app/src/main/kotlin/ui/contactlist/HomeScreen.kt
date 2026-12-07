@@ -244,7 +244,8 @@ fun HomeScreen(state: HomeState, actions: HomeActions, confirmQuit: Boolean = tr
         ) { Text(stringResource(R.string.quit_confirm)) }
     }
 
-    state.share?.let { text ->
+    // Not before the contacts are read: the picker would say that there are none.
+    state.share?.takeIf { state.loaded }?.let { text ->
         ShareSheet(text = text, chats = state.chats, onPick = actions.onShareTo, onDismiss = actions.onDismissShare)
     }
 }
@@ -447,6 +448,9 @@ private fun ListHeader(title: String) {
 /** A friend request with its two answers in sight. All Tox tells us about the sender is the key and the message. */
 @Composable
 private fun RequestCard(request: RequestRow, onOpen: () -> Unit, onAccept: () -> Unit, onReject: () -> Unit) {
+    // The card stays until the database has dropped the request. A second tap in that time must not
+    // answer again: accepting twice would put the request's message into the chat twice.
+    var answered by remember(request.publicKey) { mutableStateOf(false) }
     Surface(
         onClick = onOpen,
         shape = MaterialTheme.shapes.medium,
@@ -485,8 +489,22 @@ private fun RequestCard(request: RequestRow, onOpen: () -> Unit, onAccept: () ->
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s, Alignment.End),
             ) {
-                GhostButton(stringResource(R.string.reject), onReject)
-                PrimaryButton(stringResource(R.string.accept), onAccept)
+                GhostButton(
+                    stringResource(R.string.reject),
+                    onClick = {
+                        answered = true
+                        onReject()
+                    },
+                    enabled = !answered,
+                )
+                PrimaryButton(
+                    stringResource(R.string.accept),
+                    onClick = {
+                        answered = true
+                        onAccept()
+                    },
+                    enabled = !answered,
+                )
             }
         }
     }
@@ -670,7 +688,8 @@ private fun ShareSheet(text: String, chats: List<ChatRow>, onPick: (String) -> U
             items(chats, key = { it.publicKey }) { chat ->
                 ListRow(
                     chat.name,
-                    supporting = presenceLabel(chat.presence),
+                    // One tap sends, so every row says whose key it is: names can be the same or missing.
+                    supporting = presenceLabel(chat.presence) + " · " + fingerprintOf(chat.publicKey),
                     leading = {
                         Box(Modifier.clearAndSetSemantics {}) {
                             Avatar(

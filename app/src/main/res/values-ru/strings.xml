@@ -19,14 +19,11 @@
     <string name="name">Имя пользователя</string>
     <string name="name_default">Пользователь Toxi</string>
     <string name="no_contacts_call_to_action">Чего ты ждёшь? Добавь контакт чтобы начать!</string>
-    <string name="navigation_drawer_close">Закрыть панель навигации</string>
     <string name="navigation_drawer_open">Открыть панель навигации</string>
-    <string name="profile_photo_description">Фотография профиля</string>
     <string name="reject">Отклонить</string>
     <string name="send">Отправить</string>
     <string name="sending">Отправка…</string>
     <string name="settings">Настройки</string>
-    <string name="status_indicator">Индикатор статуса</string>
     <string name="status_message">Сообщение в статусе</string>
     <string name="status_message_default">Использую Android клиент Toxi</string>
     <string name="tox_id">Tox ID</string>
@@ -49,21 +46,16 @@
     <string name="import_tox_save_failed">Импортирование не удалось: %1$s</string>
     <string name="export_tox_save">Экспортировать профиль Tox</string>
     <string name="tox_save_exported">Профиль Tox экспортирован</string>
-    <string name="never">Никогда</string>
     <string name="info">Информация</string>
     <string name="toxi_offline">Не подключено</string>
     <string name="toxi_connected_with_tcp">Подключено (TCP)</string>
     <string name="toxi_connected_with_udp">Подключено (UDP)</string>
-    <string name="read_qr">QR-код</string>
     <string name="pref_heading_theme">Тема</string>
     <string name="pref_heading_ft_auto_accept">Автоматически принимаемые файлы</string>
-    <string name="pref_heading_type">Тип</string>
-    <string name="pref_heading_advanced">Расширенные</string>
     <string name="pref_heading_bootstrap_nodes">Источник начальных узлов</string>
     <string name="pref_bootstrap_nodes_description">Пользовательские JSON файлы должны иметь ту же структуру как и здесь https://nodes.tox.chat/json</string>
     <string name="send_as_action">Отправить как действие</string>
     <string name="or_import_existing_save">или импортировать уже существующий профиль Tox</string>
-    <string name="profile_information">Информация профиля</string>
     <string name="profile_settings">Настройки профиля</string>
     <string name="profile_nickname">Сменить ваше имя пользователя</string>
     <string name="profile_status_message">Сменить ваше сообщение в статусе</string>
@@ -81,7 +73,6 @@
     <string name="status_busy">Занят/Занята</string>
     <string name="from">От</string>
     <!-- Status dialog -->
-    <string name="status_dialog_edit_user_status">Изменить ваш статус</string>
     <string name="mimetype_handler_not_found">Приложения для обработки медиа типа \"%1$s\" не установлены</string>
     <string name="attach_file">Прикрепить файл</string>
     <string name="delete">Удалить</string>

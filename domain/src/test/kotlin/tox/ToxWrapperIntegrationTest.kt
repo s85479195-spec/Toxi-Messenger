@@ -5,6 +5,7 @@
 package im.toxi.domain.tox
 
 import im.tox.tox4j.core.enums.ToxMessageType
+import im.tox.tox4j.core.exceptions.ToxFriendAddException
 import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.PublicKey
@@ -12,6 +13,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
@@ -89,6 +91,16 @@ class ToxWrapperIntegrationTest {
 
         bob.tox.acceptFriendRequest(PublicKey(bob.requests.single().first))
         iterateUntil("both to connect") { alice.isConnectedTo(bob) && bob.isConnectedTo(alice) }
+    }
+
+    @Test
+    fun `adding a contact a second time fails with the error that is reported to the user`() {
+        alice.tox.addContact(bob.tox.getToxId(), "Hi Bob, it's Alice")
+
+        val refused = assertFailsWith<ToxFriendAddException> {
+            alice.tox.addContact(bob.tox.getToxId(), "Hi Bob, it's Alice")
+        }
+        assertEquals(ToxFriendAddException.Code.ALREADY_SENT, refused.code)
     }
 
     @Test

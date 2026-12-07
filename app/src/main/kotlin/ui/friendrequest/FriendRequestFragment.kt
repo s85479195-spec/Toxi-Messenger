@@ -26,6 +26,7 @@ const val FRIEND_REQUEST_PUBLIC_KEY = "FRIEND_REQUEST_PUBLIC_KEY"
 
 class FriendRequestFragment : Fragment() {
     private val vm: FriendRequestViewModel by viewModels { vmFactory }
+    private var answered = false
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         composeScreen {
@@ -34,15 +35,17 @@ class FriendRequestFragment : Fragment() {
             val request: FriendRequest? by requests.observeAsState()
             FriendRequestScreen(
                 request = request,
-                onAccept = {
-                    vm.accept(it)
-                    findNavController().popBackStack()
-                },
-                onReject = {
-                    vm.reject(it)
-                    findNavController().popBackStack()
-                },
+                onAccept = { answer { vm.accept(it) } },
+                onReject = { answer { vm.reject(it) } },
                 onBack = { requireActivity().onBackPressedDispatcher.onBackPressed() },
             )
         }
+
+    /** Answers the request and leaves, once: a second tap would answer again and close the screen below too. */
+    private fun answer(how: () -> Unit) {
+        if (answered) return
+        answered = true
+        how()
+        findNavController().popBackStack()
+    }
 }

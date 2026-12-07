@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="call_audio_call">Audioanruf</string>
+    <string name="call_microphone_on">Dein Mikrofon ist an</string>
+    <string name="call_microphone_off">Dein Mikrofon ist aus</string>
+    <string name="call_state_on">An</string>
+    <string name="call_state_off">Aus</string>
+</resources>

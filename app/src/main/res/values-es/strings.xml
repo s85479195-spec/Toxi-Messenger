@@ -19,14 +19,11 @@
     <string name="name">Nombre</string>
     <string name="name_default">Usuario Toxi</string>
     <string name="no_contacts_call_to_action">¿Que estas esperando? ¡Agrega un contacto para comenzar!</string>
-    <string name="navigation_drawer_close">Cerrar el cajón de navegación</string>
     <string name="navigation_drawer_open">Abrir el cajón de navegación</string>
-    <string name="profile_photo_description">Imagen de perfil</string>
     <string name="reject">Rechazar</string>
     <string name="send">Enviar</string>
     <string name="sending">Enviando…</string>
     <string name="settings">Configuración</string>
-    <string name="status_indicator">Indicador de estado</string>
     <string name="status_message">Mensaje de estado</string>
     <string name="status_message_default">Esto es un estado de Toxi</string>
     <string name="tox_id">ID de Tox</string>
@@ -48,21 +45,16 @@
     <string name="import_tox_save_failed">La importación falló: %1$s</string>
     <string name="export_tox_save">Exportar archivo Tox</string>
     <string name="tox_save_exported">Tox ha sido exportado</string>
-    <string name="never">Nunca</string>
     <string name="info">Información</string>
     <string name="toxi_offline">Desconectado</string>
     <string name="toxi_connected_with_tcp">Conectado (TCP)</string>
     <string name="toxi_connected_with_udp">Conectado (UDP)</string>
-    <string name="read_qr">QR</string>
     <string name="pref_heading_theme">Tema</string>
     <string name="pref_heading_ft_auto_accept">Auto-aceptar transferencias de archivos</string>
-    <string name="pref_heading_type">Tipo</string>
-    <string name="pref_heading_advanced">Avanzada</string>
     <string name="pref_heading_bootstrap_nodes">Fuente de los nodos bootstrap</string>
     <string name="pref_bootstrap_nodes_description">Los archivos JSON personalizados deben tener el mismo formato que https://nodes.tox.chat/json</string>
     <string name="send_as_action">Enviar como acción</string>
     <string name="or_import_existing_save">o importar un archivo de Tox existente</string>
-    <string name="profile_information">Información del perfil</string>
     <string name="profile_settings">Configuración del perfil</string>
     <string name="profile_nickname">Cambiar tu nick</string>
     <string name="profile_status_message">Cambiar tu mensaje de estado</string>
@@ -80,7 +72,6 @@
     <string name="status_busy">Ocupado</string>
     <string name="from">De</string>
     <!-- Status dialog -->
-    <string name="status_dialog_edit_user_status">Editar tu estado</string>
     <string name="mimetype_handler_not_found">No hay aplicaciones instaladas para manejar el tipo de medio %1$s</string>
     <string name="attach_file">Adjuntar archivo</string>
     <string name="delete">Eliminar</string>

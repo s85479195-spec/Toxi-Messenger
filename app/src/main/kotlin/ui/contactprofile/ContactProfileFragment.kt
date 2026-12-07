@@ -15,11 +15,11 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.core.content.getSystemService
 import androidx.core.os.bundleOf
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.navOptions
@@ -29,10 +29,8 @@ import im.toxi.app.ui.chat.CONTACT_PUBLIC_KEY
 import im.toxi.app.ui.design.composeScreen
 import im.toxi.app.ui.design.rememberAvatarPicture
 import im.toxi.app.vmFactory
-import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.PublicKey
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 class ContactProfileFragment : Fragment() {
@@ -46,12 +44,8 @@ class ContactProfileFragment : Fragment() {
             if (!viewModel.isToxRunning()) return@composeScreen
 
             // The contact and whether Toxi itself is connected; null until both were read.
-            val loaded by produceState<Pair<Contact?, Boolean>?>(null) {
-                combine(viewModel.contact, viewModel.self) { contact, self ->
-                    // Until the own profile is known, nothing is claimed about the connection.
-                    contact to (self == null || self.connectionStatus != ConnectionStatus.None)
-                }.collect { value = it }
-            }
+            // Read only while the screen is at least started, not in the background.
+            val loaded: Pair<Contact?, Boolean>? by viewModel.profile.collectAsStateWithLifecycle(null)
             val contact = loaded?.first
             val picture = rememberAvatarPicture(contact?.avatarUri.orEmpty())
             ContactProfileScreen(
