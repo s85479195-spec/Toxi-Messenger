@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2020 aTox contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -17,7 +18,12 @@ class UserProfileViewModel @Inject constructor(private val userManager: UserMana
     ViewModel() {
     val publicKey by lazy { tox.publicKey }
     val toxId by lazy { tox.toxId }
-    val user: LiveData<User> = userManager.get(publicKey).asLiveData()
+
+    // Lazy, because the key can only be read while Tox is running; see isToxRunning.
+    val user: LiveData<User?> by lazy { userManager.get(publicKey).asLiveData() }
+
+    /** False when the screen was restored before the profile was unlocked; nothing else here may be used then. */
+    fun isToxRunning() = tox.started
 
     fun setName(name: String) = userManager.setName(name)
     fun setStatusMessage(statusMessage: String) = userManager.setStatusMessage(statusMessage)

@@ -111,6 +111,5 @@
     <fragment
             android:id="@+id/userProfileFragment"
             android:name="im.toxi.app.ui.userprofile.UserProfileFragment"
-            android:label="fragment_user_profile"
-            tools:layout="@layout/fragment_user_profile"/>
+            android:label="fragment_user_profile"/>
 </navigation>

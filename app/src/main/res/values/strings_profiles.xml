@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Strings of the own-profile and the contact-profile screen. -->
+    <!-- Own profile, while Toxi has no connection to the Tox network. -->
+    <string name="profiles_offline_hint">Toxi is not connected. Changes you make here reach your contacts once it is.</string>
+    <string name="profiles_tox_id_explanation">People need this ID to send you a friend request.</string>
+    <string name="profiles_qr_code">QR code</string>
+    <!-- Spoken for the QR code picture. -->
+    <string name="profiles_qr_description">QR code of your Tox ID</string>
+    <string name="profiles_qr_hint">Let a friend scan this code with a Tox app.</string>
+    <string name="profiles_qr_share_failed">The QR code image could not be created.</string>
+    <!-- Shown in place of the own name when it is empty. -->
+    <string name="profiles_name_empty">No name set</string>
+    <!-- Under a text field that accepts no more input. -->
+    <string name="profiles_limit_reached">Maximum length reached</string>
+    <string name="profiles_busy_hint">Notifications are silent while you are busy.</string>
+</resources>

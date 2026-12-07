@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profiles_offline_hint">Toxi ist nicht verbunden. Änderungen hier erreichen deine Kontakte, sobald die Verbindung steht.</string>
+    <string name="profiles_tox_id_explanation">Mit dieser ID können dir andere eine Freundschaftsanfrage senden.</string>
+    <string name="profiles_qr_code">QR-Code</string>
+    <string name="profiles_qr_description">QR-Code deiner Tox-ID</string>
+    <string name="profiles_qr_hint">Lass eine Freundin oder einen Freund diesen Code mit einer Tox-App scannen.</string>
+    <string name="profiles_qr_share_failed">Das QR-Code-Bild konnte nicht erstellt werden.</string>
+    <string name="profiles_name_empty">Kein Name festgelegt</string>
+    <string name="profiles_limit_reached">Maximale Länge erreicht</string>
+    <string name="profiles_busy_hint">Solange du beschäftigt bist, bleiben Benachrichtigungen stumm.</string>
+</resources>
