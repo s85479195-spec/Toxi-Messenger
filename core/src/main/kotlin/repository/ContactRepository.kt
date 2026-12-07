@@ -32,4 +32,10 @@ class ContactRepository @Inject constructor(private val dao: ContactDao) {
     fun setAvatarUri(publicKey: String, uri: String) = dao.setAvatarUri(publicKey, uri)
     fun setHasUnreadMessages(publicKey: String, anyUnread: Boolean) = dao.setHasUnreadMessages(publicKey, anyUnread)
     fun setDraftMessage(publicKey: String, draft: String) = dao.setDraftMessage(publicKey, draft)
+
+    fun offerPushUrl(publicKey: String, url: String) = dao.offerPushUrl(publicKey, url)
+    fun withdrawPushUrl(publicKey: String) = dao.withdrawPushUrl(publicKey)
+    fun approvePushUrl(publicKey: String, shownUrl: String): Boolean = dao.approvePushUrl(publicKey, shownUrl) > 0
+    fun declinePushUrl(publicKey: String, shownUrl: String) = dao.declinePushUrl(publicKey, shownUrl)
+    fun removeApprovedPushUrl(publicKey: String) = dao.removeApprovedPushUrl(publicKey)
 }

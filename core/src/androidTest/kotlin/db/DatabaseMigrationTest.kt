@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2020 aTox contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -19,6 +20,7 @@ import im.toxi.core.vo.Sender
 import im.toxi.core.vo.UserStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.runner.RunWith
 
@@ -253,6 +255,50 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    fun migrate_5_to_6() {
+        helper.createDatabase(TEST_DB, 5).use { db ->
+            with(contact) {
+                db.execSQL(
+                    """INSERT INTO contacts VALUES (
+                        '$publicKey',
+                        '$name',
+                        '$statusMessage',
+                        $lastMessage,
+                        ${status.ordinal},
+                        ${connectionStatus.ordinal},
+                        ${typing.toInt()},
+                        '$avatarUri',
+                        ${hasUnreadMessages.toInt()},
+                        'a draft')
+                    """.trimIndent(),
+                )
+            }
+        }
+
+        helper.runMigrationsAndValidate(TEST_DB, 6, true, MIGRATION_5_6).use { db ->
+            val cursor = db.query("SELECT * FROM contacts").apply { moveToFirst() }
+            assertEquals(12, cursor.columnCount)
+            with(contact) {
+                assertEquals(publicKey, cursor.getString(0))
+                assertEquals(name, cursor.getString(1))
+                assertEquals(statusMessage, cursor.getString(2))
+                assertEquals(lastMessage, cursor.getLong(3))
+                assertEquals(status.ordinal, cursor.getInt(4))
+                assertEquals(connectionStatus.ordinal, cursor.getInt(5))
+                assertEquals(typing.toInt(), cursor.getInt(6))
+                assertEquals(avatarUri, cursor.getString(7))
+                assertEquals(hasUnreadMessages.toInt(), cursor.getInt(8))
+                assertEquals("a draft", cursor.getString(9))
+            }
+            // No contact has offered a push URL yet, and none is agreed to.
+            assertEquals("push_url_offered", cursor.getColumnName(10))
+            assertEquals("push_url_approved", cursor.getColumnName(11))
+            assertTrue(cursor.isNull(10))
+            assertTrue(cursor.isNull(11))
+        }
+    }
+
+    @Test
     fun run_all_migrations() {
         helper.createDatabase(TEST_DB, 1).use { db ->
             with(contact) {
@@ -336,9 +382,9 @@ class DatabaseMigrationTest {
             }
         }
 
-        helper.runMigrationsAndValidate(TEST_DB, 5, true, *ALL_MIGRATIONS).use { db ->
+        helper.runMigrationsAndValidate(TEST_DB, 6, true, *ALL_MIGRATIONS).use { db ->
             db.query("SELECT * FROM contacts").let { cursor ->
-                assertEquals(cursor.columnCount, 10)
+                assertEquals(cursor.columnCount, 12)
                 with(contact) {
                     cursor.moveToFirst()
                     assertEquals(publicKey, cursor.getString(0))
@@ -351,6 +397,8 @@ class DatabaseMigrationTest {
                     assertEquals(avatarUri, cursor.getString(7))
                     assertEquals(hasUnreadMessages.toInt(), cursor.getInt(8))
                     assertEquals(draftMessage, cursor.getString(9))
+                    assertTrue(cursor.isNull(10))
+                    assertTrue(cursor.isNull(11))
                 }
             }
             db.query("SELECT * FROM messages").let { cursor ->

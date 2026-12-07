@@ -92,7 +92,13 @@ class PushUrlTest {
 
     @Test
     fun `something that is not a URI is refused`() {
-        for (url in listOf("https://push.example/%zz", "https://[::1/up", "https://", ":", "https://push.example/<x>")) {
+        for (url in listOf(
+            "https://push.example/%zz",
+            "https://[::1/up",
+            "https://",
+            ":",
+            "https://push.example/<x>",
+        )) {
             assertEquals(PushUrlProblem.NotUri, pushUrlProblem(url), url)
         }
     }

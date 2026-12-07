@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2019-2020 aTox contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -15,7 +16,7 @@ import im.toxi.core.vo.User
 
 @Database(
     entities = [Contact::class, FileTransfer::class, FriendRequest::class, Message::class, User::class],
-    version = 5,
+    version = 6,
 )
 @TypeConverters(Converters::class)
 abstract class Database : RoomDatabase() {
