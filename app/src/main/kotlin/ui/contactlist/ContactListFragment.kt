@@ -47,8 +47,36 @@ const val ARG_SHARE = "share"
 /** What the fragment shows: nothing yet, the request for the profile's password, or the chats. */
 private sealed interface Start {
     data object Pending : Start
-    data class Locked(val wrongPassword: Boolean = false) : Start
+    data class Locked(val failure: UnlockFailure? = null, val failedAttempts: Int = 0) : Start
     data object Running : Start
+}
+
+/** Why the profile did not open with the password that was entered. */
+internal sealed interface UnlockFailure {
+    data object WrongPassword : UnlockFailure
+
+    /** The password was right, Tox refused the proxy settings. */
+    data object Proxy : UnlockFailure
+
+    /** The password was right, Tox did not start for the reason it names. */
+    data class Other(val status: ToxSaveStatus) : UnlockFailure
+}
+
+/**
+ * What [status] means after an attempt with a password. The password is checked first, by decrypting
+ * the save; only that failure is reported as [ToxSaveStatus.Encrypted]. Every other status comes from
+ * starting Tox with the decrypted save.
+ */
+internal fun unlockFailure(status: ToxSaveStatus): UnlockFailure? = when (status) {
+    ToxSaveStatus.Ok -> null
+
+    ToxSaveStatus.Encrypted -> UnlockFailure.WrongPassword
+
+    ToxSaveStatus.BadProxyHost, ToxSaveStatus.BadProxyPort,
+    ToxSaveStatus.BadProxyType, ToxSaveStatus.ProxyNotFound,
+    -> UnlockFailure.Proxy
+
+    else -> UnlockFailure.Other(status)
 }
 
 class ContactListFragment : Fragment() {
@@ -78,9 +106,14 @@ class ContactListFragment : Fragment() {
                 Start.Pending -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
 
                 is Start.Locked -> UnlockScreen(
-                    wrongPassword = s.wrongPassword,
+                    error = when (val failure = s.failure) {
+                        null, UnlockFailure.Proxy -> null
+                        UnlockFailure.WrongPassword -> stringResource(R.string.incorrect_password)
+                        is UnlockFailure.Other -> stringResource(R.string.home_unlock_failed, failure.status.name)
+                    },
                     onUnlock = ::unlock,
                     onQuit = { activity?.finishAffinity() },
+                    failedAttempts = s.failedAttempts,
                 )
 
                 Start.Running -> Home()
@@ -102,10 +135,7 @@ class ContactListFragment : Fragment() {
         when (val status = viewModel.tryLoadTox(null)) {
             ToxSaveStatus.BadProxyHost, ToxSaveStatus.BadProxyPort,
             ToxSaveStatus.BadProxyType, ToxSaveStatus.ProxyNotFound,
-            -> {
-                Toast.makeText(requireContext(), getString(R.string.warn_proxy_broken), Toast.LENGTH_LONG).show()
-                findNavController().navigate(R.id.action_contactListFragment_to_settingsFragment)
-            }
+            -> fixProxy()
 
             ToxSaveStatus.SaveNotFound ->
                 findNavController().navigate(R.id.action_contactListFragment_to_profileFragment)
@@ -119,11 +149,23 @@ class ContactListFragment : Fragment() {
     }
 
     private fun unlock(password: String) {
-        if (viewModel.tryLoadTox(password) == ToxSaveStatus.Ok) {
-            onRunning()
-        } else {
-            start = Start.Locked(wrongPassword = true)
+        val attempts = (start as? Start.Locked)?.failedAttempts ?: 0
+        when (val failure = unlockFailure(viewModel.tryLoadTox(password))) {
+            null -> onRunning()
+
+            // As when starting without a password: the settings are the only place to repair this.
+            UnlockFailure.Proxy -> {
+                start = Start.Locked(failedAttempts = attempts + 1)
+                fixProxy()
+            }
+
+            else -> start = Start.Locked(failure, attempts + 1)
         }
+    }
+
+    private fun fixProxy() {
+        Toast.makeText(requireContext(), getString(R.string.warn_proxy_broken), Toast.LENGTH_LONG).show()
+        findNavController().navigate(R.id.action_contactListFragment_to_settingsFragment)
     }
 
     /** Tox runs: show the chats and do what waited for that. Called once per view. */

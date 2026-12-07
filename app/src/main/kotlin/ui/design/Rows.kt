@@ -232,7 +232,8 @@ fun ToxiTextField(
 
 /**
  * Password input. The text is hidden and cannot be copied or cut out of the
- * field, and the keyboard is asked not to learn from it.
+ * field, and the keyboard is asked not to learn from it. With [onSubmit] the
+ * keyboard's action key is "done" and calls it.
  */
 @Composable
 fun ToxiPasswordField(
@@ -242,6 +243,7 @@ fun ToxiPasswordField(
     hint: String? = null,
     error: String? = null,
     enabled: Boolean = true,
+    onSubmit: (() -> Unit)? = null,
 ) {
     OutlinedSecureTextField(
         state = state,
@@ -249,7 +251,12 @@ fun ToxiPasswordField(
         label = { Text(label) },
         supportingText = (error ?: hint)?.let { { Text(it) } },
         isError = error != null,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Password,
+            autoCorrectEnabled = false,
+            imeAction = if (onSubmit != null) ImeAction.Done else ImeAction.Unspecified,
+        ),
+        onKeyboardAction = onSubmit?.let { submit -> KeyboardActionHandler { submit() } },
         shape = MaterialTheme.shapes.medium,
         colors = toxiTextFieldColors(),
         modifier = modifier.fillMaxWidth(),

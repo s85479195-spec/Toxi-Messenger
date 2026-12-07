@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,9 +42,12 @@ import im.toxi.app.ui.theme.Spacing
  * waits for its password. A wrong password can be tried again.
  */
 @Composable
-fun UnlockScreen(wrongPassword: Boolean, onUnlock: (password: String) -> Unit, onQuit: () -> Unit) {
+fun UnlockScreen(error: String?, onUnlock: (password: String) -> Unit, onQuit: () -> Unit, failedAttempts: Int = 0) {
     // Not saveable on purpose: the password must not end up in the saved instance state.
     val password = remember { TextFieldState() }
+    // Every failed attempt empties the field: that is also what shows that a second one was made at all.
+    LaunchedEffect(failedAttempts) { if (failedAttempts > 0) password.clearText() }
+    val unlock = { if (password.text.isNotEmpty()) onUnlock(password.text.toString()) }
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         Box(
             Modifier.windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()),
@@ -63,11 +68,12 @@ fun UnlockScreen(wrongPassword: Boolean, onUnlock: (password: String) -> Unit, o
                 ToxiPasswordField(
                     password,
                     label = stringResource(R.string.password),
-                    error = if (wrongPassword) stringResource(R.string.incorrect_password) else null,
+                    error = error,
+                    onSubmit = unlock,
                 )
                 PrimaryButton(
                     stringResource(R.string.unlock_profile),
-                    onClick = { onUnlock(password.text.toString()) },
+                    onClick = unlock,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = password.text.isNotEmpty(),
                 )

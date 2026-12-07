@@ -24,6 +24,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
@@ -31,6 +32,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.app.ui.design.Presence
 import im.toxi.app.ui.saveScreenshot
 import im.toxi.app.ui.theme.ToxiTheme
+import im.toxi.domain.tox.ToxSaveStatus
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -258,16 +260,17 @@ class HomeScreenTest {
     @Test
     fun `a wrong password can be tried again`() {
         val tried = mutableListOf<String>()
-        var wrong by mutableStateOf(false)
+        var attempts by mutableStateOf(0)
         rule.setContent {
             ToxiTheme {
                 UnlockScreen(
-                    wrong,
+                    error = if (attempts > 0) "Incorrect password" else null,
                     onUnlock = {
                         tried += it
-                        wrong = true
+                        attempts++
                     },
                     onQuit = {},
+                    failedAttempts = attempts,
                 )
             }
         }
@@ -277,8 +280,29 @@ class HomeScreenTest {
         rule.onNode(password).performTextInput("hunter2")
         rule.onNodeWithText("Unlock profile").performClick()
         rule.onNodeWithText("Incorrect password").assertIsDisplayed()
-        rule.onNodeWithText("Unlock profile").assertIsEnabled().performClick()
-        assertEquals(listOf("hunter2", "hunter2"), tried)
+
+        // The field was emptied, here and after every further attempt.
+        rule.onNodeWithText("Unlock profile").assertIsNotEnabled()
+        rule.onNode(password).performTextInput("hunter3")
+        rule.onNode(password).performImeAction()
+        rule.onNodeWithText("Unlock profile").assertIsNotEnabled()
+        assertEquals(listOf("hunter2", "hunter3"), tried)
+    }
+
+    @Test
+    fun `only a password that does not decrypt the profile is called wrong`() {
+        assertEquals(null, unlockFailure(ToxSaveStatus.Ok))
+        assertEquals(UnlockFailure.WrongPassword, unlockFailure(ToxSaveStatus.Encrypted))
+        for (status in listOf(
+            ToxSaveStatus.BadProxyHost,
+            ToxSaveStatus.BadProxyPort,
+            ToxSaveStatus.BadProxyType,
+            ToxSaveStatus.ProxyNotFound,
+        )) {
+            assertEquals(UnlockFailure.Proxy, unlockFailure(status))
+        }
+        assertEquals(UnlockFailure.Other(ToxSaveStatus.PortAlloc), unlockFailure(ToxSaveStatus.PortAlloc))
+        assertEquals(UnlockFailure.Other(ToxSaveStatus.BadFormat), unlockFailure(ToxSaveStatus.BadFormat))
     }
 
     @Test
