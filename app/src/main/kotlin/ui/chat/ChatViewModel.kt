@@ -205,7 +205,9 @@ class ChatViewModel @Inject constructor(
     fun delete(messageId: Long) {
         val item = items.value?.find { it.key == messageId } ?: return
         scope.launch {
-            if (item is TransferItem) {
+            // Without its record there is no transfer to stop and no file to delete, and asking for the
+            // record fails: only the message is left to remove.
+            if (item is TransferItem && item.state != TransferState.Missing) {
                 fileTransferManager.delete(item.transferId)
             }
             chatManager.deleteMessage(messageId)
