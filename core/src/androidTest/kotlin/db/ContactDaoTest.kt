@@ -117,7 +117,7 @@ class ContactDaoTest {
         dao.setAvatarUri(second.publicKey, first.avatarUri)
         dao.setHasUnreadMessages(second.publicKey, first.hasUnreadMessages)
         dao.setDraftMessage(second.publicKey, first.draftMessage)
-        assertEquals(first, dao.load(second.publicKey).first().copy(publicKey = first.publicKey))
+        assertEquals(first, dao.load(second.publicKey).first()?.copy(publicKey = first.publicKey))
     }
 
     @Test

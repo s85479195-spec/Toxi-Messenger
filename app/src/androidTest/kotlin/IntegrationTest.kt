@@ -24,6 +24,7 @@ import dagger.BindsInstance
 import dagger.Component
 import dagger.Module
 import dagger.Provides
+import im.toxi.app.db.DatabaseStartup
 import im.toxi.app.di.AndroidModule
 import im.toxi.app.di.AppComponent
 import im.toxi.app.di.DaoModule
@@ -60,6 +61,10 @@ class TestModule {
     @Provides
     fun provideDatabase(appContext: Context): Database =
         Room.inMemoryDatabaseBuilder(appContext, Database::class.java).build()
+
+    @Provides
+    fun provideDatabaseStartup(appContext: Context): DatabaseStartup =
+        (appContext.applicationContext as App).databaseStartup
 
     @Provides
     fun provideBootstrapNodeRegistry(nodeRegistry: BootstrapNodeRegistryImpl): BootstrapNodeRegistry = nodeRegistry
