@@ -13,6 +13,7 @@ import android.util.Log
 import android.util.LruCache
 import android.widget.Toast
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.net.toUri
@@ -264,6 +265,21 @@ class ChatViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private var draftRestored = false
+
+    /**
+     * Puts the draft stored with [contact] into the empty field. Only the first call does anything: after
+     * that the text lives in [input], and what leaving the chat stores must not come back into a field
+     * the user has emptied since. The stored draft is cleared either way.
+     */
+    fun restoreDraft(contact: Contact) {
+        if (draftRestored) return
+        draftRestored = true
+        if (contact.draftMessage.isEmpty()) return
+        if (input.text.isEmpty()) input.setTextAndPlaceCursorAtEnd(contact.draftMessage)
+        clearDraft()
     }
 
     fun setDraft(draft: String) = contactManager.setDraft(publicKey, draft)

@@ -19,7 +19,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -153,10 +152,7 @@ class ChatFragment : Fragment() {
                 return@observe
             }
 
-            if (contact.draftMessage.isNotEmpty() && viewModel.input.text.isEmpty()) {
-                viewModel.input.setTextAndPlaceCursorAtEnd(contact.draftMessage)
-                viewModel.clearDraft()
-            }
+            viewModel.restoreDraft(contact)
         }
     }
 
