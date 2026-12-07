@@ -1146,6 +1146,11 @@ Verhalten des Systems ab Android 12 aus den AOSP-Quellen (`SplashscreenContentDr
 | `reuse lint` | konform (975 Dateien mit Urheber- und Lizenzangabe) |
 
 **Offen / nicht verifiziert:**
+- **Beschnittener Schriftzug (Frage an den Product Owner):** In der Nachbildung für Android 12+
+  (`evidence/c2/start-screen-android-12-variants.jpg`) schneidet die Kreismaske den Schriftzug „TOXI“ des
+  Vordergrunds ab: Die Grafik reicht über die sichere Zone adaptiver Symbole (die inneren 66 von 108 dp) hinaus.
+  Dasselbe gilt für runde Launcher-Masken. Abhilfe wäre ein Vordergrund mit dem Zeichen ohne Schriftzug oder
+  verkleinert in der sicheren Zone; ein eigenes Startbild würde auf Android 12+ die gewählte Variante verlieren.
 - **Kein Lauf auf Gerät oder Emulator.** Wie Android 12+ den Startbildschirm wirklich zeichnet (Symbol des Alias,
   Größe, Maske des Herstellers, hell/dunkel nach `setSplashScreenTheme`), ist aus den AOSP-Quellen gelesen, nicht
   beobachtet; Hersteller-Launcher können anders starten. Auch ob ein Launcher nach dem Wechsel der Variante den
