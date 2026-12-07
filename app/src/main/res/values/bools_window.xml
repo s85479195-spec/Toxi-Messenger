@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Toxi contributors
+SPDX-License-Identifier: GPL-3.0-only
+Dark status bar icons on the light day background; light icons at night (values-night).
+-->
+<resources>
+    <bool name="toxiLightStatusBar">true</bool>
+</resources>
