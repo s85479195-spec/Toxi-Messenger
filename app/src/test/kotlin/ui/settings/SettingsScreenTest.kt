@@ -285,6 +285,11 @@ class SettingsScreenTest {
     @Config(qualifiers = "+night")
     fun `changing the password needs the current one and the new one twice`() {
         show(defaults.copy(hasPassword = true))
+        // The password protects the profile file and nothing else, and the screen says so.
+        rule.onNodeWithText(
+            "Encrypts your Tox profile file on this device: your keys, name and contact list. Toxi asks for the " +
+                "password when it starts. Messages and received files on this device are not encrypted by Toxi.",
+        ).assertExists()
         rule.onNodeWithText("Change password").performScrollTo().performClick()
 
         rule.onNodeWithText("Current password").performTextInput("wrong")
@@ -315,7 +320,10 @@ class SettingsScreenTest {
 
         rule.onNodeWithText("Remove password").assertIsNotEnabled()
         rule.onNodeWithText("Current password").performTextInput("old")
-        rule.onNodeWithText("Without a password your profile is stored unencrypted on this device.").assertIsDisplayed()
+        rule.onNodeWithText(
+            "Without a password your Tox profile file (your keys, name and contact list) is stored unencrypted on " +
+                "this device.",
+        ).assertIsDisplayed()
         saveScreenshot(checkNotNull(ShadowDialog.getLatestDialog().window).decorView, "settings-password-remove-light")
         rule.onNodeWithText("Remove password").assertIsEnabled().performClick()
 
@@ -325,7 +333,11 @@ class SettingsScreenTest {
     @Test
     fun `without a password one is set by typing it twice`() {
         show(defaults.copy(hasPassword = false), recording.copy(isCurrentPassword = { it.isEmpty() }))
-        rule.onNodeWithText("No password: your profile is stored unencrypted on this device.").assertExists()
+        // What a password would and would not protect is said before one is set.
+        rule.onNodeWithText(
+            "No password: your Tox profile file (your keys, name and contact list) is stored unencrypted on this " +
+                "device. A password would encrypt that file only, not your messages or received files.",
+        ).assertExists()
         rule.onNodeWithText("Set password").performScrollTo().performClick()
 
         rule.onNodeWithText("Current password").assertDoesNotExist()
