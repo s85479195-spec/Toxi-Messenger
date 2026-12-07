@@ -1,0 +1,1495 @@
+{
+  "schema": 1,
+  "comment": "Single source of the third-party components that end up in the APK. The in-app licences screen reads this file; NOTICE.md is generated from it (./gradlew :app:generateNotice); ./gradlew :app:checkLicenseInventory fails when the release runtime classpath and this list differ.",
+  "reserved": [
+    {
+      "id": "sqlcipher",
+      "artifact": "net.zetetic:sqlcipher-android",
+      "note": "Entry and notice file are added together with the dependency (database encryption work)."
+    }
+  ],
+  "components": [
+    {
+      "id": "c-toxcore",
+      "name": "c-toxcore (Tox core, audio/video and encrypted save)",
+      "version": "0.2.25",
+      "license": "GPL-3.0-or-later",
+      "copyright": [
+        "2016-2026 The TokTok team",
+        "2013 Tox project"
+      ],
+      "url": "https://github.com/TokTok/c-toxcore",
+      "part": "native",
+      "texts": [
+        "LICENSES/GPL-3.0-only.txt"
+      ],
+      "pin": {
+        "file": "scripts/native/versions.env",
+        "key": "TOXCORE_REF"
+      }
+    },
+    {
+      "id": "cmp",
+      "name": "CMP (MessagePack implementation in C)",
+      "version": "bundled with c-toxcore 0.2.25",
+      "license": "MIT",
+      "copyright": [
+        "2020-2024 Charles Gunyon"
+      ],
+      "url": "https://github.com/camgunz/cmp",
+      "part": "native",
+      "texts": [
+        "third_party/notices/cmp-LICENSE.txt"
+      ]
+    },
+    {
+      "id": "jvm-toxcore-c",
+      "name": "jvm-toxcore-c (tox4j, Java/Kotlin bindings for c-toxcore)",
+      "version": "7c6b9a6fffbdac95dbe803c53ff0986a06f63385",
+      "license": "GPL-3.0-only",
+      "copyright": [
+        "TokTok/jvm-toxcore-c contributors"
+      ],
+      "url": "https://github.com/TokTok/jvm-toxcore-c",
+      "part": "native",
+      "texts": [
+        "LICENSES/GPL-3.0-only.txt"
+      ],
+      "pin": {
+        "file": "scripts/native/versions.env",
+        "key": "TOX4J_COMMIT"
+      },
+      "note": "Commit after v0.2.0. The sources carry no copyright notice; the repository states GPL-3.0 in its LICENSE file without \"or later\"."
+    },
+    {
+      "id": "libsodium",
+      "name": "libsodium",
+      "version": "1.0.22",
+      "license": "ISC",
+      "copyright": [
+        "2013-2026 Frank Denis"
+      ],
+      "url": "https://github.com/jedisct1/libsodium",
+      "part": "native",
+      "texts": [
+        "third_party/notices/libsodium-LICENSE.txt"
+      ],
+      "pin": {
+        "file": "scripts/native/versions.env",
+        "key": "LIBSODIUM_REF"
+      }
+    },
+    {
+      "id": "opus",
+      "name": "Opus audio codec",
+      "version": "1.6.1",
+      "license": "BSD-3-Clause",
+      "copyright": [
+        "2001-2023 Xiph.Org, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, CSIRO, Gregory Maxwell, Mark Borgerding, Erik de Castro Lopo, Mozilla, Amazon"
+      ],
+      "url": "https://github.com/xiph/opus",
+      "part": "native",
+      "texts": [
+        "third_party/notices/opus-COPYING.txt"
+      ],
+      "pin": {
+        "file": "scripts/native/versions.env",
+        "key": "OPUS_REF"
+      }
+    },
+    {
+      "id": "libvpx",
+      "name": "libvpx (VP8 video codec)",
+      "version": "1.17.0",
+      "license": "BSD-3-Clause",
+      "copyright": [
+        "2010 The WebM Project authors"
+      ],
+      "url": "https://github.com/webmproject/libvpx",
+      "part": "native",
+      "texts": [
+        "third_party/notices/libvpx-LICENSE.txt",
+        "third_party/notices/libvpx-PATENTS.txt"
+      ],
+      "pin": {
+        "file": "scripts/native/versions.env",
+        "key": "LIBVPX_REF"
+      },
+      "note": "Built with scripts/native/patches/libvpx-android.patch."
+    },
+    {
+      "id": "protobuf-cpp",
+      "name": "Protocol Buffers (C++ lite runtime)",
+      "version": "36.2",
+      "license": "BSD-3-Clause",
+      "copyright": [
+        "2008 Google Inc."
+      ],
+      "url": "https://github.com/protocolbuffers/protobuf",
+      "part": "native",
+      "texts": [
+        "third_party/notices/protobuf-LICENSE.txt"
+      ],
+      "pin": {
+        "file": "scripts/native/versions.env",
+        "key": "PROTOBUF_REF"
+      }
+    },
+    {
+      "id": "utf8-range",
+      "name": "utf8_range",
+      "version": "bundled with Protocol Buffers 36.2",
+      "license": "MIT",
+      "copyright": [
+        "2019 Yibo Cai",
+        "2022 Google LLC"
+      ],
+      "url": "https://github.com/protocolbuffers/protobuf/tree/main/third_party/utf8_range",
+      "part": "native",
+      "texts": [
+        "third_party/notices/utf8_range-LICENSE.txt"
+      ]
+    },
+    {
+      "id": "abseil",
+      "name": "Abseil C++",
+      "version": "20250512.1",
+      "license": "Apache-2.0",
+      "copyright": [
+        "2017 The Abseil Authors"
+      ],
+      "url": "https://github.com/abseil/abseil-cpp",
+      "part": "native",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "pin": {
+        "file": "scripts/native/versions.env",
+        "key": "ABSEIL_REF"
+      }
+    },
+    {
+      "id": "llvm-libcxx",
+      "name": "LLVM libc++ and libc++abi (from the Android NDK)",
+      "version": "NDK 29.0.14206865",
+      "license": "Apache-2.0 WITH LLVM-exception",
+      "copyright": [
+        "The LLVM Project contributors"
+      ],
+      "url": "https://github.com/llvm/llvm-project",
+      "part": "native",
+      "texts": [
+        "third_party/notices/llvm-libcxx-LICENSE.txt",
+        "third_party/notices/llvm-libcxxabi-LICENSE.txt"
+      ],
+      "pin": {
+        "file": "scripts/native/versions.env",
+        "key": "NDK_VERSION"
+      }
+    },
+    {
+      "id": "font-inter",
+      "name": "Inter (font)",
+      "version": "4.001",
+      "license": "OFL-1.1",
+      "copyright": [
+        "2016 The Inter Project Authors (https://github.com/rsms/inter)"
+      ],
+      "url": "https://github.com/rsms/inter",
+      "part": "asset",
+      "texts": [
+        "third_party/fonts/Inter-OFL.txt"
+      ],
+      "note": "Modified version: static weights, subset to Latin, Greek and Cyrillic (branding/make_fonts.py). The copyright year in the font is 2016, in its OFL.txt 2020."
+    },
+    {
+      "id": "font-space-grotesk",
+      "name": "Space Grotesk (font)",
+      "version": "2.000",
+      "license": "OFL-1.1",
+      "copyright": [
+        "2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)"
+      ],
+      "url": "https://github.com/floriankarsten/space-grotesk",
+      "part": "asset",
+      "texts": [
+        "third_party/fonts/SpaceGrotesk-OFL.txt"
+      ],
+      "note": "Modified version: static weights, subset to Latin, Greek and Cyrillic (branding/make_fonts.py)."
+    },
+    {
+      "id": "lucide",
+      "name": "Lucide (icons)",
+      "version": "1.88.0",
+      "license": "ISC AND MIT",
+      "copyright": [
+        "2026 Lucide Icons and Contributors",
+        "2013-present Cole Bemis (icons derived from Feather)"
+      ],
+      "url": "https://github.com/lucide-icons/lucide",
+      "part": "asset",
+      "texts": [
+        "third_party/lucide/LICENSE"
+      ],
+      "note": "Converted to Android vector drawables with stroke width 1.8 (branding/make_ui_icons.py)."
+    },
+    {
+      "id": "material-icons",
+      "name": "Material Design icons",
+      "version": "not recorded (taken over from aTox)",
+      "license": "Apache-2.0",
+      "copyright": [
+        "Google LLC"
+      ],
+      "url": "https://github.com/google/material-design-icons",
+      "part": "asset",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "note": "Seven icons: attach_file, arrow_back, call, call_end, not_interested, qr_code, send."
+    },
+    {
+      "id": "androidx-activity",
+      "name": "AndroidX Activity",
+      "version": "1.13.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.activity:activity-compose:1.13.0",
+        "androidx.activity:activity-ktx:1.13.0",
+        "androidx.activity:activity:1.13.0"
+      ]
+    },
+    {
+      "id": "androidx-annotation",
+      "name": "AndroidX Annotation",
+      "version": "1.10.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.annotation:annotation-jvm:1.10.0",
+        "androidx.annotation:annotation:1.10.0"
+      ]
+    },
+    {
+      "id": "androidx-annotation-1-5-0",
+      "name": "AndroidX Annotation (annotation-experimental)",
+      "version": "1.5.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.annotation:annotation-experimental:1.5.0"
+      ]
+    },
+    {
+      "id": "androidx-appcompat",
+      "name": "AndroidX AppCompat",
+      "version": "1.8.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.appcompat:appcompat-resources:1.8.0",
+        "androidx.appcompat:appcompat:1.8.0"
+      ]
+    },
+    {
+      "id": "androidx-arch-core",
+      "name": "AndroidX Architecture Components Core",
+      "version": "2.2.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.arch.core:core-common:2.2.0",
+        "androidx.arch.core:core-runtime:2.2.0"
+      ]
+    },
+    {
+      "id": "androidx-autofill",
+      "name": "AndroidX Autofill",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.autofill:autofill:1.0.0"
+      ]
+    },
+    {
+      "id": "androidx-cardview",
+      "name": "AndroidX CardView",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.cardview:cardview:1.0.0"
+      ]
+    },
+    {
+      "id": "androidx-collection",
+      "name": "AndroidX Collection",
+      "version": "1.6.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.collection:collection-jvm:1.6.0",
+        "androidx.collection:collection-ktx:1.6.0",
+        "androidx.collection:collection:1.6.0"
+      ]
+    },
+    {
+      "id": "androidx-compose-animation",
+      "name": "AndroidX Compose Animation",
+      "version": "1.13.1",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.compose.animation:animation-android:1.13.1",
+        "androidx.compose.animation:animation-core-android:1.13.1",
+        "androidx.compose.animation:animation-core:1.13.1",
+        "androidx.compose.animation:animation:1.13.1"
+      ]
+    },
+    {
+      "id": "androidx-compose-foundation",
+      "name": "AndroidX Compose Foundation",
+      "version": "1.13.1",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.compose.foundation:foundation-android:1.13.1",
+        "androidx.compose.foundation:foundation-layout-android:1.13.1",
+        "androidx.compose.foundation:foundation-layout:1.13.1",
+        "androidx.compose.foundation:foundation:1.13.1"
+      ]
+    },
+    {
+      "id": "androidx-compose-material",
+      "name": "AndroidX Compose Material (ripple)",
+      "version": "1.13.1",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.compose.material:material-ripple-android:1.13.1",
+        "androidx.compose.material:material-ripple:1.13.1"
+      ]
+    },
+    {
+      "id": "androidx-compose-material3",
+      "name": "AndroidX Compose Material 3",
+      "version": "1.5.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.compose.material3:material3-android:1.5.0",
+        "androidx.compose.material3:material3-ripple-android:1.5.0",
+        "androidx.compose.material3:material3-ripple:1.5.0",
+        "androidx.compose.material3:material3:1.5.0"
+      ]
+    },
+    {
+      "id": "androidx-compose-runtime",
+      "name": "AndroidX Compose Runtime",
+      "version": "1.13.1",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.compose.runtime:runtime-android:1.13.1",
+        "androidx.compose.runtime:runtime-annotation-android:1.13.1",
+        "androidx.compose.runtime:runtime-annotation:1.13.1",
+        "androidx.compose.runtime:runtime-livedata:1.13.1",
+        "androidx.compose.runtime:runtime-retain-android:1.13.1",
+        "androidx.compose.runtime:runtime-retain:1.13.1",
+        "androidx.compose.runtime:runtime-saveable-android:1.13.1",
+        "androidx.compose.runtime:runtime-saveable:1.13.1",
+        "androidx.compose.runtime:runtime:1.13.1"
+      ]
+    },
+    {
+      "id": "androidx-compose-ui",
+      "name": "AndroidX Compose UI",
+      "version": "1.13.1",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.compose.ui:ui-android:1.13.1",
+        "androidx.compose.ui:ui-geometry-android:1.13.1",
+        "androidx.compose.ui:ui-geometry:1.13.1",
+        "androidx.compose.ui:ui-graphics-android:1.13.1",
+        "androidx.compose.ui:ui-graphics:1.13.1",
+        "androidx.compose.ui:ui-text-android:1.13.1",
+        "androidx.compose.ui:ui-text:1.13.1",
+        "androidx.compose.ui:ui-unit-android:1.13.1",
+        "androidx.compose.ui:ui-unit:1.13.1",
+        "androidx.compose.ui:ui-util-android:1.13.1",
+        "androidx.compose.ui:ui-util:1.13.1",
+        "androidx.compose.ui:ui:1.13.1"
+      ]
+    },
+    {
+      "id": "androidx-concurrent",
+      "name": "AndroidX Concurrent",
+      "version": "1.1.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.concurrent:concurrent-futures:1.1.0"
+      ]
+    },
+    {
+      "id": "androidx-constraintlayout-1-1-2",
+      "name": "AndroidX ConstraintLayout (constraintlayout-core)",
+      "version": "1.1.2",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/constraintlayout",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.constraintlayout:constraintlayout-core:1.1.2"
+      ]
+    },
+    {
+      "id": "androidx-constraintlayout",
+      "name": "AndroidX ConstraintLayout",
+      "version": "2.2.2",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/constraintlayout",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.constraintlayout:constraintlayout:2.2.2"
+      ]
+    },
+    {
+      "id": "androidx-coordinatorlayout",
+      "name": "AndroidX CoordinatorLayout",
+      "version": "1.1.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.coordinatorlayout:coordinatorlayout:1.1.0"
+      ]
+    },
+    {
+      "id": "androidx-core-1-0-0",
+      "name": "AndroidX Core (core-viewtree)",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.core:core-viewtree:1.0.0"
+      ]
+    },
+    {
+      "id": "androidx-core",
+      "name": "AndroidX Core",
+      "version": "1.19.1",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.core:core-ktx:1.19.1",
+        "androidx.core:core:1.19.1"
+      ]
+    },
+    {
+      "id": "androidx-cursoradapter",
+      "name": "AndroidX CursorAdapter",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.cursoradapter:cursoradapter:1.0.0"
+      ]
+    },
+    {
+      "id": "androidx-customview-1-0-0",
+      "name": "AndroidX CustomView (customview-poolingcontainer)",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.customview:customview-poolingcontainer:1.0.0"
+      ]
+    },
+    {
+      "id": "androidx-customview",
+      "name": "AndroidX CustomView",
+      "version": "1.2.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.customview:customview:1.2.0"
+      ]
+    },
+    {
+      "id": "androidx-databinding",
+      "name": "AndroidX View Binding",
+      "version": "9.5.3",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://android.googlesource.com/platform/frameworks/data-binding",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.databinding:viewbinding:9.5.3"
+      ]
+    },
+    {
+      "id": "androidx-drawerlayout",
+      "name": "AndroidX DrawerLayout",
+      "version": "1.1.1",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.drawerlayout:drawerlayout:1.1.1"
+      ]
+    },
+    {
+      "id": "androidx-dynamicanimation",
+      "name": "AndroidX DynamicAnimation",
+      "version": "1.1.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.dynamicanimation:dynamicanimation:1.1.0"
+      ]
+    },
+    {
+      "id": "androidx-emoji2",
+      "name": "AndroidX Emoji2",
+      "version": "1.7.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.emoji2:emoji2-views-helper:1.7.0",
+        "androidx.emoji2:emoji2:1.7.0"
+      ]
+    },
+    {
+      "id": "androidx-exifinterface",
+      "name": "AndroidX ExifInterface",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.exifinterface:exifinterface:1.0.0"
+      ]
+    },
+    {
+      "id": "androidx-fragment",
+      "name": "AndroidX Fragment",
+      "version": "1.9.1",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.fragment:fragment-ktx:1.9.1",
+        "androidx.fragment:fragment:1.9.1"
+      ]
+    },
+    {
+      "id": "androidx-graphics",
+      "name": "AndroidX Graphics",
+      "version": "1.0.1",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.graphics:graphics-shapes-android:1.0.1",
+        "androidx.graphics:graphics-shapes:1.0.1"
+      ]
+    },
+    {
+      "id": "androidx-graphics-1-1-0",
+      "name": "AndroidX Graphics (graphics-path)",
+      "version": "1.1.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.graphics:graphics-path:1.1.0"
+      ]
+    },
+    {
+      "id": "androidx-interpolator",
+      "name": "AndroidX Interpolator",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.interpolator:interpolator:1.0.0"
+      ]
+    },
+    {
+      "id": "androidx-lifecycle",
+      "name": "AndroidX Lifecycle",
+      "version": "2.11.1",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.lifecycle:lifecycle-common-java8:2.11.1",
+        "androidx.lifecycle:lifecycle-common-jvm:2.11.1",
+        "androidx.lifecycle:lifecycle-common:2.11.1",
+        "androidx.lifecycle:lifecycle-livedata-core-ktx:2.11.1",
+        "androidx.lifecycle:lifecycle-livedata-core:2.11.1",
+        "androidx.lifecycle:lifecycle-livedata-ktx:2.11.1",
+        "androidx.lifecycle:lifecycle-livedata:2.11.1",
+        "androidx.lifecycle:lifecycle-process:2.11.1",
+        "androidx.lifecycle:lifecycle-runtime-android:2.11.1",
+        "androidx.lifecycle:lifecycle-runtime-compose-android:2.11.1",
+        "androidx.lifecycle:lifecycle-runtime-compose:2.11.1",
+        "androidx.lifecycle:lifecycle-runtime-ktx-android:2.11.1",
+        "androidx.lifecycle:lifecycle-runtime-ktx:2.11.1",
+        "androidx.lifecycle:lifecycle-runtime:2.11.1",
+        "androidx.lifecycle:lifecycle-service:2.11.1",
+        "androidx.lifecycle:lifecycle-viewmodel-android:2.11.1",
+        "androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1",
+        "androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.11.1",
+        "androidx.lifecycle:lifecycle-viewmodel-savedstate:2.11.1",
+        "androidx.lifecycle:lifecycle-viewmodel:2.11.1"
+      ]
+    },
+    {
+      "id": "androidx-loader",
+      "name": "AndroidX Loader",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.loader:loader:1.0.0"
+      ]
+    },
+    {
+      "id": "androidx-navigation",
+      "name": "AndroidX Navigation",
+      "version": "2.10.2",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.navigation:navigation-common-android:2.10.2",
+        "androidx.navigation:navigation-common:2.10.2",
+        "androidx.navigation:navigation-fragment:2.10.2",
+        "androidx.navigation:navigation-runtime-android:2.10.2",
+        "androidx.navigation:navigation-runtime:2.10.2",
+        "androidx.navigation:navigation-ui:2.10.2"
+      ]
+    },
+    {
+      "id": "androidx-navigationevent",
+      "name": "AndroidX NavigationEvent",
+      "version": "1.1.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.navigationevent:navigationevent-android:1.1.0",
+        "androidx.navigationevent:navigationevent-compose-android:1.1.0",
+        "androidx.navigationevent:navigationevent-compose:1.1.0",
+        "androidx.navigationevent:navigationevent:1.1.0"
+      ]
+    },
+    {
+      "id": "androidx-preference",
+      "name": "AndroidX Preference",
+      "version": "1.2.1",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.preference:preference:1.2.1"
+      ]
+    },
+    {
+      "id": "androidx-profileinstaller",
+      "name": "AndroidX ProfileInstaller",
+      "version": "1.4.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.profileinstaller:profileinstaller:1.4.0"
+      ]
+    },
+    {
+      "id": "androidx-recyclerview",
+      "name": "AndroidX RecyclerView",
+      "version": "1.2.1",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.recyclerview:recyclerview:1.2.1"
+      ]
+    },
+    {
+      "id": "androidx-resourceinspection",
+      "name": "AndroidX Resource Inspection",
+      "version": "1.0.1",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.resourceinspection:resourceinspection-annotation:1.0.1"
+      ]
+    },
+    {
+      "id": "androidx-room",
+      "name": "AndroidX Room",
+      "version": "2.8.5",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.room:room-common-jvm:2.8.5",
+        "androidx.room:room-common:2.8.5",
+        "androidx.room:room-ktx:2.8.5",
+        "androidx.room:room-runtime-android:2.8.5",
+        "androidx.room:room-runtime:2.8.5"
+      ]
+    },
+    {
+      "id": "androidx-savedstate",
+      "name": "AndroidX SavedState",
+      "version": "1.5.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.savedstate:savedstate-android:1.5.0",
+        "androidx.savedstate:savedstate-compose-android:1.5.0",
+        "androidx.savedstate:savedstate-compose:1.5.0",
+        "androidx.savedstate:savedstate-ktx:1.5.0",
+        "androidx.savedstate:savedstate:1.5.0"
+      ]
+    },
+    {
+      "id": "androidx-slidingpanelayout",
+      "name": "AndroidX SlidingPaneLayout",
+      "version": "1.2.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.slidingpanelayout:slidingpanelayout:1.2.0"
+      ]
+    },
+    {
+      "id": "androidx-sqlite",
+      "name": "AndroidX SQLite",
+      "version": "2.6.2",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.sqlite:sqlite-android:2.6.2",
+        "androidx.sqlite:sqlite-framework-android:2.6.2",
+        "androidx.sqlite:sqlite-framework:2.6.2",
+        "androidx.sqlite:sqlite:2.6.2"
+      ]
+    },
+    {
+      "id": "androidx-startup",
+      "name": "AndroidX App Startup",
+      "version": "1.1.1",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.startup:startup-runtime:1.1.1"
+      ]
+    },
+    {
+      "id": "androidx-tracing",
+      "name": "AndroidX Tracing",
+      "version": "2.0.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.tracing:tracing-android:2.0.0",
+        "androidx.tracing:tracing:2.0.0"
+      ]
+    },
+    {
+      "id": "androidx-transition",
+      "name": "AndroidX Transition",
+      "version": "1.5.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.transition:transition:1.5.0"
+      ]
+    },
+    {
+      "id": "androidx-vectordrawable",
+      "name": "AndroidX VectorDrawable",
+      "version": "1.1.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.vectordrawable:vectordrawable-animated:1.1.0",
+        "androidx.vectordrawable:vectordrawable:1.1.0"
+      ]
+    },
+    {
+      "id": "androidx-versionedparcelable",
+      "name": "AndroidX VersionedParcelable",
+      "version": "1.1.1",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.versionedparcelable:versionedparcelable:1.1.1"
+      ]
+    },
+    {
+      "id": "androidx-viewpager",
+      "name": "AndroidX ViewPager",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.viewpager:viewpager:1.0.0"
+      ]
+    },
+    {
+      "id": "androidx-viewpager2",
+      "name": "AndroidX ViewPager2",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.viewpager2:viewpager2:1.0.0"
+      ]
+    },
+    {
+      "id": "androidx-window",
+      "name": "AndroidX Window",
+      "version": "1.5.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.window:window-core-android:1.5.0",
+        "androidx.window:window-core:1.5.0",
+        "androidx.window:window:1.5.0"
+      ]
+    },
+    {
+      "id": "com-google-android-material",
+      "name": "Material Components for Android",
+      "version": "1.14.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/material-components/material-components-android",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "com.google.android.material:material:1.14.0"
+      ]
+    },
+    {
+      "id": "com-google-dagger",
+      "name": "Dagger",
+      "version": "2.55",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Dagger Authors"
+      ],
+      "url": "https://github.com/google/dagger",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "com.google.dagger:dagger:2.55"
+      ]
+    },
+    {
+      "id": "com-google-errorprone",
+      "name": "Error Prone annotations",
+      "version": "2.15.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Error Prone Authors"
+      ],
+      "url": "https://github.com/google/error-prone",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "com.google.errorprone:error_prone_annotations:2.15.0"
+      ]
+    },
+    {
+      "id": "com-google-guava",
+      "name": "Guava ListenableFuture",
+      "version": "1.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Guava Authors"
+      ],
+      "url": "https://github.com/google/guava",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "com.google.guava:listenablefuture:1.0"
+      ]
+    },
+    {
+      "id": "com-google-protobuf",
+      "name": "Protocol Buffers (Java lite runtime)",
+      "version": "4.36.2",
+      "license": "BSD-3-Clause",
+      "copyright": [
+        "2008 Google Inc."
+      ],
+      "url": "https://github.com/protocolbuffers/protobuf",
+      "part": "library",
+      "texts": [
+        "third_party/notices/protobuf-LICENSE.txt"
+      ],
+      "artifacts": [
+        "com.google.protobuf:protobuf-javalite:4.36.2"
+      ]
+    },
+    {
+      "id": "com-squareup-okhttp3",
+      "name": "OkHttp",
+      "version": "3.10.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "Square, Inc."
+      ],
+      "url": "https://github.com/square/okhttp",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "com.squareup.okhttp3:okhttp:3.10.0"
+      ]
+    },
+    {
+      "id": "com-squareup-okio",
+      "name": "Okio",
+      "version": "1.14.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "Square, Inc."
+      ],
+      "url": "https://github.com/square/okio",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "com.squareup.okio:okio:1.14.0"
+      ]
+    },
+    {
+      "id": "com-squareup-picasso",
+      "name": "Picasso",
+      "version": "2.8",
+      "license": "Apache-2.0",
+      "copyright": [
+        "Square, Inc."
+      ],
+      "url": "https://github.com/square/picasso",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "com.squareup.picasso:picasso:2.8"
+      ]
+    },
+    {
+      "id": "io-nayuki",
+      "name": "QR Code generator library",
+      "version": "1.8.0",
+      "license": "MIT",
+      "copyright": [
+        "2022 Project Nayuki"
+      ],
+      "url": "https://github.com/nayuki/QR-Code-generator",
+      "part": "library",
+      "texts": [
+        "third_party/notices/qrcodegen-LICENSE.txt"
+      ],
+      "artifacts": [
+        "io.nayuki:qrcodegen:1.8.0"
+      ]
+    },
+    {
+      "id": "jakarta-inject",
+      "name": "Jakarta Dependency Injection API",
+      "version": "2.0.1",
+      "license": "Apache-2.0",
+      "copyright": [
+        "2009 The JSR-330 Expert Group",
+        "the respective authors (Eclipse Jakarta Dependency Injection project)"
+      ],
+      "url": "https://github.com/eclipse-ee4j/injection-api",
+      "part": "library",
+      "texts": [
+        "third_party/notices/jakarta-inject-NOTICE.md",
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "jakarta.inject:jakarta.inject-api:2.0.1"
+      ]
+    },
+    {
+      "id": "javax-inject",
+      "name": "javax.inject (JSR-330)",
+      "version": "1",
+      "license": "Apache-2.0",
+      "copyright": [
+        "2009 The JSR-330 Expert Group"
+      ],
+      "url": "https://github.com/javax-inject/javax-inject",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "javax.inject:javax.inject:1"
+      ]
+    },
+    {
+      "id": "org-jetbrains",
+      "name": "JetBrains Java annotations",
+      "version": "23.0.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "JetBrains s.r.o."
+      ],
+      "url": "https://github.com/JetBrains/java-annotations",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "org.jetbrains:annotations:23.0.0"
+      ]
+    },
+    {
+      "id": "org-jetbrains-kotlin",
+      "name": "Kotlin standard library",
+      "version": "2.2.20",
+      "license": "Apache-2.0",
+      "copyright": [
+        "JetBrains s.r.o. and Kotlin Programming Language contributors"
+      ],
+      "url": "https://github.com/JetBrains/kotlin",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "org.jetbrains.kotlin:kotlin-stdlib:2.2.20"
+      ]
+    },
+    {
+      "id": "org-jetbrains-kotlinx-coroutines",
+      "name": "kotlinx.coroutines",
+      "version": "1.11.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "JetBrains s.r.o. and contributors"
+      ],
+      "url": "https://github.com/Kotlin/kotlinx.coroutines",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0"
+      ]
+    },
+    {
+      "id": "org-jetbrains-kotlinx-serialization",
+      "name": "kotlinx.serialization",
+      "version": "1.7.3",
+      "license": "Apache-2.0",
+      "copyright": [
+        "JetBrains s.r.o. and contributors"
+      ],
+      "url": "https://github.com/Kotlin/kotlinx.serialization",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.7.3",
+        "org.jetbrains.kotlinx:kotlinx-serialization-core:1.7.3"
+      ]
+    },
+    {
+      "id": "org-jspecify",
+      "name": "JSpecify annotations",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The JSpecify Authors"
+      ],
+      "url": "https://github.com/jspecify/jspecify",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "org.jspecify:jspecify:1.0.0"
+      ]
+    }
+  ]
+}

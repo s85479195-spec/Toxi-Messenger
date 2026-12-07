@@ -84,7 +84,6 @@ SPDX-License-Identifier = "GPL-3.0-only"
 [[annotations]]
 path = [
     ".gitmodules",
-    "NOTICE.md",
     "app/src/main/assets/licenses/components.json",
     "app/src/main/res/drawable/ic_launcher_background_*.xml",
     "app/src/main/res/mipmap-anydpi-v26/*.xml",
