@@ -10,8 +10,11 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import android.util.LruCache
 import android.widget.Toast
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.net.toUri
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
@@ -53,6 +56,10 @@ import kotlinx.coroutines.withContext
 
 private const val TAG = "ChatViewModel"
 private const val STOP_TIMEOUT_MS = 5_000L
+private const val BYTES_PER_PIXEL = 4
+
+// The share of the app's memory that decoded previews may take.
+private const val PREVIEW_CACHE_FRACTION = 8
 
 enum class CallAvailability {
     Unavailable,
@@ -158,10 +165,40 @@ class ChatViewModel @Inject constructor(
     }
 
     fun createFt(file: Uri) = scope.launch {
-        // Make sure there's no stale cached image in Picasso.
+        // Make sure there's no stale cached image, here or in Picasso.
         // This happens if the user sends 2 different files with the same path (e.g. by overwriting one with the other.)
+        val location = file.toString()
+        previews.snapshot().keys.filter { it.first == location }.forEach { previews.remove(it) }
         Picasso.get().invalidate(file)
         fileTransferManager.create(publicKey, file)
+    }
+
+    // Decoded previews by location and width, for as long as the chat is open. Picasso's own memory cache
+    // is not filled by the synchronous load used below, so without this every row that scrolls back in
+    // would read and decode its file again.
+    private val previews = object : LruCache<Pair<String, Int>, ImageBitmap>(
+        (Runtime.getRuntime().maxMemory() / PREVIEW_CACHE_FRACTION).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+    ) {
+        override fun sizeOf(key: Pair<String, Int>, value: ImageBitmap) = value.width * value.height * BYTES_PER_PIXEL
+    }
+
+    /** The preview of an image transfer if it has been decoded at this width already; never blocks. */
+    fun cachedPreview(location: String, widthPx: Int): ImageBitmap? = previews[location to widthPx]
+
+    /** The picture of an image transfer, scaled down to the width it is shown at; null if it cannot be read. */
+    suspend fun preview(location: String, widthPx: Int): ImageBitmap? {
+        val key = location to widthPx
+        previews[key]?.let { return it }
+        val decoded = withContext(Dispatchers.IO) {
+            try {
+                Picasso.get().load(location).resize(widthPx, 0).onlyScaleDown().get()?.asImageBitmap()
+            } catch (e: Exception) {
+                Log.w(TAG, "No preview: $e")
+                null
+            }
+        }
+        if (decoded != null) previews.put(key, decoded)
+        return decoded
     }
 
     /** Deletes the message with this id and, if it stands for a file transfer, the transfer with its file. */
