@@ -34,6 +34,8 @@ import im.toxi.domain.tox.Tox
 import im.toxi.domain.tox.ToxAvEventListener
 import im.toxi.domain.tox.ToxEventListener
 import im.toxi.domain.tox.toMessageType
+import im.toxi.domain.wake.PushUrlPacket
+import im.toxi.domain.wake.readPushUrlPacket
 import java.net.URLConnection
 import java.util.Date
 import javax.inject.Inject
@@ -183,6 +185,18 @@ class EventListenerCallbacks @Inject constructor(
 
         friendTypingHandler = { publicKey, isTyping ->
             contactRepository.setTyping(publicKey, isTyping)
+        }
+
+        // The push URL of the contact (packet 181, TRIfA's GEMP). It is stored for the user to decide on and
+        // never logged: whoever has it can wake the contact's device.
+        friendLosslessPacketHandler = { publicKey, data ->
+            when (val packet = readPushUrlPacket(data)) {
+                null -> Unit
+                is PushUrlPacket.Offered -> contactRepository.offerPushUrl(publicKey, packet.url)
+                PushUrlPacket.Withdrawn -> contactRepository.withdrawPushUrl(publicKey)
+                is PushUrlPacket.Rejected ->
+                    Log.w(TAG, "Ignoring a push URL from ${publicKey.fingerprint()}: ${packet.problem}")
+            }
         }
     }
 

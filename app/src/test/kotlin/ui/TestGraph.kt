@@ -163,23 +163,24 @@ class TestGraph {
     val vpnGuard = FakeVpnGuard()
     val vpnPolicy = VpnPolicy(settings, vpnGuard)
     val vpnEnforcer = VpnEnforcer(tox, vpnPolicy, fileTransferManager, callManager)
+    val eventListenerCallbacks = EventListenerCallbacks(
+        context,
+        contactRepository,
+        friendRequestRepository,
+        messageRepository,
+        userRepository,
+        callManager,
+        chatManager,
+        fileTransferManager,
+        notificationHelper,
+        tox,
+        settings,
+    )
     val toxStarter = ToxStarter(
         fileTransferManager,
         saveManager,
         UserManager(scope, userRepository, tox),
-        EventListenerCallbacks(
-            context,
-            contactRepository,
-            friendRequestRepository,
-            messageRepository,
-            userRepository,
-            callManager,
-            chatManager,
-            fileTransferManager,
-            notificationHelper,
-            tox,
-            settings,
-        ),
+        eventListenerCallbacks,
         tox,
         ToxEventListener(),
         ToxAvEventListener(),
