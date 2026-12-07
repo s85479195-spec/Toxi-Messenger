@@ -22,6 +22,8 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import im.toxi.app.db.DatabaseStatus
+import im.toxi.app.db.notifyDatabaseNotReady
 import im.toxi.app.settings.Settings
 import im.toxi.app.tox.ToxStarter
 import im.toxi.core.repository.UserRepository
@@ -39,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val TAG = "ToxService"
 private const val NOTIFICATION_ID = 1984
@@ -112,17 +115,29 @@ class ToxService : LifecycleService() {
     }
 
     override fun onCreate() {
-        // The system can restart this service in a new process. If the database cannot be opened
-        // there, the user has to see why; that is the activity's part.
-        if (!(application as App).databaseStartup.readyInBackground()) {
-            Log.e(TAG, "Not starting: the database is not ready")
-            super.onCreate()
-            stopSelf()
-            return
-        }
-        (application as App).component.inject(this)
-
         super.onCreate()
+        // The system can restart this service in a new process, in which nothing has decided yet how
+        // the database is opened. That is decided off this thread; if the database then needs the
+        // screen (to be converted, or because it cannot be opened), the user is told so.
+        val startup = (application as App).databaseStartup
+        when (val decided = startup.decided) {
+            is DatabaseStatus.Ready -> start()
+            null -> lifecycleScope.launch {
+                val status = withContext(Dispatchers.IO) { startup.backgroundStatus() }
+                if (status is DatabaseStatus.Ready) start() else giveUp()
+            }
+            else -> giveUp()
+        }
+    }
+
+    private fun giveUp() {
+        Log.e(TAG, "Not starting: the database is not ready")
+        notifyDatabaseNotReady(this)
+        stopSelf()
+    }
+
+    private fun start() {
+        (application as App).component.inject(this)
 
         if (!tox.started) {
             if (toxStarter.tryLoadTox(null) != ToxSaveStatus.Ok) {

@@ -91,7 +91,7 @@ class SettingsViewModel @Inject constructor(
         appIcon = getAppIcon(),
         hasPassword = !isCurrentPassword(""),
         // The settings are only reachable with the database open, so its status is decided.
-        databaseProtection = (databaseStartup.status() as? DatabaseStatus.Ready)?.protection
+        databaseProtection = (databaseStartup.decided as? DatabaseStatus.Ready)?.protection
             ?: DatabaseProtection.NotEncrypted,
         nospam = if (nospamAvailable()) getNospam() else null,
         disableScreenshots = getDisableScreenshots(),

@@ -4,6 +4,7 @@
 
 package im.toxi.app.ui.database
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +20,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +45,7 @@ import im.toxi.app.ui.design.ToxiDialog
 import im.toxi.app.ui.design.ToxiIcons
 import im.toxi.app.ui.design.ToxiScaffold
 import im.toxi.app.ui.theme.Spacing
+import kotlinx.coroutines.delay
 
 /** What stands between the start of the app and its database. */
 @Immutable
@@ -49,7 +53,11 @@ sealed interface DatabaseStartupState {
     /** The database is being prepared; [migrating] while an existing plaintext database is converted. */
     data class Working(val migrating: Boolean) : DatabaseStartupState
 
-    /** An encrypted database is there and cannot be read. */
+    /**
+     * An encrypted database is there and cannot be read.
+     *
+     * @property deleteFailed the user asked to delete it and that stopped half way.
+     */
     data class Unreadable(val code: String, val deleteFailed: Boolean = false) : DatabaseStartupState
 
     /** The encryption could not be set up. */
@@ -57,6 +65,38 @@ sealed interface DatabaseStartupState {
 }
 
 const val DATABASE_STARTUP_TITLE_TAG = "database-startup-title"
+
+/** How long opening the database may take before the screen says that it is being opened. */
+private const val OPENING_NOTICE_DELAY_MS = 500L
+
+/**
+ * [DatabaseStartupScreen] as the activity shows it. Opening an encrypted
+ * database is decided off the main thread and normally done within a
+ * moment: for that long only the background is shown, so that an ordinary
+ * start does not flash a notice.
+ */
+@Composable
+fun DatabaseGate(
+    state: DatabaseStartupState,
+    onRetry: () -> Unit,
+    onContinueUnencrypted: () -> Unit,
+    onDeleteHistory: () -> Unit,
+) {
+    val opening = state is DatabaseStartupState.Working && !state.migrating
+    var showNotice by remember { mutableStateOf(false) }
+    LaunchedEffect(opening) {
+        showNotice = false
+        if (opening) {
+            delay(OPENING_NOTICE_DELAY_MS)
+            showNotice = true
+        }
+    }
+    if (opening && !showNotice) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+    } else {
+        DatabaseStartupScreen(state, onRetry, onContinueUnencrypted, onDeleteHistory)
+    }
+}
 
 /**
  * Shown instead of the app while its database is being encrypted, or
@@ -121,6 +161,8 @@ private fun Unreadable(state: DatabaseStartupState.Unreadable, onRetry: () -> Un
     Mark(ToxiIcons.Alert)
     Title(stringResource(R.string.database_unreadable_title))
     Body(stringResource(R.string.database_unreadable_body))
+    // Only while it is true.
+    if (!state.deleteFailed) Body(stringResource(R.string.database_unreadable_untouched))
     Body(stringResource(R.string.database_unreadable_profile))
     Body(stringResource(R.string.database_unreadable_options))
     if (state.deleteFailed) {

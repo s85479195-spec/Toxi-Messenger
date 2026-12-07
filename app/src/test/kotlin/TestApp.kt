@@ -4,6 +4,7 @@
 
 package im.toxi.app
 
+import im.toxi.app.db.CODE_CONVERSION_NEEDS_SCREEN
 import im.toxi.app.db.DatabaseProtection
 import im.toxi.app.db.DatabaseStartup
 import im.toxi.app.db.DatabaseStatus
@@ -20,10 +21,12 @@ class TestApp : App() {
     }
 }
 
-/** A [DatabaseStartup] whose answers the test sets. Each call is recorded in [calls]. */
+/** A [DatabaseStartup] whose answers the test sets. Each call is recorded in [calls], with its thread. */
 class FakeDatabaseStartup(
     @Volatile var current: DatabaseStatus = PLAIN,
     @Volatile override var migrationPending: Boolean = false,
+    /** Nothing is decided yet, as at the start of a process. */
+    @Volatile var undecided: Boolean = false,
 ) : DatabaseStartup {
     val calls = java.util.concurrent.CopyOnWriteArrayList<String>()
 
@@ -31,9 +34,26 @@ class FakeDatabaseStartup(
     @Volatile
     var next: DatabaseStatus = PLAIN
 
+    /** While set, deciding takes until the test counts it down. */
+    @Volatile
+    var hold: java.util.concurrent.CountDownLatch? = null
+
+    override val decided: DatabaseStatus?
+        get() = if (undecided || migrationPending) null else current
+
     override fun status(): DatabaseStatus {
         calls += "status on ${Thread.currentThread().name}"
+        hold?.await()
         migrationPending = false
+        undecided = false
+        return current
+    }
+
+    override fun backgroundStatus(): DatabaseStatus {
+        calls += "backgroundStatus on ${Thread.currentThread().name}"
+        hold?.await()
+        if (migrationPending) return DatabaseStatus.NotEncrypted(CODE_CONVERSION_NEEDS_SCREEN)
+        undecided = false
         return current
     }
 

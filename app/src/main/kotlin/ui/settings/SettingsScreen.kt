@@ -358,6 +358,8 @@ private fun PrivacySection(
                 when (state.databaseProtection) {
                     DatabaseProtection.Encrypted -> R.string.settings_database_encrypted
                     DatabaseProtection.EncryptedWithPlaintextLeftover -> R.string.settings_database_leftover
+                    DatabaseProtection.EncryptedWithUnverifiedPlaintext ->
+                        R.string.settings_database_unverified_plaintext
                     DatabaseProtection.NotEncrypted -> R.string.settings_database_not_encrypted
                 },
             ),

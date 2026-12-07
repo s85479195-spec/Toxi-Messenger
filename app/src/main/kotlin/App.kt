@@ -26,19 +26,22 @@ open class App : Application() {
     private val realDatabaseStartup by lazy { EncryptedDatabaseStartup(this) }
 
     @VisibleForTesting
-    var databaseStartupOverride: DatabaseStartup? = null
+    internal var databaseStartupOverride: DatabaseStartup? = null
 
     val component: AppComponent by lazy {
         componentOverride ?: DaggerAppComponent.factory().create(applicationContext)
     }
 
     @VisibleForTesting
-    var componentOverride: AppComponent? = null
+    internal var componentOverride: AppComponent? = null
 
     override fun onCreate() {
         super.onCreate()
         // Before the first activity is created, so it does not start in the
         // wrong mode and get recreated (Settings.theme applies later changes).
         AppCompatDelegate.setDefaultNightMode(Settings(this).theme)
+        // Loading the key and checking it against the database starts now, on a thread of its own, so
+        // that whoever needs the database first (activity, service, receiver) waits as little as possible.
+        databaseStartup.warmUp()
     }
 }
