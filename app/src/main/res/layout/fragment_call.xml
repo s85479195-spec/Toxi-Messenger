@@ -78,7 +78,7 @@
             android:layout_centerHorizontal="true"
             android:layout_marginEnd="16dp"
             android:layout_marginBottom="16dp"
-            android:src="@mipmap/ic_launcher_cyanmagenta"
+            android:src="@drawable/brand_cyanmagenta"
             android:visibility="invisible"
             app:shapeAppearanceOverlay="@style/CircleImageView"
             app:strokeColor="@null"/>
