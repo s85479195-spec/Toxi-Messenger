@@ -30,10 +30,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -49,7 +53,7 @@ import im.toxi.app.R
 import im.toxi.app.settings.Settings
 import im.toxi.app.settings.ToxiVariant
 import im.toxi.app.ui.saveScreenshot
-import im.toxi.app.ui.settings.VariantAdapter
+import im.toxi.app.ui.settings.APP_ICON_TAG
 import im.toxi.app.ui.theme.LocalToxiVariant
 import im.toxi.app.ui.theme.ToxiTheme
 import java.io.File
@@ -228,7 +232,7 @@ class BrandTest {
         renderMarks("brand-marks-dark-xxxhdpi", sizes = listOf(BrandMarkMaxSize))
 
     @Test
-    fun `the pickers in the settings show the marks without a tile`() {
+    fun `the icon picker in the settings shows the marks without a tile`() {
         for ((name, mode) in listOf(
             "dark" to AppCompatDelegate.MODE_NIGHT_YES,
             "light" to AppCompatDelegate.MODE_NIGHT_NO,
@@ -243,35 +247,18 @@ class BrandTest {
                 idle()
                 scenario.onActivity { activity -> saveScreenshot(activity.window.decorView, "brand-settings-$name") }
 
-                // The open pickers: every row, on top of the screen. Attached to the
-                // window, as the start-aligned drawables only resolve there.
-                lateinit var list: LinearLayout
-                scenario.onActivity { activity ->
-                    val adapter = VariantAdapter(activity)
-                    list = LinearLayout(activity).apply {
-                        orientation = LinearLayout.VERTICAL
-                        setBackgroundColor(
-                            MaterialColors.getColor(activity, android.R.attr.colorBackground, "background"),
-                        )
-                    }
-                    for (position in 0 until adapter.count) {
-                        val row = adapter.getDropDownView(position, null, list)
-                        assertTrue(row.minimumHeight >= 48 * 3, "row of ${adapter.getItem(position)}")
-                        // The mark itself, not a launcher icon with its background.
-                        val mark = assertIs<BitmapDrawable>((row as TextView).compoundDrawablesRelative[0])
-                        assertCutout(mark.bitmap, "picker mark of ${adapter.getItem(position)}")
-                        list.addView(row)
-                    }
-                    activity.addContentView(
-                        list,
-                        ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ),
-                    )
+                // Every mark is on the screen, a full touch target, and what is drawn is the
+                // cutout (checked above for every variant), not a launcher icon with its background.
+                for (variant in ToxiVariant.entries) {
+                    rule.onNodeWithTag(APP_ICON_TAG + variant.key)
+                        .performScrollTo()
+                        .assertIsDisplayed()
+                        .assertWidthIsAtLeast(48.dp)
+                        .assertHeightIsAtLeast(48.dp)
                 }
-                idle()
-                scenario.onActivity { saveScreenshot(list, "brand-picker-rows-$name") }
+                scenario.onActivity { activity ->
+                    saveScreenshot(activity.window.decorView, "brand-picker-rows-$name")
+                }
             }
         }
     }

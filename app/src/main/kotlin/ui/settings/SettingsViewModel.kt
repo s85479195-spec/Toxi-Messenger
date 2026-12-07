@@ -8,7 +8,11 @@ package im.toxi.app.ui.settings
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -26,6 +30,7 @@ import im.toxi.domain.tox.Tox
 import im.toxi.domain.tox.ToxSaveStatus
 import im.toxi.domain.tox.testToxSave
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val TOX_SHUTDOWN_POLL_DELAY_MS = 200L
+private const val TAG = "SettingsViewModel"
 
 enum class ProxyStatus {
     Good,
@@ -54,17 +60,57 @@ class SettingsViewModel @Inject constructor(
     private val nodeRegistry: BootstrapNodeRegistry,
 ) : ViewModel() {
     private var restartNeeded = false
-
-    private val _proxyStatus = MutableLiveData<ProxyStatus>()
-    val proxyStatus: LiveData<ProxyStatus> get() = _proxyStatus
+    private var committing = false
 
     private val _committed = MutableLiveData<Boolean>().apply { value = false }
     val committed: LiveData<Boolean> get() = _committed
+
+    /** What the screen shows. Every setter below brings it up to date. */
+    var state by mutableStateOf(readState(ProxyStatus.Good))
+        private set
+
+    init {
+        // All traffic is meant to go through the proxy, so UDP is off (and locked) while one is set.
+        if (getProxyType() != ProxyType.None) setUdpEnabled(false)
+        checkProxy()
+    }
+
+    private fun readState(
+        proxyStatus: ProxyStatus = state.proxyStatus,
+        nodeImportError: NodeImportError? = null,
+        applying: Boolean = false,
+    ) = SettingsState(
+        theme = getTheme(),
+        accent = getAccent(),
+        appIcon = getAppIcon(),
+        hasPassword = !isCurrentPassword(""),
+        nospam = if (nospamAvailable()) getNospam() else null,
+        disableScreenshots = getDisableScreenshots(),
+        autoAwayEnabled = getAutoAwayEnabled(),
+        autoAwaySeconds = getAutoAwaySeconds(),
+        ftAutoAccept = getFtAutoAccept(),
+        confirmCalling = getConfirmCalling(),
+        runAtStartup = getRunAtStartup(),
+        confirmQuitting = getConfirmQuitting(),
+        udpEnabled = getUdpEnabled(),
+        proxyType = getProxyType(),
+        proxyAddress = getProxyAddress(),
+        proxyPort = getProxyPort(),
+        proxyStatus = proxyStatus,
+        bootstrapNodeSource = getBootstrapNodeSource(),
+        nodeImportError = nodeImportError,
+        applying = applying,
+    )
+
+    private fun refresh() {
+        state = readState(nodeImportError = state.nodeImportError, applying = state.applying)
+    }
 
     fun nospamAvailable(): Boolean = tox.started
     fun getNospam(): Int = tox.nospam
     fun setNospam(value: Int) {
         tox.nospam = value
+        refresh()
     }
 
     // The trickery here is because the values in the dropdown are 0, 1, 2 for auto, no, yes;
@@ -78,6 +124,7 @@ class SettingsViewModel @Inject constructor(
             2 -> AppCompatDelegate.MODE_NIGHT_YES
             else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
         }
+        refresh()
     }
 
     fun getAccent(): ToxiVariant = settings.accent
@@ -86,6 +133,7 @@ class SettingsViewModel @Inject constructor(
     fun setAccent(accent: ToxiVariant): Boolean {
         if (settings.accent == accent) return false
         settings.accent = accent
+        refresh()
         return true
     }
 
@@ -95,12 +143,14 @@ class SettingsViewModel @Inject constructor(
     fun setAppIcon(icon: ToxiVariant): Boolean {
         if (settings.appIcon == icon) return false
         settings.appIcon = icon
+        refresh()
         return true
     }
 
     fun getFtAutoAccept(): FtAutoAccept = settings.ftAutoAccept
     fun setFtAutoAccept(autoAccept: FtAutoAccept) {
         settings.ftAutoAccept = autoAccept
+        refresh()
     }
 
     fun getUdpEnabled(): Boolean = settings.udpEnabled
@@ -108,31 +158,37 @@ class SettingsViewModel @Inject constructor(
         if (enabled == getUdpEnabled()) return
         settings.udpEnabled = enabled
         restartNeeded = true
+        refresh()
     }
 
     fun getRunAtStartup(): Boolean = settings.runAtStartup
     fun setRunAtStartup(enabled: Boolean) {
         settings.runAtStartup = enabled
+        refresh()
     }
 
     fun getAutoAwayEnabled() = settings.autoAwayEnabled
     fun setAutoAwayEnabled(enabled: Boolean) {
         settings.autoAwayEnabled = enabled
+        refresh()
     }
 
     fun getConfirmQuitting(): Boolean = settings.confirmQuitting
     fun setConfirmQuitting(enabled: Boolean) {
         settings.confirmQuitting = enabled
+        refresh()
     }
 
     fun getConfirmCalling(): Boolean = settings.confirmCalling
     fun setConfirmCalling(enabled: Boolean) {
         settings.confirmCalling = enabled
+        refresh()
     }
 
     fun getAutoAwaySeconds() = settings.autoAwaySeconds
     fun setAutoAwaySeconds(seconds: Long) {
         settings.autoAwaySeconds = seconds
+        refresh()
     }
 
     fun commit() {
@@ -140,6 +196,11 @@ class SettingsViewModel @Inject constructor(
             _committed.value = true
             return
         }
+
+        // A second "back" while Tox restarts must not restart it again.
+        if (committing) return
+        committing = true
+        state = state.copy(applying = true)
 
         val password = tox.password
         toxStarter.stopTox()
@@ -170,7 +231,7 @@ class SettingsViewModel @Inject constructor(
                 else -> ProxyStatus.Good
             }
 
-            _proxyStatus.postValue(proxyStatus)
+            withContext(Dispatchers.Main) { state = state.copy(proxyStatus = proxyStatus) }
         }
     }
 
@@ -179,6 +240,9 @@ class SettingsViewModel @Inject constructor(
         if (type != getProxyType()) {
             settings.proxyType = type
             restartNeeded = true
+            // All traffic is meant to go through the proxy, so UDP is off (and locked) while one is set.
+            if (type != ProxyType.None) setUdpEnabled(false)
+            refresh()
             checkProxy()
         }
     }
@@ -190,6 +254,7 @@ class SettingsViewModel @Inject constructor(
             if (getProxyType() != ProxyType.None) {
                 restartNeeded = true
             }
+            refresh()
             checkProxy()
         }
     }
@@ -201,19 +266,52 @@ class SettingsViewModel @Inject constructor(
             if (getProxyType() != ProxyType.None) {
                 restartNeeded = true
             }
+            refresh()
             checkProxy()
         }
     }
 
     fun isCurrentPassword(maybeCurrentPassword: String) = tox.password == maybeCurrentPassword.ifEmpty { null }
 
-    fun setPassword(newPassword: String) = tox.changePassword(newPassword.ifEmpty { null })
+    fun setPassword(newPassword: String) {
+        tox.changePassword(newPassword.ifEmpty { null })
+        refresh()
+    }
 
     fun getBootstrapNodeSource(): BootstrapNodeSource = settings.bootstrapNodeSource
     fun setBootstrapNodeSource(source: BootstrapNodeSource) {
         settings.bootstrapNodeSource = source
         nodeRegistry.reset()
         restartNeeded = true
+        state = readState()
+    }
+
+    /**
+     * Makes the JSON file at [uri] the list of bootstrap nodes. The source
+     * only changes once the file has been checked and copied; otherwise the
+     * state says what went wrong.
+     */
+    fun importNodes(uri: Uri) {
+        viewModelScope.launch {
+            val error = try {
+                when {
+                    !validateNodeJson(uri) -> NodeImportError.NoNodes
+                    !importNodeJson(uri) -> NodeImportError.CopyFailed
+                    else -> null
+                }
+            } catch (e: IOException) {
+                Log.e(TAG, "Importing bootstrap nodes failed: $e")
+                NodeImportError.CopyFailed
+            } catch (e: SecurityException) {
+                Log.e(TAG, "Importing bootstrap nodes failed: $e")
+                NodeImportError.CopyFailed
+            }
+            if (error == null) {
+                setBootstrapNodeSource(BootstrapNodeSource.UserProvided)
+            } else {
+                state = state.copy(nodeImportError = error)
+            }
+        }
     }
 
     suspend fun validateNodeJson(uri: Uri): Boolean = withContext(Dispatchers.IO) {
@@ -240,5 +338,6 @@ class SettingsViewModel @Inject constructor(
     fun getDisableScreenshots(): Boolean = settings.disableScreenshots
     fun setDisableScreenshots(disable: Boolean) {
         settings.disableScreenshots = disable
+        refresh()
     }
 }

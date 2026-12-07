@@ -9,9 +9,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Looper
-import android.widget.Spinner
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.NavController
 import androidx.navigation.fragment.NavHostFragment
 import androidx.test.core.app.ActivityScenario
@@ -22,8 +27,11 @@ import im.toxi.app.MainActivity
 import im.toxi.app.R
 import im.toxi.app.settings.Settings
 import im.toxi.app.settings.ToxiVariant
+import im.toxi.app.ui.settings.ACCENT_TAG
+import im.toxi.app.ui.settings.APP_ICON_TAG
 import kotlin.test.assertEquals
 import org.junit.After
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
@@ -39,6 +47,10 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
 class AppearanceTest {
+    /** Finds the Compose screens of the activity the tests start themselves. */
+    @get:Rule
+    val rule = createEmptyComposeRule()
+
     private val ctx: Context = ApplicationProvider.getApplicationContext()
 
     @After
@@ -76,9 +88,9 @@ class AppearanceTest {
             idle()
             it.onActivity { activity -> screenshot(activity, "settings-dark-cyanmagenta") }
 
-            it.onActivity { activity ->
-                activity.findViewById<Spinner>(R.id.accent).setSelection(ToxiVariant.Yellow.ordinal)
-            }
+            rule.onNodeWithTag(ACCENT_TAG + ToxiVariant.CyanMagenta.key).assertIsSelected()
+            rule.onNodeWithTag(ACCENT_TAG + ToxiVariant.Yellow.key).performScrollTo().performClick()
+            rule.waitForIdle()
             idle()
 
             // The activity was recreated with the new overlay and is still on the settings screen.
@@ -86,12 +98,12 @@ class AppearanceTest {
                 assertEquals(ToxiVariant.Yellow, Settings(ctx).accent)
                 assertEquals(R.id.settingsFragment, nav(activity).currentDestination?.id)
                 assertEquals(0xFFFADD07.toInt(), accentOf(activity))
-                assertEquals(
-                    ToxiVariant.Yellow.ordinal,
-                    activity.findViewById<Spinner>(R.id.accent).selectedItemPosition,
-                )
                 screenshot(activity, "settings-dark-yellow")
             }
+            rule.onNodeWithTag(ACCENT_TAG + ToxiVariant.Yellow.key).assertIsSelected()
+            rule.onNodeWithTag(ACCENT_TAG + ToxiVariant.CyanMagenta.key).assertIsNotSelected()
+            // The launcher icon is a separate setting.
+            rule.onNodeWithTag(APP_ICON_TAG + ToxiVariant.CyanMagenta.key).assertIsSelected()
         }
     }
 
@@ -101,10 +113,10 @@ class AppearanceTest {
             idle()
             it.onActivity { activity -> nav(activity).navigate(R.id.settingsFragment) }
             idle()
-            it.onActivity { activity ->
-                activity.findViewById<Spinner>(R.id.app_icon).setSelection(ToxiVariant.Violet.ordinal)
-            }
+            rule.onNodeWithTag(APP_ICON_TAG + ToxiVariant.Violet.key).performScrollTo().performClick()
+            rule.waitForIdle()
             idle()
+            rule.onNodeWithTag(APP_ICON_TAG + ToxiVariant.Violet.key).assertIsSelected()
 
             assertEquals(ToxiVariant.Violet, Settings(ctx).appIcon)
             // Debug builds also have a launcher entry from LeakCanary; only Toxi's own count.

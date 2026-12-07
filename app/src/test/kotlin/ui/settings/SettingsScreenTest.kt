@@ -1,0 +1,483 @@
+// SPDX-FileCopyrightText: 2026 Toxi contributors
+// SPDX-License-Identifier: GPL-3.0-only
+
+package im.toxi.app.ui.settings
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import im.toxi.app.settings.BootstrapNodeSource
+import im.toxi.app.settings.FtAutoAccept
+import im.toxi.app.settings.ToxiVariant
+import im.toxi.app.ui.saveScreenshot
+import im.toxi.app.ui.theme.ToxiTheme
+import im.toxi.domain.tox.ProxyType
+import kotlin.test.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xxhdpi")
+class SettingsScreenTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    /** Every call the screen makes, in order, e.g. "udp=true". */
+    private val calls = mutableListOf<String>()
+
+    private val recording = SettingsActions(
+        onBack = { calls += "back" },
+        onTheme = { calls += "theme=$it" },
+        onAccent = { calls += "accent=$it" },
+        onAppIcon = { calls += "icon=$it" },
+        isCurrentPassword = { it == "old" },
+        onPassword = { calls += "password=$it" },
+        onNospam = { calls += "nospam=%08X".format(it) },
+        onDisableScreenshots = { calls += "screenshots=$it" },
+        onAutoAway = { calls += "away=$it" },
+        onAutoAwaySeconds = { calls += "seconds=$it" },
+        onFtAutoAccept = { calls += "ft=$it" },
+        onConfirmCalling = { calls += "confirmCall=$it" },
+        onRunAtStartup = { calls += "boot=$it" },
+        onConfirmQuitting = { calls += "confirmQuit=$it" },
+        onUdp = { calls += "udp=$it" },
+        onProxyType = { calls += "proxy=$it" },
+        onProxyAddress = { calls += "address=$it" },
+        onProxyPort = { calls += "port=$it" },
+        onBuiltInNodes = { calls += "nodes=builtin" },
+        onImportNodes = { calls += "nodes=import" },
+    )
+
+    private val defaults = SettingsState(nospam = 0x12AB34CD, version = "Toxi v1.2.3 — 45")
+    private val withProxy = defaults.copy(proxyType = ProxyType.SOCKS5, proxyAddress = "127.0.0.1", proxyPort = 9050)
+
+    @Test
+    fun `every switch passes its new value on once`() {
+        show(defaults.copy(runAtStartup = true))
+
+        for ((title, call) in listOf(
+            "Block screenshots of Toxi" to "screenshots=true",
+            "Auto away" to "away=true",
+            "Confirm call" to "confirmCall=false",
+            "Run at boot" to "boot=false",
+            "Confirm app quit" to "confirmQuit=false",
+            "UDP enabled" to "udp=true",
+        )) {
+            calls.clear()
+            rule.onNodeWithText(title).performScrollTo().performClick()
+            assertEquals(listOf(call), calls, title)
+        }
+    }
+
+    @Test
+    fun `switches show the stored values`() {
+        show(defaults.copy(udpEnabled = true, confirmCalling = false))
+
+        rule.onNodeWithText("UDP enabled").assertIsOn()
+        rule.onNodeWithText("Confirm call").assertIsOff()
+        rule.onNodeWithText("Confirm app quit").assertIsOn()
+        rule.onNodeWithText("Toxi v1.2.3 — 45").assertExists()
+    }
+
+    @Test
+    fun `back is passed on`() {
+        show(defaults)
+        rule.onNodeWithContentDescription("Back").performClick()
+        assertEquals(listOf("back"), calls)
+    }
+
+    @Test
+    fun `the theme is one of three and only a change is passed on`() {
+        show(defaults.copy(theme = 2))
+
+        rule.onNodeWithText("Dark").assertIsSelected().performClick()
+        assertEquals(emptyList(), calls)
+
+        rule.onNodeWithText("Light").assertIsNotSelected().performClick()
+        rule.onNodeWithText("Follow system").performClick()
+        assertEquals(listOf("theme=1", "theme=0"), calls)
+    }
+
+    @Test
+    fun `the accent is chosen from nine labelled swatches`() {
+        show(defaults.copy(accent = ToxiVariant.Green))
+
+        for (variant in ToxiVariant.entries) {
+            rule.onNodeWithTag(ACCENT_TAG + variant.key)
+                .assertTextContains(rule.activity.getString(variant.label).replace("-", "-\u200B"))
+                .assertWidthIsAtLeast(48.dp)
+                .assertHeightIsAtLeast(48.dp)
+        }
+        rule.onNodeWithTag(ACCENT_TAG + "green").assertIsSelected().performClick()
+        assertEquals(emptyList(), calls)
+
+        rule.onNodeWithTag(ACCENT_TAG + "yellow").assertIsNotSelected().performClick()
+        assertEquals(listOf("accent=Yellow"), calls)
+    }
+
+    @Test
+    fun `the app icon is chosen from nine labelled marks, apart from the accent`() {
+        show(defaults.copy(accent = ToxiVariant.Green, appIcon = ToxiVariant.Red))
+
+        for (variant in ToxiVariant.entries) {
+            rule.onNodeWithTag(APP_ICON_TAG + variant.key)
+                .assertTextContains(rule.activity.getString(variant.label).replace("-", "-\u200B"))
+                .assertWidthIsAtLeast(48.dp)
+                .assertHeightIsAtLeast(48.dp)
+        }
+        rule.onNodeWithTag(APP_ICON_TAG + "red").assertIsSelected().performClick()
+        rule.onNodeWithTag(APP_ICON_TAG + "green").assertIsNotSelected()
+        assertEquals(emptyList(), calls)
+
+        rule.onNodeWithTag(APP_ICON_TAG + "violet").performScrollTo().performClick()
+        assertEquals(listOf("icon=Violet"), calls)
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun `auto-accept is picked in a sheet`() {
+        show(defaults.copy(ftAutoAccept = FtAutoAccept.Images))
+
+        rule.onNodeWithText("Auto-accept file transfers").performScrollTo().assertTextContains("Images").performClick()
+        rule.onNodeWithText("You accept every file yourself.").assertIsDisplayed()
+        saveScreenshot(checkNotNull(ShadowDialog.getLatestDialog().window).decorView, "settings-sheet-files-dark")
+
+        // The one that is set already only closes the sheet.
+        rule.onNodeWithText("Files named like pictures, such as .jpg or .png, are downloaded without asking.")
+            .assertIsSelected()
+            .performClick()
+        assertEquals(emptyList(), calls)
+        rule.onNodeWithText("You accept every file yourself.").assertDoesNotExist()
+
+        rule.onNodeWithText("Auto-accept file transfers").performClick()
+        rule.onNodeWithText("Every file a contact sends is downloaded without asking.").performClick()
+        assertEquals(listOf("ft=All"), calls)
+        rule.onNodeWithText("You accept every file yourself.").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the proxy type is picked in a sheet`() {
+        show(defaults)
+
+        // Without a proxy there is nothing to enter.
+        rule.onNodeWithText("Address").assertDoesNotExist()
+        rule.onNodeWithText("Port").assertDoesNotExist()
+
+        rule.onNodeWithText("Proxy").performScrollTo().performClick()
+        rule.onNodeWithText("SOCKS5").assertIsNotSelected().performClick()
+        assertEquals(listOf("proxy=SOCKS5"), calls)
+        rule.onNodeWithText("HTTP").assertDoesNotExist()
+    }
+
+    @Test
+    fun `UDP is locked while a proxy is set`() {
+        show(withProxy)
+
+        rule.onNodeWithText("UDP enabled")
+            .performScrollTo()
+            .assertIsOff()
+            .assertIsNotEnabled()
+            .performClick()
+        assertEquals(emptyList(), calls)
+        rule.onNodeWithText("Off while a proxy is set, because UDP would not go through the proxy.").assertExists()
+    }
+
+    @Test
+    fun `the proxy address is passed on as typed`() {
+        show(withProxy)
+        rule.onNodeWithText("Address").performScrollTo().performTextReplacement("tor.local")
+        rule.waitForIdle()
+        assertEquals(listOf("address=tor.local"), calls)
+    }
+
+    @Test
+    fun `only a valid proxy port is passed on, a bad one is marked at the field`() {
+        show(withProxy)
+        rule.onNodeWithText("Bad port").assertDoesNotExist()
+
+        for (bad in listOf("70000", "0", "")) {
+            rule.onNodeWithText("Port").performScrollTo().performTextReplacement(bad)
+            rule.waitForIdle()
+            rule.onNodeWithText("Port").assertTextContains("Bad port")
+        }
+        // Letters and a sixth digit are not taken at all.
+        rule.onNodeWithText("Port").performTextInput("12a")
+        rule.onNodeWithText("Port").performTextInput("123456")
+        rule.waitForIdle()
+        assertEquals(emptyList(), calls)
+
+        rule.onNodeWithText("Port").performTextReplacement("8080")
+        rule.waitForIdle()
+        rule.onNodeWithText("Bad port").assertDoesNotExist()
+        assertEquals(listOf("port=8080"), calls)
+    }
+
+    @Test
+    fun `what toxcore says about the proxy stands at the field it is about`() {
+        var state by mutableStateOf(withProxy)
+        rule.setContent { ToxiTheme { SettingsScreen(state, recording) } }
+        rule.onNodeWithText("Address").performScrollTo()
+
+        for (message in listOf("Bad host", "Proxy not found", "Bad port", "Bad type")) {
+            rule.onNodeWithText(message).assertDoesNotExist()
+        }
+
+        state = withProxy.copy(proxyStatus = ProxyStatus.BadHost)
+        rule.onNodeWithText("Address").assertTextContains("Bad host")
+
+        state = withProxy.copy(proxyStatus = ProxyStatus.NotFound)
+        rule.onNodeWithText("Address").assertTextContains("Proxy not found")
+
+        state = withProxy.copy(proxyStatus = ProxyStatus.BadPort)
+        rule.onNodeWithText("Port").assertTextContains("Bad port")
+
+        state = withProxy.copy(proxyStatus = ProxyStatus.BadType)
+        rule.onNodeWithText("Bad type").assertExists()
+        assertEquals(emptyList(), calls)
+    }
+
+    @Test
+    fun `the auto-away time appears with the switch and takes whole seconds`() {
+        var state by mutableStateOf(defaults)
+        rule.setContent { ToxiTheme { SettingsScreen(state, recording) } }
+        rule.onNodeWithText("Seconds").assertDoesNotExist()
+
+        state = defaults.copy(autoAwayEnabled = true)
+        rule.onNodeWithText("Seconds").performScrollTo().assertTextContains("180").performTextReplacement("60")
+        rule.waitForIdle()
+        assertEquals(listOf("seconds=60"), calls)
+
+        rule.onNodeWithText("Seconds").performTextReplacement("")
+        rule.waitForIdle()
+        rule.onNodeWithText("Seconds").assertTextContains("Must be a positive number")
+        assertEquals(listOf("seconds=60"), calls)
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun `changing the password needs the current one and the new one twice`() {
+        show(defaults.copy(hasPassword = true))
+        rule.onNodeWithText("Change password").performScrollTo().performClick()
+
+        rule.onNodeWithText("Current password").performTextInput("wrong")
+        rule.onNodeWithText("Incorrect password").assertIsDisplayed()
+        rule.onNodeWithText("New password").performTextInput("new")
+        rule.onNodeWithText("Confirm new password").performTextInput("ne")
+        rule.onNodeWithText("The passwords must match").assertIsDisplayed()
+        rule.onNodeWithText("Confirm").assertIsNotEnabled()
+        saveScreenshot(checkNotNull(ShadowDialog.getLatestDialog().window).decorView, "settings-password-dark")
+
+        // Typed the same twice, but the current one is still wrong.
+        rule.onNodeWithText("Confirm new password").performTextReplacement("new")
+        rule.onNodeWithText("The passwords must match").assertDoesNotExist()
+        rule.onNodeWithText("Confirm").assertIsNotEnabled()
+
+        rule.onNodeWithText("Current password").performTextReplacement("old")
+        rule.onNodeWithText("Incorrect password").assertDoesNotExist()
+        rule.onNodeWithText("Confirm").assertIsEnabled().performClick()
+
+        assertEquals(listOf("password=new"), calls)
+        rule.onNodeWithText("Current password").assertDoesNotExist()
+    }
+
+    @Test
+    fun `removing the password is named and needs the current one`() {
+        show(defaults.copy(hasPassword = true))
+        rule.onNodeWithText("Change password").performScrollTo().performClick()
+
+        rule.onNodeWithText("Remove password").assertIsNotEnabled()
+        rule.onNodeWithText("Current password").performTextInput("old")
+        rule.onNodeWithText("Without a password your profile is stored unencrypted on this device.").assertIsDisplayed()
+        saveScreenshot(checkNotNull(ShadowDialog.getLatestDialog().window).decorView, "settings-password-remove-light")
+        rule.onNodeWithText("Remove password").assertIsEnabled().performClick()
+
+        assertEquals(listOf("password="), calls)
+    }
+
+    @Test
+    fun `without a password one is set by typing it twice`() {
+        show(defaults.copy(hasPassword = false), recording.copy(isCurrentPassword = { it.isEmpty() }))
+        rule.onNodeWithText("No password: your profile is stored unencrypted on this device.").assertExists()
+        rule.onNodeWithText("Set password").performScrollTo().performClick()
+
+        rule.onNodeWithText("Current password").assertDoesNotExist()
+        rule.onNodeWithText("Confirm").assertIsNotEnabled()
+        rule.onNodeWithText("New password").performTextInput("secret")
+        rule.onNodeWithText("Confirm").assertIsNotEnabled()
+        rule.onNodeWithText("Confirm new password").performTextInput("secret")
+        rule.onNodeWithText("Confirm").assertIsEnabled()
+
+        rule.onNodeWithText("Cancel").performClick()
+        assertEquals(emptyList(), calls)
+        rule.onNodeWithText("New password").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun `the NoSpam is saved as eight hex digits that differ from the current ones`() {
+        show(defaults)
+        rule.onNodeWithText("NoSpam").performScrollTo().assertTextContains("12AB34CD", substring = true).performClick()
+
+        rule.onNodeWithText("Save").assertIsNotEnabled()
+        rule.onNodeWithText("8 characters, 0–9 and A–F").performTextReplacement("0000bee")
+        rule.onNodeWithText("Save").assertIsNotEnabled()
+        // Lower case is turned into upper case; anything but hex digits and a ninth digit are not taken.
+        rule.onNodeWithText("8 characters, 0–9 and A–F").performTextInput("f")
+        rule.onNodeWithText("8 characters, 0–9 and A–F").performTextInput("g")
+        rule.onNodeWithText("8 characters, 0–9 and A–F").performTextInput("1")
+        rule.onNodeWithText("8 characters, 0–9 and A–F").assertTextContains("0000BEEF")
+        saveScreenshot(checkNotNull(ShadowDialog.getLatestDialog().window).decorView, "settings-nospam-dark")
+        rule.onNodeWithText("Save").assertIsEnabled().performClick()
+
+        assertEquals(listOf("nospam=0000BEEF"), calls)
+        rule.onNodeWithText("Save").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the keyboard's action key saves a valid NoSpam`() {
+        show(defaults)
+        rule.onNodeWithText("NoSpam").performScrollTo().performClick()
+
+        rule.onNodeWithText("8 characters, 0–9 and A–F").performImeAction()
+        assertEquals(emptyList(), calls)
+
+        rule.onNodeWithText("8 characters, 0–9 and A–F").performTextReplacement("FFFFFFFF")
+        rule.onNodeWithText("8 characters, 0–9 and A–F").performImeAction()
+        assertEquals(listOf("nospam=FFFFFFFF"), calls)
+    }
+
+    @Test
+    fun `without a running Tox the NoSpam cannot be opened`() {
+        show(defaults.copy(nospam = null))
+
+        rule.onNodeWithText("NoSpam")
+            .performScrollTo()
+            .assertTextContains("Disabled due to an error starting Tox")
+            .assertIsNotEnabled()
+            .performClick()
+        rule.onNodeWithText("Save").assertDoesNotExist()
+    }
+
+    @Test
+    fun `bootstrap nodes come built in or from a file the user picks`() {
+        var state by mutableStateOf(defaults)
+        rule.setContent { ToxiTheme { SettingsScreen(state, recording) } }
+
+        rule.onNodeWithText("Built-in").performScrollTo().assertIsSelected().performClick()
+        assertEquals(emptyList(), calls)
+        rule.onNodeWithText("User-provided").performScrollTo().assertIsNotSelected().performClick()
+        assertEquals(listOf("nodes=import"), calls)
+
+        state = defaults.copy(nodeImportError = NodeImportError.NoNodes)
+        rule.onNodeWithText("This file has no usable bootstrap nodes in the expected format.").assertExists()
+        state = defaults.copy(nodeImportError = NodeImportError.CopyFailed)
+        rule.onNodeWithText("Error importing nodes").assertExists()
+
+        calls.clear()
+        state = defaults.copy(bootstrapNodeSource = BootstrapNodeSource.UserProvided)
+        rule.onNodeWithText("Error importing nodes").assertDoesNotExist()
+        rule.onNodeWithText("User-provided").performScrollTo().assertIsSelected().performClick()
+        assertEquals(emptyList(), calls)
+        rule.onNodeWithText("Built-in").performScrollTo().performClick()
+        assertEquals(listOf("nodes=builtin"), calls)
+    }
+
+    @Test
+    fun `while Tox restarts the screen says so`() {
+        show(defaults.copy(applying = true))
+        rule.onNodeWithText("Reconnecting with the new network settings…").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun `settings in the dark theme`() = render("settings-dark", defaults)
+
+    @Test
+    fun `settings in the light theme`() = render("settings-light", defaults)
+
+    @Test
+    @Config(qualifiers = "w411dp-h3200dp-night-xxhdpi")
+    fun `all settings in the dark theme`() = render("settings-dark-full", busy)
+
+    @Test
+    @Config(qualifiers = "w411dp-h3200dp-xxhdpi")
+    fun `all settings in the light theme`() = render("settings-light-full", busy)
+
+    @Test
+    @Config(qualifiers = "w411dp-h3200dp-night-xxhdpi")
+    fun `all settings in the yellow variant at night`() =
+        render("settings-dark-yellow-full", busy.copy(accent = ToxiVariant.Yellow), ToxiVariant.Yellow)
+
+    @Test
+    @Config(qualifiers = "w411dp-h3200dp-xxhdpi")
+    fun `all settings in the green variant by day`() =
+        render("settings-light-green-full", busy.copy(accent = ToxiVariant.Green), ToxiVariant.Green)
+
+    @Test
+    @Config(qualifiers = "w360dp-h8000dp-night-xhdpi", fontScale = 2f)
+    fun `all settings with the largest font`() {
+        render("settings-dark-large-font-full", busy)
+        // Nothing is cut off: the pickers wrap and the last row is still there.
+        rule.onNodeWithTag(APP_ICON_TAG + "white").assertIsDisplayed()
+        rule.onNodeWithText("Toxi v1.2.3 — 45").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w411dp-h3200dp-night-xxhdpi")
+    fun `all settings from right to left`() {
+        rule.setContent { ToxiTheme { SettingsScreen(busy, recording) } }
+        rule.waitForIdle()
+        rule.onNodeWithTag(ACCENT_TAG + "yellow").assertIsDisplayed()
+        saveScreenshot(rule.activity.window.decorView, "settings-dark-rtl-full")
+    }
+
+    /** Everything that can show at once: a password, auto-away with its time, a proxy with a problem. */
+    private val busy = withProxy.copy(
+        hasPassword = true,
+        appIcon = ToxiVariant.Violet,
+        autoAwayEnabled = true,
+        ftAutoAccept = FtAutoAccept.Images,
+        proxyStatus = ProxyStatus.NotFound,
+        nodeImportError = NodeImportError.NoNodes,
+    )
+
+    private fun render(name: String, state: SettingsState, variant: ToxiVariant = ToxiVariant.Default) {
+        rule.setContent { ToxiTheme(variant) { SettingsScreen(state, recording) } }
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Settings")[0].assertIsDisplayed()
+        saveScreenshot(rule.activity.window.decorView, name)
+    }
+
+    private fun show(state: SettingsState, actions: SettingsActions = recording) {
+        rule.setContent { ToxiTheme { SettingsScreen(state, actions) } }
+        rule.waitForIdle()
+    }
+}
