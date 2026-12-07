@@ -13,24 +13,45 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.delete
+import androidx.compose.foundation.text.selection.TextSelectionColors
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import im.toxi.app.R
 import im.toxi.app.ui.theme.Spacing
+import im.toxi.app.ui.theme.toxiColors
 
-/** A titled group of rows on its own surface, e.g. a settings section. */
+/** A titled group of rows on its own surface, e.g. a settings section. The title is a heading. */
 @Composable
 fun Section(title: String?, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.s)) {
@@ -38,8 +59,8 @@ fun Section(title: String?, modifier: Modifier = Modifier, content: @Composable 
             Text(
                 title,
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = Spacing.l, bottom = Spacing.s),
+                color = MaterialTheme.toxiColors.accent,
+                modifier = Modifier.padding(start = Spacing.l, bottom = Spacing.s).semantics { heading() },
             )
         }
         Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -51,6 +72,7 @@ fun Section(title: String?, modifier: Modifier = Modifier, content: @Composable 
 /**
  * One line of a list or section: title, optional supporting text, optional
  * leading and trailing content. Clickable rows are announced as buttons.
+ * A row that is not [enabled] is dimmed and does not react.
  */
 @Composable
 fun ListRow(
@@ -60,13 +82,21 @@ fun ListRow(
     leading: @Composable (() -> Unit)? = null,
     trailing: @Composable (RowScope.() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
 ) {
     Row(
         modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = Spacing.touchTarget + Spacing.s)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(horizontal = Spacing.l, vertical = Spacing.m),
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
+            .padding(horizontal = Spacing.l, vertical = Spacing.m)
+            .alpha(if (enabled) 1f else DISABLED_ROW_ALPHA),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.l),
     ) {
@@ -83,6 +113,74 @@ fun ListRow(
         }
         trailing?.invoke(this)
     }
+}
+
+private const val DISABLED_ROW_ALPHA = 0.38f
+
+/**
+ * A setting that is on or off. The whole row is the switch: it toggles
+ * wherever it is touched, gives the toggle haptic and is announced once,
+ * as a switch with its title, supporting text and state.
+ */
+@Composable
+fun SwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    supporting: String? = null,
+    enabled: Boolean = true,
+    leading: @Composable (() -> Unit)? = null,
+) {
+    val haptics = rememberHaptics()
+    ListRow(
+        title = title,
+        modifier = modifier.toggleable(
+            value = checked,
+            enabled = enabled,
+            role = Role.Switch,
+            onValueChange = {
+                haptics.toggle(it)
+                onCheckedChange(it)
+            },
+        ),
+        supporting = supporting,
+        leading = leading,
+        trailing = { ToxiSwitch(checked, onCheckedChange = null, enabled = enabled) },
+        enabled = enabled,
+    )
+}
+
+/**
+ * One choice out of several. The whole row selects it and is announced as
+ * a radio button. Put the rows of one question into a parent with
+ * `Modifier.selectableGroup()`, so they are announced as a group.
+ */
+@Composable
+fun RadioRow(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    supporting: String? = null,
+    enabled: Boolean = true,
+) {
+    val haptics = rememberHaptics()
+    ListRow(
+        title = title,
+        modifier = modifier.selectable(
+            selected = selected,
+            enabled = enabled,
+            role = Role.RadioButton,
+            onClick = {
+                if (!selected) haptics.toggle(true)
+                onClick()
+            },
+        ),
+        supporting = supporting,
+        leading = { ToxiRadioButton(selected, onClick = null, enabled = enabled) },
+        enabled = enabled,
+    )
 }
 
 /**
@@ -112,6 +210,7 @@ fun ToxiTextField(
         lineLimits = lineLimits,
         keyboardOptions = keyboardOptions,
         shape = MaterialTheme.shapes.medium,
+        colors = toxiTextFieldColors(),
         modifier = modifier.fillMaxWidth(),
     )
 }
@@ -137,8 +236,86 @@ fun ToxiPasswordField(
         isError = error != null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
         shape = MaterialTheme.shapes.medium,
+        colors = toxiTextFieldColors(),
         modifier = modifier.fillMaxWidth(),
     )
+}
+
+/**
+ * Text fields show focus in the second accent (cyan in the default
+ * variant), with a thicker outline: focus is not shown by colour alone.
+ */
+@Composable
+private fun toxiTextFieldColors(container: Color = Color.Transparent): TextFieldColors {
+    val second = MaterialTheme.toxiColors.second
+    return OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = second,
+        focusedLabelColor = second,
+        cursorColor = second,
+        selectionColors = TextSelectionColors(handleColor = second, backgroundColor = second.copy(alpha = 0.35f)),
+        focusedContainerColor = container,
+        unfocusedContainerColor = container,
+        disabledContainerColor = container,
+        errorContainerColor = container,
+    )
+}
+
+/**
+ * The field a list is searched with: one line on a raised surface, with
+ * the search action on the keyboard. [placeholder] says what is searched
+ * ("Search contacts") and stays the field's name for screen readers when
+ * text has been entered. [icon] is a decoration in front. Once there is
+ * text, a button to clear it appears; [clearIcon] replaces the cross that
+ * is drawn for it by default. [onSearch] is called for the keyboard's
+ * search key; filter while typing by observing `state.text`.
+ */
+@Composable
+fun SearchField(
+    state: TextFieldState,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    icon: Painter? = null,
+    clearIcon: Painter? = null,
+    onSearch: (() -> Unit)? = null,
+) {
+    OutlinedTextField(
+        state = state,
+        placeholder = { Text(placeholder) },
+        leadingIcon = icon?.let { { Icon(it, contentDescription = null) } },
+        trailingIcon = if (state.text.isNotEmpty()) {
+            {
+                PlainIconButton(
+                    icon = clearIcon ?: rememberCrossPainter(),
+                    contentDescription = stringResource(R.string.tokens_clear_text),
+                    onClick = { state.clearText() },
+                )
+            }
+        } else {
+            null
+        },
+        lineLimits = TextFieldLineLimits.SingleLine,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        onKeyboardAction = { onSearch?.invoke() },
+        shape = MaterialTheme.shapes.medium,
+        colors = toxiTextFieldColors(MaterialTheme.colorScheme.surfaceContainer),
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = placeholder },
+    )
+}
+
+/** A plain cross, drawn here so the search field needs no drawable of its own. */
+@Composable
+private fun rememberCrossPainter(): Painter = remember {
+    object : Painter() {
+        override val intrinsicSize = Size.Unspecified
+
+        override fun DrawScope.onDraw() {
+            val inset = size.minDimension * 0.25f
+            val stroke = size.minDimension / 12
+            // Black is replaced by the tint of the Icon that shows this painter.
+            drawLine(Color.Black, Offset(inset, inset), Offset(size.width - inset, size.height - inset), stroke)
+            drawLine(Color.Black, Offset(inset, size.height - inset), Offset(size.width - inset, inset), stroke)
+        }
+    }
 }
 
 /**

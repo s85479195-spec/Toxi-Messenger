@@ -20,7 +20,9 @@ val LocalToxiVariant = staticCompositionLocalOf { ToxiVariant.Default }
 
 /**
  * Root of every Compose screen. Day or night follows the configuration,
- * which AppCompat sets from the theme setting.
+ * which AppCompat sets from the theme setting. Provides the Material
+ * colour scheme, the Toxi colour roles (`MaterialTheme.toxiColors`), the
+ * variant and whether animations are turned off.
  */
 @Composable
 fun ToxiTheme(variant: ToxiVariant = ToxiVariant.Default, content: @Composable () -> Unit) {
@@ -30,7 +32,11 @@ fun ToxiTheme(variant: ToxiVariant = ToxiVariant.Default, content: @Composable (
     val reduceMotion = remember(resolver) {
         Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
-    CompositionLocalProvider(LocalReduceMotion provides reduceMotion, LocalToxiVariant provides variant) {
+    CompositionLocalProvider(
+        LocalReduceMotion provides reduceMotion,
+        LocalToxiVariant provides variant,
+        LocalToxiColors provides toxiColors(variant),
+    ) {
         MaterialTheme(
             colorScheme = toxiColorScheme(variant, dark),
             typography = ToxiTypography,

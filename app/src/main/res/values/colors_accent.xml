@@ -4,22 +4,45 @@ SPDX-FileCopyrightText: 2026 Toxi contributors
 
 SPDX-License-Identifier: GPL-3.0-only
 
-Accent colours of the nine icon variants for the day theme. The neon
-colours of the artwork are darkened toward black until they reach a
-contrast of at least 4.5:1 on white, so they also work as text colour.
-The night values (values-night/colors_accent.xml) are the neon colours
-as measured in branding/toxi-icon-variants.png.
+Colours of the nine variants for the day theme. Every variant has three roles:
+
+  fill<Variant>     what primary actions, outgoing bubbles and checked controls are filled with
+  onFill*           text and icons on that fill (at least 4.5:1)
+  accent<Variant>   the same colour as text, icons and thin lines: readable (at least 4.5:1) on the
+                    background and on every container level
+
+No single colour can do both jobs everywhere, so they are separate values. By day the fill is the
+neon colour of the artwork darkened toward black until white text reaches 4.5:1 on it (the brand
+purple #A020F0 already does), and the accent is the fill darkened a little further, until it reaches
+4.6:1 on the darkest container level (#E3E3EE). Night values: values-night/colors_accent.xml.
+settings/ToxiVariantTest computes every contrast from these files.
 -->
 <resources>
-    <color name="accentCyanMagenta">#088288</color>
-    <!-- Second colour of the cyan-magenta variant, for brand gradients. -->
-    <color name="accentCyanMagentaSecondary">#CE09D7</color>
-    <color name="accentCyan">#038387</color>
-    <color name="accentViolet">#9B32F7</color>
-    <color name="accentGreen">#558303</color>
-    <color name="accentBlue">#0A7EB0</color>
-    <color name="accentMagenta">#D021B7</color>
-    <color name="accentRed">#E91721</color>
-    <color name="accentYellow">#847504</color>
-    <color name="accentWhite">#757575</color>
+    <!-- Text and icons on a fill: white on the brand purple by day and by night ... -->
+    <color name="onFillBrand">#FFFFFF</color>
+    <!-- ... and on the darkened day colours of the other variants (black on their neon at night). -->
+    <color name="onFillNeon">#FFFFFF</color>
+
+    <!-- Cyan-magenta, the default: brand purple with cyan as the second accent, as on the concept boards. -->
+    <color name="fillCyanMagenta">#A020F0</color>
+    <color name="accentCyanMagenta">#961EE2</color>
+    <!-- Second accent of the default variant: focus, links, secondary emphasis, start of the brand gradient. -->
+    <color name="accentCyanMagentaSecondary">#106F7B</color>
+
+    <color name="fillCyan">#038387</color>
+    <color name="accentCyan">#037074</color>
+    <color name="fillViolet">#9B32F7</color>
+    <color name="accentViolet">#8D2DE0</color>
+    <color name="fillGreen">#558303</color>
+    <color name="accentGreen">#486F03</color>
+    <color name="fillBlue">#0A7EB0</color>
+    <color name="accentBlue">#096B96</color>
+    <color name="fillMagenta">#D021B7</color>
+    <color name="accentMagenta">#B31C9E</color>
+    <color name="fillRed">#E91721</color>
+    <color name="accentRed">#C8141C</color>
+    <color name="fillYellow">#847504</color>
+    <color name="accentYellow">#726503</color>
+    <color name="fillWhite">#757575</color>
+    <color name="accentWhite">#646464</color>
 </resources>

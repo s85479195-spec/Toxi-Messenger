@@ -35,6 +35,15 @@ object Radius {
     val m: Dp = 16.dp
     val l: Dp = 28.dp
 
+    /**
+     * Buttons are rounded rectangles, not pills: on the concept boards the corner radius is
+     * 0.29 to 0.35 of the button's height, which is 16 dp for the 52 dp buttons ...
+     */
+    val button: Dp = 16.dp
+
+    /** ... and 14 dp for the square 48 dp icon buttons. */
+    val iconButton: Dp = 14.dp
+
     /** The tighter corner of a message bubble where it joins the next one from the same sender. */
     val bubbleJoin: Dp = 4.dp
 }

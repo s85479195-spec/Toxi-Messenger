@@ -4,6 +4,8 @@
         <item name="colorPrimary">@color/accentCyanMagenta</item>
         <item name="colorPrimaryDark">@color/toxiBar</item>
         <item name="colorAccent">@color/accentCyanMagenta</item>
+        <item name="toxiFill">@color/fillCyanMagenta</item>
+        <item name="toxiOnFill">@color/onFillBrand</item>
         <item name="android:colorBackground">@color/toxiBackground</item>
         <item name="android:windowBackground">@color/toxiBackground</item>
         <item name="cardViewStyle">@style/Toxi.Card</item>
@@ -21,42 +23,62 @@
     <!--
     Accent colour overlays, one per icon variant. MainActivity applies the
     one chosen in the settings before the first view is inflated.
+    colorPrimary and colorAccent are the accent for text, icons and controls;
+    toxiFill and toxiOnFill are the fill and the content on it.
     -->
     <style name="ThemeOverlay.Toxi.Accent.CyanMagenta" parent="">
         <item name="colorPrimary">@color/accentCyanMagenta</item>
         <item name="colorAccent">@color/accentCyanMagenta</item>
+        <item name="toxiFill">@color/fillCyanMagenta</item>
+        <item name="toxiOnFill">@color/onFillBrand</item>
     </style>
     <style name="ThemeOverlay.Toxi.Accent.Cyan" parent="">
         <item name="colorPrimary">@color/accentCyan</item>
         <item name="colorAccent">@color/accentCyan</item>
+        <item name="toxiFill">@color/fillCyan</item>
+        <item name="toxiOnFill">@color/onFillNeon</item>
     </style>
     <style name="ThemeOverlay.Toxi.Accent.Violet" parent="">
         <item name="colorPrimary">@color/accentViolet</item>
         <item name="colorAccent">@color/accentViolet</item>
+        <item name="toxiFill">@color/fillViolet</item>
+        <item name="toxiOnFill">@color/onFillNeon</item>
     </style>
     <style name="ThemeOverlay.Toxi.Accent.Green" parent="">
         <item name="colorPrimary">@color/accentGreen</item>
         <item name="colorAccent">@color/accentGreen</item>
+        <item name="toxiFill">@color/fillGreen</item>
+        <item name="toxiOnFill">@color/onFillNeon</item>
     </style>
     <style name="ThemeOverlay.Toxi.Accent.Blue" parent="">
         <item name="colorPrimary">@color/accentBlue</item>
         <item name="colorAccent">@color/accentBlue</item>
+        <item name="toxiFill">@color/fillBlue</item>
+        <item name="toxiOnFill">@color/onFillNeon</item>
     </style>
     <style name="ThemeOverlay.Toxi.Accent.Magenta" parent="">
         <item name="colorPrimary">@color/accentMagenta</item>
         <item name="colorAccent">@color/accentMagenta</item>
+        <item name="toxiFill">@color/fillMagenta</item>
+        <item name="toxiOnFill">@color/onFillNeon</item>
     </style>
     <style name="ThemeOverlay.Toxi.Accent.Red" parent="">
         <item name="colorPrimary">@color/accentRed</item>
         <item name="colorAccent">@color/accentRed</item>
+        <item name="toxiFill">@color/fillRed</item>
+        <item name="toxiOnFill">@color/onFillNeon</item>
     </style>
     <style name="ThemeOverlay.Toxi.Accent.Yellow" parent="">
         <item name="colorPrimary">@color/accentYellow</item>
         <item name="colorAccent">@color/accentYellow</item>
+        <item name="toxiFill">@color/fillYellow</item>
+        <item name="toxiOnFill">@color/onFillNeon</item>
     </style>
     <style name="ThemeOverlay.Toxi.Accent.White" parent="">
         <item name="colorPrimary">@color/accentWhite</item>
         <item name="colorAccent">@color/accentWhite</item>
+        <item name="toxiFill">@color/fillWhite</item>
+        <item name="toxiOnFill">@color/onFillNeon</item>
     </style>
     <style name="AppTheme.AppBarOverlay" parent="ThemeOverlay.AppCompat.Dark.ActionBar"/>
     <style name="AppTheme.PopupOverlay" parent="ThemeOverlay.AppCompat.Light"/>
@@ -92,5 +114,8 @@
 
     <style name="DialogSlideAnimation" parent="Theme.AppCompat.Dialog">
         <item name="android:windowAnimationStyle">@style/DialogAnimation</item>
+        <!-- These dialogs have their own theme, without the activity's accent overlay: brand purple, white content. -->
+        <item name="toxiFill">@color/fillCyanMagenta</item>
+        <item name="toxiOnFill">@color/onFillBrand</item>
     </style>
 </resources>

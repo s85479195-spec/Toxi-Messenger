@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Strings of the design-system components (ui/design). -->
+    <!-- Spoken for the loading spinner. -->
+    <string name="tokens_loading">Loading…</string>
+    <!-- Spoken for the button that empties a search field. -->
+    <string name="tokens_clear_text">Clear text</string>
+    <!-- Spoken for a count badge above its cap, e.g. "More than 99". -->
+    <string name="tokens_badge_more_than">More than %1$d</string>
+</resources>

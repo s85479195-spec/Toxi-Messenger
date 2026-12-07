@@ -4,20 +4,39 @@ SPDX-FileCopyrightText: 2026 Toxi contributors
 
 SPDX-License-Identifier: GPL-3.0-only
 
-Neon accent colours of the nine icon variants for the night theme.
-Violet and red are lightened slightly (17 % and 8 % toward white) to
-reach 4.5:1 on the night surface colour; the others are unchanged.
+Colours of the nine variants for the night theme (roles: see values/colors_accent.xml).
+
+The default variant follows the concept boards: fills are the brand purple #A020F0 with white
+content (5.3:1). That purple reaches only 3.0 to 3.8:1 as text on the night surfaces, so its accent
+is the same purple lightened 28 % toward white (4.6:1 on #202033, the lightest container level).
+The second accent is the cyan #20DDF5 of the asset pack.
+
+The other eight variants keep their neon colours as fill, with black content (at least 5.4:1):
+the colours measured in branding/toxi-icon-variants.png, violet and red lightened 17 % and 8 %
+toward white as before. Their accent is the fill itself where that reaches 4.6:1 on every container
+level; for violet and red it is the fill lightened a further 8 % and 13 %.
 -->
 <resources>
-    <color name="accentCyanMagenta">#0FF1FB</color>
-    <!-- Second colour of the cyan-magenta variant, for brand gradients. -->
-    <color name="accentCyanMagentaSecondary">#F00AFA</color>
+    <color name="onFillNeon">#000000</color>
+
+    <color name="fillCyanMagenta">#A020F0</color>
+    <color name="accentCyanMagenta">#BB5FF4</color>
+    <color name="accentCyanMagentaSecondary">#20DDF5</color>
+
+    <color name="fillCyan">#05EFF5</color>
     <color name="accentCyan">#05EFF5</color>
-    <color name="accentViolet">#AC55F8</color>
+    <color name="fillViolet">#AC55F8</color>
+    <color name="accentViolet">#B363F9</color>
+    <color name="fillGreen">#A0F705</color>
     <color name="accentGreen">#A0F705</color>
+    <color name="fillBlue">#0EB2F8</color>
     <color name="accentBlue">#0EB2F8</color>
+    <color name="fillMagenta">#FA28DD</color>
     <color name="accentMagenta">#FA28DD</color>
-    <color name="accentRed">#F92A35</color>
+    <color name="fillRed">#F92A35</color>
+    <color name="accentRed">#FA464F</color>
+    <color name="fillYellow">#FADD07</color>
     <color name="accentYellow">#FADD07</color>
+    <color name="fillWhite">#FFFFFF</color>
     <color name="accentWhite">#FFFFFF</color>
 </resources>

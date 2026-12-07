@@ -5,26 +5,30 @@
 package im.toxi.app.ui.design
 
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -32,13 +36,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.graphics.ColorUtils
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.app.settings.ToxiVariant
 import im.toxi.app.ui.saveScreenshot
 import im.toxi.app.ui.theme.Radius
-import im.toxi.app.ui.theme.Spacing
 import im.toxi.app.ui.theme.ToxiTheme
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -47,10 +50,16 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 
+/**
+ * The parts of the design system that were there first, and the rendered
+ * catalog (the pages are in Catalog.kt). The newer components are tested in
+ * ComponentsTest, the colour scheme in ColorSchemeTest.
+ */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w411dp-h1500dp-xxhdpi")
+@Config(qualifiers = "w411dp-h1000dp-xxhdpi")
 class DesignSystemTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
@@ -153,86 +162,89 @@ class DesignSystemTest {
 
     @Test
     @Config(qualifiers = "+night")
-    fun `catalog with another accent`() = renderCatalog("design-system-dark-violet", ToxiVariant.Violet)
+    fun `catalog with a neon variant in the dark theme`() = renderCatalog("design-system-dark-green", ToxiVariant.Green)
 
-    private fun renderCatalog(name: String, variant: ToxiVariant) {
-        rule.setContent { ToxiTheme(variant) { Catalog() } }
-        rule.waitForIdle()
-        rule.onNodeWithText("Neon Noir").assertExists()
-        saveScreenshot(rule.activity.window.decorView, name)
+    @Test
+    fun `catalog with another variant in the light theme`() = renderCatalog("design-system-light-red", ToxiVariant.Red)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun `catalog from right to left`() = renderCatalog("design-system-dark-rtl", ToxiVariant.CyanMagenta, rtl = true)
+
+    @Test
+    @Config(qualifiers = "+w411dp-h2000dp-night")
+    fun `catalog at twice the font size`() = renderCatalog("design-system-dark-font2", ToxiVariant.CyanMagenta, 2f)
+
+    @Test
+    @Config(qualifiers = "+w411dp-h891dp-night")
+    fun `snackbar, dialog and bottom sheet in the dark theme`() = renderOverlays("design-system-dark")
+
+    @Test
+    @Config(qualifiers = "+w411dp-h891dp")
+    fun `snackbar, dialog and bottom sheet in the light theme`() = renderOverlays("design-system-light")
+
+    private fun renderCatalog(name: String, variant: ToxiVariant, fontScale: Float = 1f, rtl: Boolean = false) {
+        var page by mutableStateOf(CatalogPage.Actions)
+        rule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, fontScale),
+                LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+            ) {
+                ToxiTheme(variant) { Catalog(page) }
+            }
+        }
+        for ((index, next) in CatalogPage.entries.withIndex()) {
+            page = next
+            rule.waitForIdle()
+            rule.onNodeWithText(next.title).assertExists()
+            saveScreenshot(rule.activity.window.decorView, "$name-${index + 1}-${next.name.lowercase()}")
+        }
     }
-}
 
-@androidx.compose.runtime.Composable
-private fun Catalog() {
-    // Screens put their content on a Surface (via Scaffold), which sets the text colour.
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            Modifier.fillMaxSize().brandGlow().padding(vertical = Spacing.l),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s),
-        ) {
-            Row(Modifier.padding(horizontal = Spacing.l), horizontalArrangement = Arrangement.spacedBy(Spacing.l)) {
-                BrandMark(size = 64.dp)
-                Column {
-                    Text("Neon Noir", style = MaterialTheme.typography.headlineLarge)
-                    Text(
-                        "Toxi design system",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    @OptIn(ExperimentalMaterial3Api::class)
+    private fun renderOverlays(name: String) {
+        val snackbars = SnackbarHostState()
+        var overlay by mutableStateOf("snackbar")
+        rule.setContent {
+            ToxiTheme {
+                ToxiScaffold(title = "Chats", onBack = {}, snackbarState = snackbars) { padding ->
+                    Column(Modifier.padding(padding)) {
+                        ListRow("Ada Lovelace", supporting = "The icons look great.", onClick = {})
+                    }
+                }
+                LaunchedEffect(Unit) {
+                    snackbars.showSnackbar(
+                        "Contact deleted",
+                        actionLabel = "Undo",
+                        duration = SnackbarDuration.Indefinite,
                     )
                 }
+                when (overlay) {
+                    "dialog" -> ToxiDialog("Delete contact", "Delete", {}, "Cancel", {}) {
+                        Text("Really delete \"Ada Lovelace\" from contacts?")
+                    }
+
+                    "sheet" -> ToxiBottomSheet(onDismiss = {}, title = "Message") {
+                        ListRow("Copy", onClick = {})
+                        ListRow("Delete message", supporting = "Only on this device", onClick = {})
+                    }
+                }
             }
-            Row(Modifier.padding(horizontal = Spacing.l), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                PrimaryButton("Create", onClick = {})
-                SecondaryButton("Import", onClick = {})
-                PrimaryButton("Busy", onClick = {}, loading = true)
-            }
-            Column(Modifier.padding(horizontal = Spacing.l)) {
-                ToxiTextField(rememberTextFieldState("Ada"), label = "Name", hint = "Shown to your contacts")
-                ToxiTextField(rememberTextFieldState("12"), label = "Port", error = "Must be between 1 and 65535")
-                ToxiPasswordField(rememberTextFieldState("secret"), label = "Password")
-            }
-            Row(Modifier.padding(horizontal = Spacing.l), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                Avatar("Ada Lovelace", "A1", presence = Presence.Available, presenceLabel = "Online")
-                Avatar("Grace Hopper", "G2", presence = Presence.Away)
-                Avatar("Linus", "L3", presence = Presence.Busy)
-                Avatar("Offline Person", "O4", presence = Presence.Offline)
-            }
-            Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.l)) {
-                MessageBubble(
-                    "Hey! Did the new build work?",
-                    outgoing = false,
-                    meta = "09:41",
-                    position = BubblePosition.First,
-                )
-                MessageBubble("The icons look great.", outgoing = false, meta = "09:41", position = BubblePosition.Last)
-                MessageBubble(
-                    "Yes, all tests are green.",
-                    outgoing = true,
-                    meta = "09:42",
-                    position = BubblePosition.First,
-                    delivery = Delivery.Received,
-                )
-                MessageBubble(
-                    "Sending the APK now",
-                    outgoing = true,
-                    meta = "09:42",
-                    position = BubblePosition.Last,
-                    delivery = Delivery.Pending,
-                )
-            }
-            Section("Privacy") {
-                ListRow("Typing indicator", supporting = "Show contacts when you are typing", trailing = {
-                    Switch(checked = true, onCheckedChange = {})
-                })
-                ListRow("Blocked contacts", supporting = "Only on this device", onClick = {})
-            }
-            ConversationSkeleton()
-            EmptyState(
-                "No chats yet",
-                "Share your Tox ID or scan a friend's QR code to start.",
-                action = "Add contact" to {},
-            )
         }
+        rule.waitForIdle()
+        rule.onNodeWithText("Contact deleted").assertExists()
+        rule.onNodeWithText("Undo").assertHasClickAction()
+        saveScreenshot(rule.activity.window.decorView, "$name-snackbar")
+
+        overlay = "dialog"
+        rule.waitForIdle()
+        rule.onNodeWithText("Delete contact").assertExists()
+        saveScreenshot(checkNotNull(ShadowDialog.getLatestDialog().window).decorView, "$name-dialog")
+
+        overlay = "sheet"
+        rule.waitForIdle()
+        rule.onNodeWithText("Delete message").assertExists()
+        saveScreenshot(checkNotNull(ShadowDialog.getLatestDialog().window).decorView, "$name-sheet")
     }
 }

@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!--
+    What the chosen variant fills primary surfaces with (the sent message bubble, the round status
+    button) and the colour of text and icons on that fill. Set by the ThemeOverlay.Toxi.Accent.*
+    overlays. colorAccent is the variant's accent for text, icons and thin lines; it is not a
+    background for text.
+    -->
+    <attr name="toxiFill" format="color" />
+    <attr name="toxiOnFill" format="color" />
     <declare-styleable name="AvatarImageView">
         <attr name="statusIndicatorVisible" format="boolean" />
     </declare-styleable>
