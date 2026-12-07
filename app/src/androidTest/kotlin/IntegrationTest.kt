@@ -28,10 +28,14 @@ import im.toxi.app.di.AppComponent
 import im.toxi.app.di.DaoModule
 import im.toxi.app.di.ViewModelModule
 import im.toxi.app.tox.BootstrapNodeRegistryImpl
+import im.toxi.app.vpn.AndroidVpnGuard
+import im.toxi.app.vpn.OpenVpnController
+import im.toxi.app.vpn.OpenVpnForAndroid
 import im.toxi.core.db.Database
 import im.toxi.core.vo.PublicKey
 import im.toxi.domain.tox.BootstrapNodeRegistry
 import im.toxi.domain.tox.SaveManager
+import im.toxi.domain.vpn.VpnGuard
 import javax.inject.Singleton
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -77,6 +81,12 @@ class TestModule {
 
     @Provides
     fun provideBootstrapNodeRegistry(nodeRegistry: BootstrapNodeRegistryImpl): BootstrapNodeRegistry = nodeRegistry
+
+    @Provides
+    fun provideVpnGuard(guard: AndroidVpnGuard): VpnGuard = guard
+
+    @Provides
+    fun provideOpenVpnController(controller: OpenVpnForAndroid): OpenVpnController = controller
 
     @Provides
     fun provideCoroutineScope(): CoroutineScope = CoroutineScope(Dispatchers.Default)
