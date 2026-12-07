@@ -12,11 +12,9 @@
     <string name="message">Xabar</string>
     <string name="messages">Xabarlar</string>
     <string name="name">Ism</string>
-    <string name="profile_photo_description">Profil rasmi</string>
     <string name="reject">Qaytarish</string>
     <string name="send">Yuborish</string>
     <string name="sending">Yuborilmoqda…</string>
-    <string name="status_indicator">Holat indikatori</string>
     <string name="status_message">Holat xabari</string>
     <string name="tox_id">Tox ID</string>
     <string name="update">Yangilash</string>
@@ -25,7 +23,6 @@
     <string name="clear_history">Tarixni tozalash</string>
     <string name="clear_history_cleared">Tarix tozalandi</string>
     <string name="import_tox_save">Yuklash</string>
-    <string name="never">Hech qachon</string>
     <string name="toxi_offline">Offlayn</string>
     <string name="toxi_connected_with_tcp">Ulandi (TCP)</string>
     <string name="pref_theme_light">Yorqin</string>
@@ -33,10 +30,8 @@
     <string name="pref_ft_auto_accept_none">Hech qaysi</string>
     <string name="pref_ft_auto_accept_images">Rasmlar</string>
     <string name="pref_ft_auto_accept_all">Barchasi</string>
-    <string name="pref_heading_type">Turi</string>
     <string name="pref_proxy_type_none">Hech qaysi</string>
     <string name="pref_proxy_type_http">HTTP</string>
-    <string name="pref_heading_advanced">Kengaytirilgan</string>
     <string name="pref_proxy_type_socks5">SOCKS5</string>
     <string name="profile_settings">Profil sozlamalari</string>
     <string name="info">Ma\'lumot</string>
@@ -47,6 +42,4 @@
     <string name="delete_contact">Kontaktni o\'chirish</string>
     <string name="toxi_connected_with_udp">Ulandi (UDP)</string>
     <string name="pref_heading_theme">Mavzu</string>
-    <string name="read_qr">QR</string>
-    <string name="profile_information">Profil ma\'lumotlari</string>
 </resources>

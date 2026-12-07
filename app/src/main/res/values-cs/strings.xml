@@ -13,7 +13,6 @@
     <string name="create_a_tox_profile">Vytvořit Tox profil</string>
     <string name="name_default">Toxi uživatel</string>
     <string name="no_contacts_call_to_action">Na co čekáš\? Přidej si kontakt abys mohl začít!</string>
-    <string name="status_indicator">Ukazatel stavu</string>
     <string name="status_message">Stavová zpráva</string>
     <string name="status_message_default">Přináším Vám to živě, prostřednictvím Toxi</string>
     <string name="tox_id">Tox ID</string>
@@ -28,15 +27,12 @@
     <string name="clear_history_cleared">Historie vymazána</string>
     <string name="import_tox_save">Import</string>
     <string name="import_tox_save_failed">Import se nezdařil: %1$s</string>
-    <string name="never">Nikdy</string>
     <string name="info">Informace</string>
     <string name="toxi_offline">Bez připojení</string>
     <string name="toxi_connected_with_tcp">Připojeno (TCP)</string>
     <string name="toxi_connected_with_udp">Připojeno (UDP)</string>
-    <string name="read_qr">QR</string>
     <string name="export_tox_save">Export uložení Toxu</string>
     <string name="tox_save_exported">Uložení Toxu exportováno</string>
-    <string name="navigation_drawer_close">Zavřít navigační panel</string>
     <string name="tox_id_share">Sdílet Tox ID</string>
     <string name="update">Aktualizovat</string>
     <string name="call_confirm">Opravdu chceš zavolat\?</string>
@@ -48,17 +44,14 @@
     <string name="pref_ft_auto_accept_none">Ne</string>
     <string name="pref_ft_auto_accept_images">Obrázky</string>
     <string name="pref_ft_auto_accept_all">Vše</string>
-    <string name="pref_heading_type">Typ</string>
     <string name="pref_proxy_type_none">Žádný</string>
     <string name="pref_proxy_type_http">HTTP</string>
-    <string name="pref_heading_advanced">Rozšířené</string>
     <string name="pref_heading_bootstrap_nodes">Zdroj uzlu bootstrapu</string>
     <string name="pref_bootstrap_node_builtin">Vestavěný</string>
     <string name="pref_bootstrap_node_user_provided">Vlastní</string>
     <string name="pref_bootstrap_nodes_description">Uživatelem poskytnutý soubor JSON musí mít stejný formát jako na https://nodes.tox.chat/json</string>
     <string name="or_import_existing_save">nebo import existujícího uložení Toxu</string>
     <string name="send_as_action">Odeslat oznámení o činnosti</string>
-    <string name="profile_information">Informace o profilu</string>
     <string name="profile_status_message">Změna zprávy o stavu</string>
     <string name="profile_nickname">Změna přezdívky</string>
     <string name="profile_status">Změna stavu</string>
@@ -72,7 +65,6 @@
     <string name="status_away">Nepřítomen</string>
     <string name="status_busy">Zaneprázdněn</string>
     <string name="from">Od</string>
-    <string name="status_dialog_edit_user_status">Úprava stavu</string>
     <string name="mimetype_handler_not_found">Není k dispozici žádná aplikace pro manipulaci s \"%1$s\"</string>
     <string name="delete">Odstranit</string>
     <string name="notification_file_transfer">Příchozí přenos souboru \"%1$s\"</string>
@@ -131,7 +123,6 @@
     <string name="reject">Odmítnout</string>
     <string name="messages_incoming">Příchozí zprávy</string>
     <string name="sending">Odesílám…</string>
-    <string name="profile_photo_description">Profilová fotka</string>
     <string name="settings">Nastavení</string>
     <string name="send">Odeslat</string>
     <string name="delete_message_confirm">Opravdu chceš smazat zprávu \"%1$s\"\?</string>

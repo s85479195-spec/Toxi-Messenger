@@ -44,11 +44,7 @@
     <color name="statusAvailable">@android:color/holo_green_dark</color>
 
 
-    <item name="textWhiteColor" type="color">#FFFFFF</item>
 
-    <item name="dialogIconButton" type="color">#546E7A</item>
-    <item name="dialogTextButton" type="color">#ECEFF1</item>
-    <item name="dialogBackground" type="color">#3E4651</item>
 
     <array name="contactBackgrounds">
         <item>#f16364</item>

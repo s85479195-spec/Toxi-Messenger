@@ -14,14 +14,11 @@
     <string name="messages">메세지</string>
     <string name="messages_incoming">수신 메시지</string>
     <string name="name_default">Toxi 사용자</string>
-    <string name="navigation_drawer_close">탐색 창 닫기</string>
     <string name="navigation_drawer_open">탐색 창 열기</string>
-    <string name="profile_photo_description">프로필 사진</string>
     <string name="reject">거부</string>
     <string name="send">보내기</string>
     <string name="sending">보내는 중…</string>
     <string name="settings">설정</string>
-    <string name="status_indicator">상태 표시기</string>
     <string name="status_message">상태 메시지</string>
     <string name="status_message_default">Toxi의 라이브 제공</string>
     <string name="tox_id">Tox ID</string>
@@ -42,7 +39,6 @@
     <string name="tox_save_exported">Tox 저장 내보냄</string>
     <string name="toxi_offline">오프라인</string>
     <string name="toxi_connected_with_udp">연결됨 (UDP)</string>
-    <string name="read_qr">QR</string>
     <string name="pref_heading_theme">테마</string>
     <string name="pref_theme_follow_system">팔로우 시스템</string>
     <string name="pref_theme_light">밝음</string>
@@ -50,7 +46,6 @@
     <string name="pref_ft_auto_accept_none">없음</string>
     <string name="pref_ft_auto_accept_images">이미지</string>
     <string name="pref_ft_auto_accept_all">모두</string>
-    <string name="pref_heading_type">유형</string>
     <string name="pref_proxy_type_none">없음</string>
     <string name="pref_proxy_type_http">HTTP</string>
     <string name="pref_proxy_type_socks5">SOCKS5</string>
@@ -58,7 +53,6 @@
     <string name="pref_bootstrap_nodes_description">사용자 제공 JSON 파일은 https://nodes.tox.chat/json 과 동일한 형식이어야 함</string>
     <string name="send_as_action">액션 보내기</string>
     <string name="or_import_existing_save">또는 기존 Tox 저장 가져오기</string>
-    <string name="profile_information">프로필 정보</string>
     <string name="profile_settings">프로필 설정</string>
     <string name="profile_nickname">별명 변경</string>
     <string name="profile_status_message">상태 메시지 변경</string>
@@ -70,7 +64,6 @@
     <string name="status_away">나가기</string>
     <string name="status_busy">바쁨</string>
     <string name="from">에서</string>
-    <string name="status_dialog_edit_user_status">상태 편집</string>
     <string name="mimetype_handler_not_found">\"%1$s\" 미디어 유형을 처리하기 위해 설치된 앱이 없음</string>
     <string name="attach_file">첨부 파일</string>
     <string name="delete">삭제</string>
@@ -132,7 +125,6 @@
     <string name="file_not_found">파일을 찾을 수 없음</string>
     <string name="add">추가</string>
     <string name="name">이름</string>
-    <string name="never">절대</string>
     <string name="no_contacts_call_to_action">무엇을 기다리고 있나요\? 시작하려면 연락처를 추가하세요!</string>
     <string name="update">업데이트</string>
     <string name="clear_history_confirm">%1$s와의 채팅 기록을 지우겠습니까\?</string>
@@ -143,7 +135,6 @@
     <string name="pref_run_at_startup">부팅 시 실행</string>
     <string name="friend_request">친구 요청</string>
     <string name="export_file_success">내보낸 파일</string>
-    <string name="pref_heading_advanced">고급</string>
     <string name="pref_heading_bootstrap_nodes">부트스트랩 노드 소스</string>
     <string name="pref_heading_general">일반</string>
     <string name="pref_confirm_quitting">앱 종료 확인</string>

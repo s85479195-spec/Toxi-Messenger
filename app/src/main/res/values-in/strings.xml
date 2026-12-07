@@ -2,7 +2,6 @@
 <resources>
     <string name="messages">Pesan</string>
     <string name="name_default">Pengguna Toxi</string>
-    <string name="navigation_drawer_close">Hapus bilah navigasi</string>
     <string name="no_contacts_call_to_action">Apa yang Anda tunggu\? Tambahkan kontak untuk memulai!</string>
     <string name="navigation_drawer_open">Buka bilah navigasi</string>
     <string name="tox_id_error_checksum">Checksum salah</string>
@@ -19,12 +18,10 @@
     <string name="create_a_tox_profile">Buat profil Tox</string>
     <string name="messages_incoming">Pesan masuk</string>
     <string name="name">Nama</string>
-    <string name="profile_photo_description">Foto profil</string>
     <string name="reject">Tolak</string>
     <string name="send">Kirim</string>
     <string name="sending">Mengirim…</string>
     <string name="settings">Pengaturan</string>
-    <string name="status_indicator">Indikator status</string>
     <string name="status_message">Pesan status</string>
     <string name="status_message_default">Saya menggunakan klien Toxi di Android</string>
     <string name="tox_id">ID Tox</string>
@@ -40,12 +37,10 @@
     <string name="delete_message_confirm">Apakah Anda yakin ingin menghapus pesan \"%1$s\"\?</string>
     <string name="import_tox_save">Impor</string>
     <string name="import_tox_save_failed">Impor gagal: %1$s</string>
-    <string name="never">Tidak pernah</string>
     <string name="info">Info</string>
     <string name="toxi_offline">Luring</string>
     <string name="toxi_connected_with_tcp">Terhubung (TCP)</string>
     <string name="toxi_connected_with_udp">Terhubung (UDP)</string>
-    <string name="read_qr">QR</string>
     <string name="pref_heading_theme">Tema</string>
     <string name="pref_theme_follow_system">Ikuti sistem</string>
     <string name="pref_theme_light">Terang</string>
@@ -58,9 +53,6 @@
     <string name="pref_ft_auto_accept_all">Semua</string>
     <string name="pref_proxy_type_socks5">SOCKS5</string>
     <string name="pref_proxy_type_http">HTTP</string>
-    <string name="pref_heading_type">Tipe</string>
-    <string name="pref_heading_advanced">Lebih Lanjut</string>
-    <string name="profile_information">Informasi profil</string>
     <string name="profile_settings">Pengaturan profil</string>
     <string name="profile_nickname">Ubah nama panggilan Anda</string>
     <string name="profile_status_message">Ubah pesan status Anda</string>
@@ -74,7 +66,6 @@
     <string name="status_available">Tersedia</string>
     <string name="status_away">Pergi</string>
     <string name="status_busy">Sibuk</string>
-    <string name="status_dialog_edit_user_status">Sunting status Anda</string>
     <string name="delete">Hapus</string>
     <string name="cancelled">Dibatalkan</string>
     <string name="completed">Selesai</string>

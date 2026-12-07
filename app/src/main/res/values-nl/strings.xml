@@ -10,7 +10,6 @@
     <string name="name">Naam</string>
     <string name="name_default">Toxi gebruiker</string>
     <string name="no_contacts_call_to_action">Waar wacht je op? Voeg een contact toe om te beginnen!</string>
-    <string name="profile_photo_description">Profielfoto</string>
     <string name="reject">Afwijzen</string>
     <string name="sending">Verzenden…</string>
     <string name="send">Verzend</string>
@@ -25,7 +24,6 @@
     <string name="export_tox_save">Tox save exporteren</string>
     <string name="tox_save_exported">Tox save geëxporteerd</string>
     <string name="toxi_connected_with_tcp">Verbonden (TCP)</string>
-    <string name="read_qr">QR</string>
     <string name="pref_heading_theme">Thema</string>
     <string name="pref_theme_light">Licht</string>
     <string name="pref_ft_auto_accept_none">Niets</string>
@@ -36,7 +34,6 @@
     <string name="pref_bootstrap_node_builtin">Ingebouwd</string>
     <string name="pref_bootstrap_node_user_provided">Gebruiker-gegeven</string>
     <string name="or_import_existing_save">of importeer een bestaande Tox save</string>
-    <string name="profile_information">Profielinformatie</string>
     <string name="profile_nickname">Verander je bijnaam</string>
     <string name="tox_id_error_already_exists">Een contact met die Tox ID bestaat al</string>
     <string name="pref_udp_enabled">UDP aan</string>
@@ -94,17 +91,14 @@
     <string name="update">Updaten</string>
     <string name="messages_incoming">Binnenkomende berichten</string>
     <string name="quit">Afsluiten</string>
-    <string name="navigation_drawer_close">Navigatie sluiten</string>
     <string name="navigation_drawer_open">Navigatie openen</string>
     <string name="quit_confirm">Weet je zeker dat je wilt afsluiten?</string>
     <string name="settings">Instellingen</string>
     <string name="call_confirm">Weet je zeker dat je wilt bellen?</string>
-    <string name="status_indicator">Statusaanduiding</string>
     <string name="status_message">Statusbericht</string>
     <string name="friend_request_from">Vriendschapsverzoek van %1$s</string>
     <string name="clear_history_cleared">Geschiedenis gewist</string>
     <string name="clear_history_confirm">Weet je zeker dat je de geschiedenis met %1$s wilt wissen?</string>
-    <string name="never">Nooit</string>
     <string name="info">Informatie</string>
     <string name="toxi_offline">Offline</string>
     <string name="profile_settings">Profielinstellingen</string>
@@ -115,10 +109,8 @@
     <string name="profile_status">Verander je status</string>
     <string name="pref_theme_dark">Donker</string>
     <string name="pref_heading_ft_auto_accept">Automatisch bestanden accepteren</string>
-    <string name="pref_heading_type">Type</string>
     <string name="pref_proxy_type_http">HTTP</string>
     <string name="pref_proxy_type_socks5">SOCKS5</string>
-    <string name="pref_heading_advanced">Uitgebreid</string>
     <string name="pref_bootstrap_nodes_description">JSON bestanden gegeven door gebruiker moeten hetzelfe formaat hebben als https://nodes.tox.chat/json</string>
     <string name="send_as_action">Zend als actie</string>
     <string name="profile">Profiel</string>
@@ -145,7 +137,6 @@
     <string name="bad_type">Verkeerd type</string>
     <string name="from">Van</string>
     <string name="seconds">Seconden</string>
-    <string name="status_dialog_edit_user_status">Je status bewerken</string>
     <string name="delete">Wissen</string>
     <string name="bad_positive_number">Moet een positief nummer zijn</string>
     <string name="warn_node_json_import_failed">Fout bij het importeren van nodes</string>

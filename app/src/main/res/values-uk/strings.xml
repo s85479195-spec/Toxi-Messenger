@@ -6,7 +6,6 @@
     <string name="notification_file_transfer">Вхідний файл \"%1$s\"</string>
     <string name="attach_file">Прикріпити файл</string>
     <string name="mimetype_handler_not_found">Програми для обробки медіа типу \"%1$s\" не встановлені</string>
-    <string name="status_dialog_edit_user_status">Змінити ваш статус</string>
     <string name="status_away">Відійшов/відійшла</string>
     <string name="pref_heading_ft_auto_accept">Автоматично приймати файли</string>
     <string name="in_call_with">У розмові %1$s</string>
@@ -33,15 +32,11 @@
     <string name="pref_heading_network">Мережа</string>
     <string name="profile">Профіль</string>
     <string name="pref_heading_bootstrap_nodes">Джерело початкових вузлів</string>
-    <string name="pref_heading_advanced">Розширений</string>
-    <string name="pref_heading_type">Тип</string>
     <string name="pref_heading_theme">Тема</string>
-    <string name="read_qr">QR-код</string>
     <string name="toxi_connected_with_udp">Підключено (UDP)</string>
     <string name="toxi_connected_with_tcp">Підключено (TCP)</string>
     <string name="toxi_offline">Офлайн</string>
     <string name="info">Інформація</string>
-    <string name="never">Ніколи</string>
     <string name="tox_save_exported">Профіль Tox експортований</string>
     <string name="export_tox_save">Експортувати профіль Tox</string>
     <string name="import_tox_save_failed">Не вдалося імпортувати: %1$s</string>
@@ -62,14 +57,11 @@
     <string name="tox_id_error_checksum">Недійсна контрольна сума</string>
     <string name="tox_id_error_length">Ідентифікатор Tox має містити 76 символів (%1$d/76)</string>
     <string name="tox_id">Ідентифікатор Tox</string>
-    <string name="status_indicator">Індикатор стану</string>
     <string name="settings">Налаштування</string>
     <string name="sending">Надсилання…</string>
     <string name="send">Надіслати</string>
     <string name="reject">Відкинути</string>
-    <string name="profile_photo_description">Світлина профілю</string>
     <string name="navigation_drawer_open">Відкрити панель навіґації</string>
-    <string name="navigation_drawer_close">Закрити панель навіґації</string>
     <string name="no_contacts_call_to_action">Чого чекаєш\? Додай контакт щоб почати спілкування!</string>
     <string name="name_default">Користувач Toxi</string>
     <string name="name">Ім\'я користувача</string>
@@ -99,7 +91,6 @@
     <string name="profile_status_message">Змінити повідомлення у статусі</string>
     <string name="profile_nickname">Змінити Ваше прізвисько</string>
     <string name="profile_settings">Налаштування профілю</string>
-    <string name="profile_information">Відомості профілю</string>
     <string name="or_import_existing_save">або імпортувати існуючий профіль Tox</string>
     <string name="send_as_action">Надіслати як дію</string>
     <string name="pref_bootstrap_nodes_description">Власні JSON файли повинні мати ту ж структуру як і тут https://nodes.tox.chat/json</string>

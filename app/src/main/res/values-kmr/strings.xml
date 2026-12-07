@@ -15,9 +15,7 @@
     <string name="name">Nav</string>
     <string name="name_default">Bikaranîvana Toxi</string>
     <string name="no_contacts_call_to_action">Tu li benda çi yî\? Ji bo destpêkirinê pêwendiyekê lê zêde bike!</string>
-    <string name="navigation_drawer_close">Berkêşka navîgasyonê bigire</string>
     <string name="navigation_drawer_open">Berkêşka navîgasyonê veke</string>
-    <string name="profile_photo_description">Wênêya profîlê</string>
     <string name="reject">Qabul neke</string>
     <string name="send">Bişîne</string>
     <string name="sending">Dişîne…</string>
@@ -27,5 +25,4 @@
     <string name="add_contact_message_default">Bi min re biaxive weke ez insan im.</string>
     <string name="create">Çêke</string>
     <string name="add_contact">Têkelî lêzêde bike</string>
-    <string name="status_indicator">Nîşandera rewşê</string>
 </resources>

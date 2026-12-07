@@ -22,15 +22,12 @@
     <string name="navigate_back">Zurück</string>
     <string name="name_default">Toxi Benutzer</string>
     <string name="no_contacts_call_to_action">Worauf wartest du? Füge einen Freund hinzu und starte sofort!</string>
-    <string name="navigation_drawer_close">Navigationsschublade schließen</string>
     <string name="navigation_drawer_open">Navigationsschublade öffnen</string>
-    <string name="profile_photo_description">Profilbild</string>
     <string name="reject">Ablehnen</string>
     <string name="send">Senden</string>
     <string name="sending">Wird gesendet …</string>
     <string name="delivered">Zugestellt</string>
     <string name="settings">Einstellungen</string>
-    <string name="status_indicator">Statusanzeige</string>
     <string name="status_message">Statusmeldung</string>
     <string name="tox_id">Tox-ID</string>
     <string name="tox_id_error_length">Die Tox-ID ist immer 76 Zeichen lang (%1$d/76)</string>
@@ -52,17 +49,13 @@
     <string name="import_tox_save_failed">Importieren hat nicht funktioniert: %1$s</string>
     <string name="export_tox_save">Tox-Profil exportieren</string>
     <string name="tox_save_exported">Tox-Profil exportiert</string>
-    <string name="never">Nie</string>
     <string name="info">Informationen</string>
     <string name="toxi_offline">Offline</string>
     <string name="toxi_connected_with_tcp">Verbunden (TCP)</string>
     <string name="toxi_connected_with_udp">Verbunden (UDP)</string>
-    <string name="read_qr">QR</string>
     <string name="pref_heading_theme">Farbschema</string>
-    <string name="pref_heading_type">Typ</string>
     <string name="send_as_action">Als Aktion senden</string>
     <string name="or_import_existing_save">Oder importiere ein bestehendes Tox-Profil</string>
-    <string name="profile_information">Profil-Informationen</string>
     <string name="profile_settings">Profil-Einstellungen</string>
     <string name="profile_nickname">Ändere deinen Namen</string>
     <string name="profile_status_message">Ändere deine Statusmeldung</string>
@@ -80,7 +73,6 @@
     <string name="status_busy">Beschäftigt</string>
     <string name="from">Von</string>
     <!-- Status dialog -->
-    <string name="status_dialog_edit_user_status">Status ändern</string>
     <string name="mimetype_handler_not_found">Es konnte keine Anwendung gefunden werden, welche den Dateityp %1$s öffnen kann</string>
     <string name="attach_file">Datei anhängen</string>
     <string name="delete">Löschen</string>
@@ -107,7 +99,6 @@
     <string name="contact_list_delete_contact_confirm">Bist du sicher, dass du „%1$s“ aus deiner Kontaktliste löschen möchtest\?</string>
     <string name="receive_share_share_to">Teilen mit …</string>
     <string name="warn_node_json_import_failed">Fehler beim Importieren der Knoten</string>
-    <string name="pref_heading_advanced">Fortgeschritten</string>
     <string name="pref_heading_ft_auto_accept">Dateiübertragungen automatisch akzeptieren</string>
     <string name="status_message_default">Ich bin für dich erreichbar, dank Toxi</string>
     <string name="error_no_nodes_loaded">Bootstrap-Knoten können nicht geladen werden, bitte wechsele zu eingebetteten Knoten oder importiere Knoten erneut</string>
