@@ -20,6 +20,7 @@ import im.toxi.app.ui.friendrequest.FriendRequestViewModel
 import im.toxi.app.ui.licenses.LicensesViewModel
 import im.toxi.app.ui.settings.SettingsViewModel
 import im.toxi.app.ui.userprofile.UserProfileViewModel
+import im.toxi.app.ui.vpn.VpnViewModel
 import kotlin.reflect.KClass
 
 @MustBeDocumented
@@ -64,6 +65,11 @@ abstract class ViewModelModule {
     @IntoMap
     @ViewModelKey(FriendRequestViewModel::class)
     abstract fun bindFriendRequestViewModel(vm: FriendRequestViewModel): ViewModel
+
+    @Binds
+    @IntoMap
+    @ViewModelKey(VpnViewModel::class)
+    abstract fun bindVpnViewModel(vm: VpnViewModel): ViewModel
 
     @Binds
     @IntoMap

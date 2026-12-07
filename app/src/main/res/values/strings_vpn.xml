@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vpn_title">VPN</string>
+    <string name="vpn_row_hint">Use Tox only through a VPN, hand an .ovpn file to OpenVPN for Android</string>
+
+    <!-- Home and the notification of the service -->
+    <string name="vpn_paused">Paused: no VPN active</string>
+    <string name="vpn_paused_connect">Connect</string>
+    <string name="vpn_paused_settings">VPN settings</string>
+
+    <string name="vpn_section_rule">Connection rule</string>
+    <string name="vpn_only">Tox only through a VPN</string>
+    <string name="vpn_only_hint">Tox goes online only while the network Toxi uses is a VPN that carries all internet traffic, and goes offline when it is not. Works with any VPN app.</string>
+    <string name="vpn_only_effects">While this is on, Tox does not announce itself in the local network, and its UDP traffic uses IPv4 only.</string>
+    <string name="vpn_state_active">A VPN is active for Toxi.</string>
+    <string name="vpn_state_none">No VPN is active for Toxi.</string>
+    <string name="vpn_state_none_paused">No VPN is active for Toxi. Tox is paused.</string>
+    <string name="vpn_state_partial">A VPN is active for Toxi, but it lets some internet addresses pass beside it (split tunnelling).</string>
+    <string name="vpn_state_partial_paused">A VPN is active for Toxi, but it lets some internet addresses pass beside it (split tunnelling). Tox is paused.</string>
+    <string name="vpn_state_unknown">Android does not tell Toxi whether a VPN carries its traffic.</string>
+    <string name="vpn_state_unknown_paused">Android does not tell Toxi whether a VPN carries its traffic. Tox stays paused.</string>
+
+    <string name="vpn_section_openvpn">OpenVPN for Android</string>
+    <string name="vpn_openvpn_missing">To use an .ovpn file, install the app “OpenVPN for Android” (de.blinkt.openvpn, on F-Droid and on Google Play). Toxi has no VPN of its own: it hands the profile to that app and asks it to connect. The switch above works with any other VPN app as well.</string>
+    <string name="vpn_openvpn_consent">Allow Toxi to control OpenVPN for Android</string>
+    <string name="vpn_openvpn_consent_hint">OpenVPN for Android asks you once whether Toxi may do this.</string>
+    <string name="vpn_openvpn_unreachable">OpenVPN for Android does not answer.</string>
+    <string name="vpn_openvpn_retry">Try again</string>
+    <string name="vpn_import">Import .ovpn file</string>
+    <string name="vpn_import_hint">The profile is stored in OpenVPN for Android. Toxi keeps no copy.</string>
+    <string name="vpn_profile">Profile</string>
+    <string name="vpn_profile_none">None chosen</string>
+    <string name="vpn_profile_choose">Choose profile</string>
+    <string name="vpn_connect">Connect</string>
+    <string name="vpn_connect_hint">OpenVPN for Android asks for the user name and password itself, if the profile needs them.</string>
+    <string name="vpn_disconnect">Disconnect</string>
+    <string name="vpn_level_not_connected">OpenVPN for Android: not connected</string>
+    <string name="vpn_level_connecting">OpenVPN for Android: connecting…</string>
+    <string name="vpn_level_connected">OpenVPN for Android: connected</string>
+    <string name="vpn_level_paused">OpenVPN for Android: paused there</string>
+    <string name="vpn_level_no_network">OpenVPN for Android: waiting for a network</string>
+    <string name="vpn_level_waiting_for_user">OpenVPN for Android is waiting for your input</string>
+    <string name="vpn_level_auth_failed">OpenVPN for Android: sign-in failed</string>
+    <string name="vpn_level_unknown">OpenVPN for Android: state unknown</string>
+
+    <string name="vpn_section_system">Android</string>
+    <string name="vpn_system_settings">Open Android\'s VPN settings</string>
+    <string name="vpn_system_hint">Only Android itself can block every connection outside the VPN: in its VPN settings, turn on “Always-on VPN” and “Block connections without VPN” for your VPN app. Toxi\'s switch reacts after the VPN is gone; for a moment data can still leave through the normal network.</string>
+    <string name="vpn_system_settings_missing">This device has no VPN settings to open.</string>
+
+    <string name="vpn_section_about">What this does and does not do</string>
+    <string name="vpn_about_does">With a VPN, your contacts and the Tox nodes Toxi connects to see the VPN\'s address instead of yours.</string>
+    <string name="vpn_about_provider">The VPN provider sees that you use Tox, when and how much, and knows your real address.</string>
+    <string name="vpn_about_not">It changes only the address others see. Your Tox ID, your name and status, who your contacts are and when you are online are not hidden by it.</string>
+    <string name="vpn_about_local">Toxi cannot see whose VPN it is or where it ends. A firewall or ad blocker that works as a local VPN on this device counts as a VPN too, although your traffic leaves the device as before.</string>
+    <string name="vpn_about_proxy">A proxy set under Network stays in use together with this switch.</string>
+
+    <string name="vpn_review_title">Hand over profile</string>
+    <string name="vpn_review_name">“%1$s” will be stored in OpenVPN for Android, with everything in it. Toxi keeps only its name.</string>
+    <string name="vpn_review_removed">Toxi does not hand over these lines. They would make OpenVPN run programs, load plug-ins, open a control port or read other files:</string>
+    <string name="vpn_review_removed_line">Line %1$d: %2$s</string>
+    <string name="vpn_review_private_key">The file contains a private key.</string>
+    <string name="vpn_review_credentials">The file contains a user name and password.</string>
+    <string name="vpn_review_asks_credentials">The profile needs a user name and password. OpenVPN for Android asks for them when connecting; Toxi neither asks for them nor stores them.</string>
+    <string name="vpn_review_confirm">Hand over</string>
+
+    <string name="vpn_file_too_large">The file is larger than %1$d KB. Toxi does not hand over files of that size.</string>
+    <string name="vpn_file_not_text">The file is not a text file in UTF-8.</string>
+    <string name="vpn_file_empty">The file is empty.</string>
+    <string name="vpn_file_malformed">The file is incomplete: a block is opened and not closed.</string>
+    <string name="vpn_file_no_server">The file names no server (“remote”).</string>
+    <string name="vpn_file_not_client">The file configures a server, not a client.</string>
+    <string name="vpn_file_other_files">The file refers to other files (%1$s). Toxi can only hand over a profile that contains everything; ask your provider for a single .ovpn file.</string>
+    <string name="vpn_file_unreadable">The file could not be read.</string>
+
+    <string name="vpn_imported">“%1$s” is now in OpenVPN for Android.</string>
+    <string name="vpn_profile_not_accepted">OpenVPN for Android could not make a profile of this file.</string>
+    <string name="vpn_refused">OpenVPN for Android refused. If the profile was deleted there, choose another.</string>
+    <string name="vpn_no_profiles">OpenVPN for Android has no profiles yet.</string>
+</resources>

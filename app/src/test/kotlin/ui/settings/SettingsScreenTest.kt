@@ -81,6 +81,7 @@ class SettingsScreenTest {
         onBuiltInNodes = { calls += "nodes=builtin" },
         onImportNodes = { calls += "nodes=import" },
         onLicenses = { calls += "licenses" },
+        onVpn = { calls += "vpn" },
     )
 
     private val defaults = SettingsState(nospam = 0x12AB34CD, version = "Toxi v1.2.3 — 45")
@@ -143,6 +144,15 @@ class SettingsScreenTest {
         rule.onNodeWithText("Confirm call").assertIsOff()
         rule.onNodeWithText("Confirm app quit").assertIsOn()
         rule.onNodeWithText("Toxi v1.2.3 — 45").assertExists()
+    }
+
+    @Test
+    fun `the VPN screen is reached from the network section`() {
+        show(defaults)
+        rule.onNodeWithText("Use Tox only through a VPN, hand an .ovpn file to OpenVPN for Android")
+            .performScrollTo()
+            .performClick()
+        assertEquals(listOf("vpn"), calls)
     }
 
     @Test

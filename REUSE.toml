@@ -216,6 +216,25 @@ path = "gradle/wrapper/gradle-wrapper.jar"
 SPDX-FileCopyrightText = "2015 the original author or authors (Gradle)"
 SPDX-License-Identifier = "Apache-2.0"
 
+# --- Third-party: remote-control interface of OpenVPN for Android ------------------------------------------
+# Unchanged copies of remoteExample/src/main/aidl/de/blinkt/openvpn/api/*.aidl and
+# remoteExample/src/main/java/de/blinkt/openvpn/api/APIVpnProfile.java of
+# https://github.com/schwabe/ics-openvpn at commit 406ca60e28a6a927064539c32f97a0b6839f8d3f (2026-12-05).
+# The AIDL files carry no notice of their own; APIVpnProfile.java says "Copyright (c) 2012-2016 Arne Schwabe
+# ... exempted from the GPLv2". The licence is the one of the module they are in, remoteExample/
+# LICENSE.remoteExample (Apache-2.0, "Copyright 2013-2014 Arne Schwabe", copied to third_party/notices/), which
+# doc/LICENSE.txt confirms: "The source code needed to control OpenVPN for Android from another app (the
+# remoteExample) is licensed under the Apache v2 license." The app itself is GPL-2.0 and not part of Toxi.
+
+[[annotations]]
+path = [
+    "app/src/main/aidl/de/blinkt/openvpn/api/*.aidl",
+    "app/src/main/java/de/blinkt/openvpn/api/APIVpnProfile.java",
+    "third_party/notices/ics-openvpn-remoteExample-LICENSE.txt",
+]
+SPDX-FileCopyrightText = "2012-2016 Arne Schwabe"
+SPDX-License-Identifier = "Apache-2.0"
+
 # --- Third-party: licence and notice files of what is linked into the APK -----------------------------------
 # Unchanged copies from the pinned sources (scripts/native/versions.env) and from the Maven artifacts.
 # NOTICE.md says which file belongs to which component and version.

@@ -893,3 +893,150 @@ Bildschirm- und Modelltests (7). Bilder: `docs/modernization/evidence/t6/`.
   Einträge, 2 GiB entpackt, sonst Rückfrage.
 - Empfangene Dateien werden nicht angefasst. Alt und unverändert: `FileTransferManager` ist nicht threadsicher.
 - Neue Texte nur auf Englisch und Deutsch.
+
+## 20. T4: „Tox nur über ein VPN“ und Übergabe an „OpenVPN for Android“
+
+Begonnen von einem Bearbeiter, der vor dem Abschluss abbrechen musste (Commits `b14f47f9` bis `7d5cd0b1`), danach
+geprüft, korrigiert und fertiggestellt. Was beim Prüfen geändert wurde, steht unter „Nachgeprüft“.
+
+**Lizenz (E10), geprüft an den Dateien, die wirklich im Repo liegen.** Toxi enthält kein OpenVPN und keinen Code der
+App „OpenVPN for Android“ (GPL-2.0). Übernommen sind genau vier Dateien aus dem Modul `remoteExample` von
+`github.com/schwabe/ics-openvpn`, Commit `406ca60e28a6a927064539c32f97a0b6839f8d3f` (2026-12-05, App-Version
+0.7.69), unverändert (SHA-256 der Kopien gleich denen des Klons, CRLF inklusive, daher `-text` in `.gitattributes`):
+
+| Datei in Toxi | Kopf der Datei | Lizenz |
+|---|---|---|
+| `app/src/main/aidl/de/blinkt/openvpn/api/IOpenVPNAPIService.aidl` | keiner | Apache-2.0 |
+| `app/src/main/aidl/de/blinkt/openvpn/api/IOpenVPNStatusCallback.aidl` | keiner | Apache-2.0 |
+| `app/src/main/aidl/de/blinkt/openvpn/api/APIVpnProfile.aidl` | keiner | Apache-2.0 |
+| `app/src/main/java/de/blinkt/openvpn/api/APIVpnProfile.java` | „Copyright (c) 2012-2016 Arne Schwabe / This file is used for implementing the external API and this file like the AIDL and is exempted from the GPLv2.“ | Apache-2.0 |
+
+Belege für Apache-2.0: `remoteExample/LICENSE.remoteExample` („Copyright 2013-2014 Arne Schwabe / Licensed under the
+Apache License, Version 2.0“, als `third_party/notices/ics-openvpn-remoteExample-LICENSE.txt` mitgeliefert);
+`doc/LICENSE.txt`: „The source code needed to control OpenVPN for Android from another app (the remoteExample) is
+licensed under the Apache v2 license.“; `doc/README.txt`: „The use of the AIDL API to control OpenVPN for Android
+from an external app is not subject to the license. The remoteExample project is licensed under the Apache 2.0
+license.“ **Nicht** übernommen: die übrigen Java-Dateien des Beispiels (`MainActivity`, `MainFragment`,
+`RemoteExampleApplication`: „Distributed under the GNU GPL v2 with additional terms“) und alles aus `main/`.
+Apache-2.0 darf in ein GPL-3.0-Werk. Eingetragen in `REUSE.toml` (Annotation mit Herkunft und Commit),
+`components.json` (Eintrag `ics-openvpn-remote-api`) und `NOTICE.md` (neu erzeugt mit `:app:generateNotice`). Eine
+Spannung bleibt: `doc/LICENSE.txt` sagt für die GPL-Teile auch, jede Verwendung der Klassenhierarchie
+`de.blinkt.openvpn` sei ein abgeleitetes Werk; die Dateien müssen aber in `de.blinkt.openvpn.api` liegen (Binder-
+Deskriptor, `DO_NOT_RENAME` im Original). Die ausdrückliche Freigabe genau dieser Dateien geht nach unserer Lesart
+vor. Technische, keine juristische Prüfung. Keine neue Gradle-Abhängigkeit.
+
+**Aufbau.**
+- `AndroidVpnGuard` folgt dem Standardnetz der App (`registerDefaultNetworkCallback`) und meldet `VpnState`:
+  `VpnActive` nur, wenn das Netz `TRANSPORT_VPN` hat **und** seine Routen (`LinkProperties`) jede öffentliche
+  Adresse ins VPN schicken oder verwerfen (`carriesAllPublicTraffic`, längstes Präfix entscheidet, ab Android 13 mit
+  ausgeschlossenen Routen `RTN_THROW`); sonst `PartialVpn`, `NoVpn` oder `Unknown` (Routen nicht lesbar).
+- `VpnPolicy` + `underVpnRule`: Schalter aus → Optionen unverändert. An und kein volles VPN → die toxcore-Instanz
+  ist **offline**: kein UDP-Socket, kein Proxy, keine LAN-Erkennung, sie wird weder gebootstrappt noch iteriert
+  (toxcore baut TCP-Verbindungen nur in der Iteration auf). An mit VPN → `local_discovery_enabled` und
+  `ipv6_enabled` aus (die zwei Optionen, die es in den Bindings gibt), UDP und Proxy wie eingestellt.
+- Jeder Start geht durch `ToxStarter.startTox`, das die Optionen von `VpnPolicy` nimmt: App-Start, Start nach dem
+  Booten (`BootReceiver` → `tryLoadTox`), Neustart des Dienstes, Neustart nach Proxy-Änderung in den Einstellungen.
+- `VpnEnforcer.keepEnforced` läuft im `ToxService` und ruft bei jeder Änderung `Tox.switchNetwork`: Schleifen
+  anhalten, neue Instanz aus dem Profil der alten mit den neuen Netzoptionen, alte schließen (Sockets zu), Anruf
+  beenden, Dateiübertragungen zurücksetzen. Das Profil bleibt offen, die Oberfläche arbeitet weiter. Scheitert die
+  neue Instanz (z. B. Proxy), bleibt die alte, neuer Versuch nach 30 s.
+- Pausiert: Benachrichtigung des Dienstes und Banner der Startseite „Pausiert: kein VPN aktiv“; Knopf „Verbinden“,
+  wenn OpenVPN for Android installiert und ein Profil gewählt ist (scheitert das, öffnet er die VPN-Seite), sonst
+  „VPN-Einstellungen“.
+- `OpenVpnForAndroid` bindet `de.blinkt.openvpn.api.IOpenVPNAPIService` mit `setPackage("de.blinkt.openvpn")`
+  (F-Droid und Google Play: derselbe Paketname; `<queries>` im Manifest), fragt `prepare(Paketname)` und startet
+  dessen Zustimmungsfenster nur, wenn die Komponente zu `de.blinkt.openvpn` gehört; dann `addNewVPNProfile`,
+  `getProfiles`, `startProfile`, `disconnect`, Status-Callback.
+- `.ovpn`: Auswahl per SAF, gelesen höchstens 256 KiB + 1 Byte, `OvpnConfig.read` (UTF-8 ohne Steuerzeichen, Blöcke
+  geschlossen, `remote` vorhanden, kein Server, keine Verweise auf weitere Dateien). Entfernt und im Dialog mit
+  Zeilennummer genannt: `script-security`, `up`, `down`, `route-up`, `tls-verify`, `auth-user-pass-verify`,
+  `plugin`, `config`, `cd`, `chroot`, `management*` u. a. Erst „Übergeben“ schickt den Text an OpenVPN for Android.
+  Toxi speichert nur Kennung und Namen des Profils; Benutzername und Passwort fragt OpenVPN for Android selbst ab.
+  Weder der Inhalt noch Zugangsdaten noch Servernamen werden geloggt (Tests lesen `ShadowLog` und die Prefs aus).
+- Seite Einstellungen → Netzwerk → VPN (`VpnScreen`): Schalter, aktueller Zustand, OpenVPN-Teil (ohne die App
+  ersetzt eine Erklärung die Zeilen), Knopf zu `Settings.ACTION_VPN_SETTINGS` mit dem Hinweis auf „Durchgehend
+  aktives VPN“ + „Verbindungen ohne VPN blockieren“, und was das alles schützt und was nicht.
+
+**Nachgeprüft und geändert (dieser Abschnitt):**
+- **Split-Tunnel zählte als VPN.** netd schickt Pakete, für die das VPN keine Route hat, über das normale Netz
+  („If a packet with a VPN's netId doesn't find a route in the VPN's routing table, it's allowed to go over the
+  default network“, AOSP `RouteController.cpp`, `modifyVpnFallthroughRule`). Ein VPN, das nur das Firmennetz
+  trägt, hätte Tox als „geschützt“ starten lassen. Jetzt `PartialVpn` → pausiert. Nicht geprüft werden private,
+  CGNAT-, Loopback-, Link-local- und Multicast-Adressen und IPv6 außerhalb `2000::/3`, weil VPN-Apps das lokale Netz
+  üblicherweise vorbeilassen (OpenVPN for Android standardmäßig). **IPv6 zählt mit**, obwohl Tox IPv6 im Modus
+  abschaltet: toxcore öffnet TCP-Verbindungen zu IPv6-Relays auch mit `ipv6_enabled = false`
+  (`TCP_client.c`, `new_tcp_connection` nimmt die Adressfamilie des Ziels).
+- **Überzogene Texte korrigiert:** „benutzt kein IPv6“ → „UDP nur über IPv4“; Abschnitt „Schutz“ →
+  „Verbindungsregel“, Schild-Symbol → Link-Symbol; „was es nicht verbirgt“ nennt jetzt Tox-ID, Name/Status,
+  Kontakte und Online-Zeiten; neu: Toxi erkennt nicht, wessen VPN es ist; eine Firewall oder ein Werbeblocker als
+  lokales VPN zählt ebenfalls. Kein „sicher“, „anonym“, „dicht“/„leak-proof“ in EN/DE.
+- **Snackbar verschwand sofort:** sie lief im `LaunchedEffect`, dessen Schlüssel `onNoticeShown` selbst änderte.
+- **Banner veraltete:** „Verbinden“/„VPN-Einstellungen“ wird bei jeder Rückkehr zur Startseite neu bestimmt.
+- **Banner bei Schrift ×2 auf 320 dp:** Der Knopf ließ dem Text eine Spalte zerbrochener Wörter („Pau“/„sed:“,
+  sichtbar im Bild ×2/RTL). `Banner` (Designsystem; der VPN-Banner ist im Code der erste mit Knopf) setzt den Knopf
+  jetzt ans Ende unter den Text, wenn daneben weder der ganze Text noch die halbe Breite Platz hat; der Test prüft
+  beide Lagen. Im Prüfdialog bei Schrift ×2 wird zusätzlich geprüft, dass die letzte Zeile erreichbar ist.
+- `VpnViewModelTest` kompilierte nicht (Robolectric verlangt einen `BaseCursor`), eine Erwartung war falsch.
+- `VpnEnforcementTest` lief nur allein grün: im Gesamtlauf lädt ein Test im NATIVE-Sandkasten `libtox4j-c` zuerst,
+  und die JVM lädt eine native Bibliothek nur in einen Class-Loader. Jetzt `@GraphicsMode(NATIVE)` wie die anderen
+  Tests auf echtem toxcore.
+- Kein Coroutine-Dauerläufer im App-Scope: `VpnEnforcer.keepEnforced` läuft im `lifecycleScope` des `ToxService`
+  und endet mit ihm; `AndroidVpnGuard` ist ein System-Callback ohne Coroutine. Tests starten `keepEnforced` selbst
+  im Scope des Testgraphen und brechen den Job im `finally` ab, bevor der Graph geschlossen wird.
+- Das Feld mit der toxcore-Instanz ist `@Volatile`, weil `switchNetwork` es aus einem anderen Thread ersetzt.
+- **Rennen beim Start, im Gesamtlauf gefunden:** `VpnEnforcementTest` (Neustart nach Proxy-Änderung) bekam eine
+  `ToxKilledException`. Das Laden der Kontakte, das `start()` anstößt, las die Freundesliste erst nach der
+  Datenbank; ein `stop()` direkt nach dem Start hatte die Instanz da schon beendet (im Programm ein Absturz im
+  App-Scope). Die Liste wird jetzt sofort aus der gerade erzeugten Instanz gelesen. Neuer Test hält die Datenbank
+  fest, damit das Fenster sicher offen ist: mit dem alten Code rot (dieselbe Ausnahme), mit dem neuen grün.
+- **Chat-Tests ließen eine Abfrage weiterlaufen:** `OutgoingFilesTest`/`ChatViewModelTest` brachen ihren Collector
+  nur ab, statt auf ihn zu warten; die Abfrage scheiterte nach `TestGraph.close()`, und `HomeScreenTest` meldete
+  das als „uncaught exceptions before the test started“. Jetzt `cancelAndJoin()` vor dem Schließen.
+
+| Schritt (Stand dieses Abschnitts) | Ergebnis |
+|---|---|
+| `./gradlew build` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`, App-Tests mit `--rerun`) | **gebaut + getestet**: 565 Unit-Tests (app 420, core 63, domain 82), 0 übersprungen, 0 fehlgeschlagen |
+| frühere Gesamtläufe desselben Abschnitts | rot, dann behoben: Rennen beim Start und Chat-Collector (oben); einmal `OutgoingFilesTest` „typing is told to the contact once per change“ (Reihenfolge von `setTyping`, auf `main` mit einer Warteschlange behoben, hier nicht übernommen) |
+| `assembleRelease` (unsigniert) | 16 376 837 Bytes |
+| Lint | app 0 Fehler, 11 Warnungen (dieselben wie vor T4); domain 0 Fehler, 1 Warnung (alt); core keine |
+| ktlint | sauber |
+| `reuse lint` | konform (959 Dateien mit Urheber- und Lizenzangabe) |
+
+Neue bzw. fertiggestellte Tests (83): `VpnRoutesTest` (7, JVM: voller Tunnel, `def1`-Hälften, blockierte und
+durchgelassene Familie, Split-Tunnel, alle Adressen bis auf eine, „lokales Netz umgehen“ von OpenVPN for Android,
+„private IPs ausschließen“ von WireGuard mit und ohne IPv6, ausgeschlossene Routen); `AndroidVpnGuardTest` (10,
+Robolectric-`ConnectivityManager` mit Routen); `VpnRuleTest` (5); `OvpnConfigTest` (10); `OfflineInstanceTest` (1,
+echtes toxcore: offline kein Socket, online ein Socket); `VpnEnforcementTest` (10, echtes toxcore: Wechsel mit
+demselben Profil, Sockets zu bei VPN-Verlust und wieder auf, Boot-Start, Neustart nach Proxy-Änderung, Proxy bleibt,
+Scheitern bleibt offline, Stopp direkt nach dem Start); `OpenVpnForAndroidTest` (8, gegen einen nachgebauten
+Binder-Dienst); `VpnViewModelTest` (10); `VpnScreenTest` (19, mit Bildern hell, dunkel, Schrift ×2 auf kleinem
+Schirm, rechts-nach-links, Prüfdialog); `HomeScreenTest` (+2, Banner, Lage des Knopfs, Bild ×2/RTL/klein);
+`SettingsScreenTest` (+1, Weg zur VPN-Seite). Bilder in `docs/modernization/evidence/t4/`: `vpn-screen.jpg` (hell,
+dunkel, RTL, ohne OpenVPN for Android), `vpn-screen-small-font2.jpg` (320 dp, Schrift ×2, in drei Spalten
+geschnitten), `review-and-home-banner.jpg` (Prüfdialog, Banner hell/dunkel/×2-RTL).
+
+**Offen / nicht verifiziert:**
+- **Kein Lauf auf Gerät oder Emulator.** Die AIDL-Bindung an das echte „OpenVPN for Android“ ist **NICHT
+  GELAUFEN**, nur gegen einen Stand-in im Robolectric-Prozess. Ungeprüft: Zustimmungsdialog, VPN-Rückfrage von
+  Android, Passwortabfrage, Verhalten von Versionen vor 0.6.30 (kennen `addNewVPNProfile` nicht).
+- Die Reihenfolge der Netz-Callbacks und die Routen, die echte VPN-Apps setzen, sind aus Doku, AOSP- und
+  WireGuard-Quellen gelesen, nicht beobachtet. Ein lokales Netz mit öffentlichem IPv6-Präfix, das ein VPN
+  vorbeilässt, gilt als „teilweise“ (Tox bleibt pausiert, sicherer Fehler).
+- **Grenze:** Zwischen dem Wegfall des VPN und dem Callback kann Tox noch über das normale Netz senden. Dieses
+  Fenster schließt nur Androids „Verbindungen ohne VPN blockieren“; Toxi kann nicht abfragen, ob es an ist.
+  `bindProcessToNetwork` (Sockets, die ohne das VPN gar nicht mehr senden) ist nicht gebaut: braucht Verfolgung
+  der Netz-Identität und lässt sich hier nicht prüfen.
+- Toxi erkennt nicht, wessen VPN es ist; lokale Firewalls/DNS-Filter mit `VpnService` zählen als VPN (Text sagt das).
+- Rennen: Ein Aufruf aus einem anderen Thread, der die alte Instanz gerade in der Hand hat, kann nach dem Wechsel
+  eine `ToxKilledException` bekommen (gleiches Fenster wie bisher bei `stop()`).
+- Ein Wechsel beendet laufende Anrufe und Dateiübertragungen. Startet Tox genau zwischen dem Lesen der Optionen und
+  `started = true` und ändert sich das VPN in diesem Moment, gleicht erst der Durchlauf beim Start des Dienstes aus.
+- Neue Texte nur auf Englisch und Deutsch.
+- Für die Zusammenführung mit `main` (dort geänderte `App.kt`, `ToxService`, `BootReceiver`, `DatabaseStartup`):
+  T4 ändert `BootReceiver` und `App.kt` nicht; in `ToxService.kt` vier Stellen (Importe `VpnEnforcer`/`VpnPolicy`,
+  zwei `@Inject`-Felder + `vpnPaused`, Text der Benachrichtigung, zwei `launch`-Blöcke nach dem Verbindungs-Collector
+  in `onCreate`), in `ToxStarter.kt` den Konstruktor (`Settings` → `VpnPolicy`) und die Zeile mit den Optionen.
+  Außerdem `domain/…/Tox.kt` (Start/Stopp, `switchNetwork`, Laden der Kontakte) und das `tearDown` von
+  `OutgoingFilesTest`/`ChatViewModelTest`; dort bei Konflikt die Fassung von `main` nehmen, wenn sie den Collector
+  ebenfalls vor dem Schließen der Datenbank beendet. `ChatManager.setTyping` (auf `main` mit Warteschlange) berührt
+  T4 nicht.

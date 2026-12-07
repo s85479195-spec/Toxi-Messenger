@@ -135,6 +135,7 @@ data class SettingsActions(
     val onImportNodes: () -> Unit = {},
     /** Show the open-source licences. */
     val onLicenses: () -> Unit = {},
+    val onVpn: () -> Unit = {},
 )
 
 private enum class Overlay { None, Password, Nospam, FtAutoAccept, ProxyType }
@@ -492,6 +493,14 @@ private fun NetworkSection(state: SettingsState, actions: SettingsActions, onPro
         )
         if (state.proxyStatus == ProxyStatus.BadType) FieldError(stringResource(R.string.bad_type))
         if (proxy) ProxyFields(state, actions)
+        RowDivider()
+        ListRow(
+            stringResource(R.string.vpn_title),
+            supporting = stringResource(R.string.vpn_row_hint),
+            leading = { RowIcon(ToxiIcons.Link) },
+            trailing = { RowIcon(ToxiIcons.ChevronRight) },
+            onClick = actions.onVpn,
+        )
         RowDivider()
         ListRow(
             stringResource(R.string.pref_heading_bootstrap_nodes),

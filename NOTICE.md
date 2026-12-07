@@ -46,6 +46,7 @@ The names in `code` are the Maven artifacts of the release runtime classpath.
 
 | Component | Version | Licence | Copyright | Source | Licence text |
 |---|---|---|---|---|---|
+| OpenVPN for Android, remote-control interface (AIDL files and APIVpnProfile of the remoteExample module)<br><br>Four unchanged files that describe the interface of the separately installed app; no code of OpenVPN or of OpenVPN for Android itself is part of Toxi. | 0.7.69 (commit 406ca60e28a6a927064539c32f97a0b6839f8d3f) | Apache-2.0 | Copyright 2012-2016 Arne Schwabe | https://github.com/schwabe/ics-openvpn/tree/master/remoteExample | [ics-openvpn-remoteExample-LICENSE.txt](third_party/notices/ics-openvpn-remoteExample-LICENSE.txt)<br>[Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | AndroidX Activity<br>`androidx.activity:activity-compose`<br>`androidx.activity:activity-ktx`<br>`androidx.activity:activity` | 1.13.0 | Apache-2.0 | Copyright The Android Open Source Project | https://github.com/androidx/androidx | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | AndroidX Annotation<br>`androidx.annotation:annotation-jvm`<br>`androidx.annotation:annotation` | 1.10.0 | Apache-2.0 | Copyright The Android Open Source Project | https://github.com/androidx/androidx | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | AndroidX Annotation (annotation-experimental)<br>`androidx.annotation:annotation-experimental` | 1.5.0 | Apache-2.0 | Copyright The Android Open Source Project | https://github.com/androidx/androidx | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |

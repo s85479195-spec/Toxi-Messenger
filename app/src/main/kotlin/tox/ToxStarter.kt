@@ -12,12 +12,11 @@ import android.util.Log
 import im.tox.tox4j.core.exceptions.ToxNewException
 import im.tox.tox4j.crypto.exceptions.ToxDecryptionException
 import im.toxi.app.ToxService
-import im.toxi.app.settings.Settings
+import im.toxi.app.vpn.VpnPolicy
 import im.toxi.core.vo.PublicKey
 import im.toxi.domain.feature.FileTransferManager
 import im.toxi.domain.feature.UserManager
 import im.toxi.domain.tox.SaveManager
-import im.toxi.domain.tox.SaveOptions
 import im.toxi.domain.tox.Tox
 import im.toxi.domain.tox.ToxAvEventListener
 import im.toxi.domain.tox.ToxEventListener
@@ -36,13 +35,14 @@ class ToxStarter @Inject constructor(
     private val eventListener: ToxEventListener,
     private val avEventListener: ToxAvEventListener,
     private val context: Context,
-    private val settings: Settings,
+    private val vpnPolicy: VpnPolicy,
 ) {
     fun startTox(save: ByteArray? = null, password: String? = null): ToxSaveStatus {
         listenerCallbacks.setUp(eventListener)
         listenerCallbacks.setUp(avEventListener)
-        val options =
-            SaveOptions(save, settings.udpEnabled, settings.proxyType, settings.proxyAddress, settings.proxyPort)
+        // The one place Tox is started from. Under "only through a VPN" and without one, the instance
+        // is made off the network; VpnEnforcer, run by the service, puts it on when the VPN is there.
+        val options = vpnPolicy.toxOptions(save)
         try {
             tox.isBootstrapNeeded = true
             tox.start(options, password, eventListener, avEventListener)

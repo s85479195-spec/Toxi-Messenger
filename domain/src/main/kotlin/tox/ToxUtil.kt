@@ -25,13 +25,15 @@ fun ToxUserStatus.toUserStatus(): UserStatus = UserStatus.entries[this.ordinal]
 fun ToxConnection.toConnectionStatus(): ConnectionStatus = ConnectionStatus.entries[this.ordinal]
 fun ToxMessageType.toMessageType(): MessageType = MessageType.entries[this.ordinal]
 
-// Same settings as with tox4j 0.2: IPv6 (unless turned off) and LAN discovery on,
-// toxcore's default UDP port range (start and end 0) and no local TCP relay (TCP port 0).
+// Same settings as with tox4j 0.2 unless the options say otherwise: toxcore's default UDP port range
+// (start and end 0) and no local TCP relay (TCP port 0).
+// An offline instance gets no UDP socket and no proxy: toxcore opens its TCP connections only while it
+// is iterated, which Tox does not do with such an instance.
 fun SaveOptions.toToxOptions(): ToxOptions = ToxOptions(
-    ipv6Enabled = ipv6Enabled,
-    udpEnabled = udpEnabled,
-    localDiscoveryEnabled = true,
-    proxy = when (proxyType) {
+    ipv6Enabled = ipv6Enabled && !offline,
+    udpEnabled = udpEnabled && !offline,
+    localDiscoveryEnabled = localDiscoveryEnabled && !offline,
+    proxy = when (if (offline) ProxyType.None else proxyType) {
         ProxyType.None -> ProxyOptions.None
         ProxyType.HTTP -> ProxyOptions.Http(proxyAddress, proxyPort.toProxyPort())
         ProxyType.SOCKS5 -> ProxyOptions.Socks5(proxyAddress, proxyPort.toProxyPort())

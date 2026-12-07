@@ -13,10 +13,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -34,6 +36,7 @@ import im.toxi.app.ui.saveScreenshot
 import im.toxi.app.ui.theme.ToxiTheme
 import im.toxi.domain.tox.ToxSaveStatus
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -197,6 +200,33 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `while the VPN rule keeps Tox off the network the banner says so and its button works`() {
+        val calls = mutableListOf<String>()
+        val actions = HomeActions(onVpnConnect = { calls += "connect" }, onVpnSettings = { calls += "settings" })
+        var state by mutableStateOf(populated.copy(self = self.copy(connected = false)))
+        rule.setContent { ToxiTheme { HomeScreen(state, actions) } }
+        rule.onNodeWithText("Not connected to the Tox network. Toxi keeps trying.").assertIsDisplayed()
+
+        // Not "keeps trying": it does not, until there is a VPN.
+        state = state.copy(vpnPause = VpnPause(canConnect = true))
+        rule.onNodeWithText("Paused: no VPN active").assertIsDisplayed()
+        rule.onAllNodesWithText("Not connected to the Tox network. Toxi keeps trying.").assertCountEquals(0)
+        rule.onNodeWithText("Connect").assertHasClickAction().performClick()
+        assertEquals(listOf("connect"), calls)
+        // With the normal font the button sits beside the text.
+        assertTrue(bounds("Connect").top < bounds("Paused: no VPN active").bottom)
+
+        // Without OpenVPN for Android or a profile there is nothing to connect: the button leads to the settings.
+        state = state.copy(vpnPause = VpnPause(canConnect = false))
+        rule.onAllNodesWithText("Connect").assertCountEquals(0)
+        rule.onNodeWithText("VPN settings").assertHasClickAction().performClick()
+        assertEquals(listOf("connect", "settings"), calls)
+
+        state = state.copy(vpnPause = null)
+        rule.onAllNodesWithText("Paused: no VPN active").assertCountEquals(0)
+    }
+
+    @Test
     fun `the drawer reaches every destination`() {
         val calls = mutableListOf<String>()
         show(
@@ -329,6 +359,8 @@ class HomeScreenTest {
         shot("populated", populated.copy(chats = timed))
         shot("request", withRequest.copy(chats = timed))
         shot("offline", populated.copy(chats = timed, self = self.copy(connected = false)))
+        val offline = populated.copy(chats = timed, self = self.copy(connected = false))
+        shot("vpn-paused", offline.copy(vpnPause = VpnPause(canConnect = true)))
         shot("empty", HomeState(loaded = true, self = self))
 
         state = populated
@@ -363,6 +395,24 @@ class HomeScreenTest {
         rule.onNodeWithText("Reject").assertIsDisplayed()
         saveScreenshot(rule.activity.window.decorView, "home-request-scale2-rtl-dark")
     }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-night-xhdpi", fontScale = 2f)
+    fun `the VPN banner large on a small screen and right to left`() {
+        val paused = populated.copy(self = self.copy(connected = false), vpnPause = VpnPause(canConnect = false))
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                ToxiTheme { HomeScreen(paused, HomeActions()) }
+            }
+        }
+        rule.onNodeWithText("Paused: no VPN active").assertIsDisplayed()
+        rule.onNodeWithText("VPN settings").assertIsDisplayed().assertHasClickAction()
+        // The button goes under the text instead of squeezing it into a column of broken words.
+        assertTrue(bounds("VPN settings").top >= bounds("Paused: no VPN active").bottom)
+        saveScreenshot(rule.activity.window.decorView, "home-vpn-paused-small-scale2-rtl-dark")
+    }
+
+    private fun bounds(text: String) = rule.onNodeWithText(text).getUnclippedBoundsInRoot()
 
     /** The clickable node with [text] that is on the screen; the entries of the closed drawer lie beside it. */
     private fun onScreen(text: String) = rule.onAllNodesWithText(text)

@@ -163,4 +163,31 @@ class Settings @Inject constructor(private val ctx: Context) {
     var sendTypingNotifications: Boolean
         get() = preferences.getBoolean("send_typing_notifications", true)
         set(send) = preferences.edit { putBoolean("send_typing_notifications", send) }
+
+    /**
+     * Tox runs only while the network this app uses is a VPN. Off unless turned on: without a VPN on
+     * the device it would keep Tox off the network altogether.
+     */
+    var vpnOnly: Boolean
+        get() = preferences.getBoolean("vpn_only", false)
+        set(only) = preferences.edit { putBoolean("vpn_only", only) }
+
+    /**
+     * The profile in OpenVPN for Android that "Connect" starts: its id and name there. The profile
+     * itself, with its keys and any password, is only in that app.
+     */
+    var openVpnProfile: Pair<String, String>?
+        get() {
+            val uuid = preferences.getString("openvpn_profile_uuid", null) ?: return null
+            return uuid to (preferences.getString("openvpn_profile_name", null) ?: "")
+        }
+        set(profile) = preferences.edit {
+            if (profile == null) {
+                remove("openvpn_profile_uuid")
+                remove("openvpn_profile_name")
+            } else {
+                putString("openvpn_profile_uuid", profile.first)
+                putString("openvpn_profile_name", profile.second)
+            }
+        }
 }

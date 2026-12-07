@@ -107,6 +107,12 @@ class SettingsFragment : Fragment() {
                 nav.navigate(R.id.action_settingsFragment_to_licensesFragment)
             }
         },
+        onVpn = {
+            val nav = findNavController()
+            if (nav.currentDestination?.id == R.id.settingsFragment) {
+                nav.navigate(R.id.action_settingsFragment_to_vpnFragment)
+            }
+        },
     )
 
     private fun say(@StringRes text: Int) {

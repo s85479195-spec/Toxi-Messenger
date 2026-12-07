@@ -26,6 +26,8 @@ import im.toxi.app.db.DatabaseStatus
 import im.toxi.app.db.notifyDatabaseNotReady
 import im.toxi.app.settings.Settings
 import im.toxi.app.tox.ToxStarter
+import im.toxi.app.vpn.VpnEnforcer
+import im.toxi.app.vpn.VpnPolicy
 import im.toxi.core.repository.UserRepository
 import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.FriendRequest
@@ -78,6 +80,16 @@ class ToxService : LifecycleService() {
     @Inject
     lateinit var settings: Settings
 
+    @Inject
+    lateinit var vpnPolicy: VpnPolicy
+
+    @Inject
+    lateinit var vpnEnforcer: VpnEnforcer
+
+    // True while "only through a VPN" keeps Tox off the network.
+    @Volatile
+    private var vpnPaused = false
+
     private fun createNotificationChannel() {
         val channel = NotificationChannelCompat.Builder(channelId, NotificationManagerCompat.IMPORTANCE_LOW)
             .setName("Tox Service")
@@ -104,7 +116,9 @@ class ToxService : LifecycleService() {
             .setContentIntent(pendingIntent)
             .setContentTitle(getString(R.string.tox_service_running))
 
-        if (status != null) {
+        if (vpnPaused) {
+            builder.setContentText(getText(R.string.vpn_paused))
+        } else if (status != null) {
             // Either we haven't received a status from Tox yet, or we don't
             // have notification permissions meaning we wouldn't be able to
             // update a status if we showed one.
@@ -189,6 +203,16 @@ class ToxService : LifecycleService() {
                         bootstrapTimer = Timer()
                     }
                 }
+        }
+
+        // "Tox only through a VPN": takes Tox off the network when the VPN goes and puts it back on
+        // when it returns, for as long as this service lives.
+        lifecycleScope.launch(Dispatchers.Default) { vpnEnforcer.keepEnforced() }
+        lifecycleScope.launch(Dispatchers.Default) {
+            vpnPolicy.paused.collect { paused ->
+                vpnPaused = paused
+                if (canPostNotifications) notifier.notify(NOTIFICATION_ID, notificationFor(connectionStatus))
+            }
         }
 
         lifecycleScope.launch(Dispatchers.Default) {

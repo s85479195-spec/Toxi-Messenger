@@ -9,6 +9,7 @@ package im.toxi.domain.tox
 import android.util.Log
 import im.tox.tox4j.core.data.ToxPassSalt
 import im.tox.tox4j.core.exceptions.ToxBootstrapException
+import im.tox.tox4j.core.exceptions.ToxNewException
 import im.tox.tox4j.crypto.ToxCryptoConstants
 import im.tox.tox4j.crypto.exceptions.ToxDecryptionException
 import im.tox.tox4j.impl.jni.PassKey
@@ -27,13 +28,16 @@ import kotlin.collections.forEach as kForEach
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 private const val TAG = "Tox"
 private const val SLOW_ITERATION_LIMIT_MS = 10
+private const val LOOP_POLL_MS = 10L
 
 // Open, with the calls that put something on the wire, so that tests can see what would be sent.
 @Singleton
@@ -54,10 +58,20 @@ open class Tox @Inject constructor(
         return save()
     }
 
+    /** True from the moment a toxcore instance exists until it has been killed by [stop]. */
+    @Volatile
     var started = false
+
+    @Volatile
     var isBootstrapNeeded = true
 
+    @Volatile
     private var running = false
+
+    @Volatile
+    private var iterating = false
+
+    @Volatile
     private var toxAvRunning = false
 
     // Once Tox runs, only read or replaced while holding saveMutex: closing a
@@ -84,7 +98,21 @@ open class Tox @Inject constructor(
         old?.close()
     }
 
+    // Replaced by switchNetwork while other threads call into it.
+    @Volatile
     private lateinit var tox: ToxWrapper
+    private lateinit var listener: ToxEventListener
+    private lateinit var avListener: ToxAvEventListener
+
+    /**
+     * The network settings of the running instance, without the save data. Meaningful while [started].
+     */
+    @Volatile
+    var network: SaveOptions = SaveOptions(null, false, ProxyType.None, "", 0)
+        private set
+
+    // Serialises start-up of the loops, switchNetwork and stop.
+    private val lifecycleMutex = Mutex()
 
     fun start(saveOption: SaveOptions, password: String?, listener: ToxEventListener, avListener: ToxAvEventListener) {
         tox = if (password == null) {
@@ -103,65 +131,127 @@ open class Tox @Inject constructor(
             ToxWrapper(listener, avListener, saveOption.copy(saveData = decrypted))
         }
 
+        this.listener = listener
+        this.avListener = avListener
         this.password = password
+        network = saveOption.copy(saveData = null)
         started = true
 
-        fun loadContacts() = scope.launch {
+        save()
+        startLoops()
+    }
+
+    // The friend list is read here, from the instance that was just made: by the time the coroutine
+    // gets to it, stop() or switchNetwork() may have killed that instance.
+    private fun loadContacts(): Job {
+        val contacts = tox.getContacts()
+        return scope.launch {
             contactRepository.resetTransientData()
 
-            for ((publicKey, _) in tox.getContacts()) {
+            for ((publicKey, _) in contacts) {
                 if (!contactRepository.exists(publicKey.string())) {
                     contactRepository.add(Contact(publicKey.string()))
                 }
             }
         }
-
-        fun iterateForeverAv() = scope.launch {
-            toxAvRunning = true
-            while (running) {
-                tox.iterateAv()
-                delay(tox.iterationIntervalAv())
-            }
-            toxAvRunning = false
-        }
-
-        fun iterateForever() = scope.launch {
-            running = true
-            userRepository.updateConnection(publicKey.string(), ConnectionStatus.None)
-            while (running || toxAvRunning) {
-                if (isBootstrapNeeded) {
-                    try {
-                        bootstrap()
-                        isBootstrapNeeded = false
-                    } catch (e: ToxBootstrapException) {
-                        Log.e(TAG, e.toString())
-                    }
-                }
-
-                val before = System.currentTimeMillis()
-                tox.iterate()
-                val timeTaken = System.currentTimeMillis() - before
-                val iterationInterval = tox.iterationInterval()
-                if (timeTaken > SLOW_ITERATION_LIMIT_MS && timeTaken > iterationInterval) {
-                    Log.w(TAG, "Tox thread overran: $timeTaken/$iterationInterval.")
-                }
-                delay(iterationInterval - timeTaken)
-            }
-            started = false
-        }
-
-        save()
-        loadContacts()
-        iterateForever()
-        iterateForeverAv()
     }
 
-    fun stop() = scope.launch {
+    private fun iterateForeverAv(instance: ToxWrapper) = scope.launch {
+        while (running) {
+            instance.iterateAv()
+            delay(instance.iterationIntervalAv())
+        }
+        toxAvRunning = false
+    }
+
+    private fun iterateForever(instance: ToxWrapper) = scope.launch {
+        userRepository.updateConnection(publicKey.string(), ConnectionStatus.None)
+        while (running || toxAvRunning) {
+            if (isBootstrapNeeded) {
+                try {
+                    bootstrap()
+                    isBootstrapNeeded = false
+                } catch (e: ToxBootstrapException) {
+                    Log.e(TAG, e.toString())
+                }
+            }
+
+            val before = System.currentTimeMillis()
+            instance.iterate()
+            val timeTaken = System.currentTimeMillis() - before
+            val iterationInterval = instance.iterationInterval()
+            if (timeTaken > SLOW_ITERATION_LIMIT_MS && timeTaken > iterationInterval) {
+                Log.w(TAG, "Tox thread overran: $timeTaken/$iterationInterval.")
+            }
+            delay(iterationInterval - timeTaken)
+        }
+        iterating = false
+    }
+
+    /**
+     * Starts what keeps the current instance on the network. An offline instance is never iterated and
+     * never bootstrapped: toxcore sends and connects only from inside its iteration.
+     */
+    private fun startLoops() {
+        loadContacts()
+        if (network.offline) {
+            val self = publicKey.string()
+            scope.launch { userRepository.updateConnection(self, ConnectionStatus.None) }
+            return
+        }
+        // Set here and not in the loops, so that stopping right after starting waits for them.
+        running = true
+        iterating = true
+        toxAvRunning = true
+        val instance = tox
+        iterateForever(instance)
+        iterateForeverAv(instance)
+    }
+
+    private suspend fun stopLoops() {
         running = false
-        while (started) delay(10)
-        save().join()
-        tox.stop()
-        saveMutex.withLock { replacePassKey(null) }
+        while (iterating || toxAvRunning) delay(LOOP_POLL_MS)
+    }
+
+    /**
+     * Replaces the running toxcore instance by a new one for the same profile with the network settings
+     * of [options] (its save data is ignored). The old instance is no longer iterated from the moment
+     * its loops have ended, and is killed, which closes its sockets, as soon as the new one exists.
+     * [started] stays true throughout, so the app keeps working on the profile.
+     *
+     * If the new instance cannot be made (toxcore reports a bad proxy, for example), the old one is
+     * put back to what it was doing and the exception is thrown.
+     */
+    suspend fun switchNetwork(options: SaveOptions) = withContext(NonCancellable) {
+        // Not to be left half done: a cancelled switch would leave an instance that nothing iterates.
+        lifecycleMutex.withLock {
+            if (!started) return@withLock
+            stopLoops()
+            val old = tox
+            val replacement = try {
+                ToxWrapper(listener, avListener, options.copy(saveData = saveMutex.withLock { old.getSaveData() }))
+            } catch (e: ToxNewException) {
+                startLoops()
+                throw e
+            }
+            saveMutex.withLock { tox = replacement }
+            old.stop()
+            network = options.copy(saveData = null)
+            isBootstrapNeeded = true
+            startLoops()
+        }
+    }
+
+    /** Ends the instance: the loops stop, the profile is written, toxcore is killed. Does nothing twice. */
+    fun stop() = scope.launch {
+        lifecycleMutex.withLock {
+            if (!started) return@withLock
+            stopLoops()
+            save().join()
+            tox.stop()
+            saveMutex.withLock { replacePassKey(null) }
+            started = false
+        }
     }
 
     private val saveMutex = Mutex()

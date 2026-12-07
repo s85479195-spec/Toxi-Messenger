@@ -8,9 +8,13 @@ import android.content.Context
 import dagger.Module
 import dagger.Provides
 import im.toxi.app.tox.BootstrapNodeRegistryImpl
+import im.toxi.app.vpn.AndroidVpnGuard
+import im.toxi.app.vpn.OpenVpnController
+import im.toxi.app.vpn.OpenVpnForAndroid
 import im.toxi.domain.tox.AndroidSaveManager
 import im.toxi.domain.tox.BootstrapNodeRegistry
 import im.toxi.domain.tox.SaveManager
+import im.toxi.domain.vpn.VpnGuard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 
@@ -18,6 +22,12 @@ import kotlinx.coroutines.Dispatchers
 class AppModule {
     @Provides
     fun provideBootstrapNodeRegistry(nodeRegistry: BootstrapNodeRegistryImpl): BootstrapNodeRegistry = nodeRegistry
+
+    @Provides
+    fun provideVpnGuard(guard: AndroidVpnGuard): VpnGuard = guard
+
+    @Provides
+    fun provideOpenVpnController(controller: OpenVpnForAndroid): OpenVpnController = controller
 
     @Provides
     fun provideCoroutineScope(): CoroutineScope = CoroutineScope(Dispatchers.Default)
