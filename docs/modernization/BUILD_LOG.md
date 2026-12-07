@@ -612,6 +612,6 @@ Bilder (Robolectric-Render): `docs/modernization/evidence/t3/screens.jpg`.
 - Start beim Booten: Der Keystore-Zugriff läuft dort auf dem Haupt-Thread (wie zuvor schon das Laden von Tox).
 - Die BSD-Lizenztexte müssen einer verteilten APK beiliegen bzw. in der App stehen (T8).
 - `ChatViewModelTest` schließt beim Aufräumen die Datenbank, während eine Abfrage läuft; die Ausnahme lässt
-  gelegentlich den nächsten Compose-Test (`HomeScreenTest`) scheitern (in 2 von 8 Läufen beobachtet, Ursache im
+  gelegentlich den nächsten Compose-Test (`HomeScreenTest`) scheitern (in 2 von 7 Läufen beobachtet, Ursache im
   Stacktrace: `TestGraph.close`). Älter als T3, nicht behoben.
 - Neue Texte nur auf Englisch und Deutsch.
