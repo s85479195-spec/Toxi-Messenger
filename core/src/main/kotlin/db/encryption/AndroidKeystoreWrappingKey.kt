@@ -11,7 +11,6 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
 import java.security.KeyStore
-import java.security.ProviderException
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
@@ -22,8 +21,10 @@ private const val KEY_BITS = 256
 /**
  * The wrapping key as an AES-256 key in the Android Keystore, usable for
  * AES-GCM only. Its key material cannot be exported from the keystore;
- * where the device has a StrongBox it is generated there, otherwise in the
- * keystore's default implementation (a TEE on most devices).
+ * where the device has a StrongBox that works it is generated there,
+ * otherwise in the keystore's default implementation (a TEE on most
+ * devices; on a device without one, software that keeps the key in a file
+ * of the system, so that a complete image of such a device contains it).
  *
  * The key does not require user authentication: the Tox service has to
  * open the database after a reboot and in the background, with nobody
@@ -41,18 +42,19 @@ class AndroidKeystoreWrappingKey(context: Context, private val alias: String = D
 
     override fun create(): SecretKey {
         delete()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
-            packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
-        ) {
-            try {
-                return generate(strongBox = true)
-            } catch (e: ProviderException) {
-                // StrongBoxUnavailableException is one; some devices announce a StrongBox that then fails.
-                Log.w(TAG, "No StrongBox key (${e.javaClass.simpleName}), using the default keystore")
-                delete()
+        val attempts = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+                packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
+            ) {
+                add(WrappingKeyAttempt("StrongBox") { generate(strongBox = true) })
             }
+            add(WrappingKeyAttempt("default keystore") { generate(strongBox = false) })
         }
-        return generate(strongBox = false)
+        // Some devices announce a StrongBox that then cannot make a key (StrongBoxUnavailableException
+        // is a ProviderException) or makes one it cannot use. Either way the default keystore is next.
+        return firstWorkingWrappingKey(attempts, discard = ::delete) { name, cause ->
+            Log.w(TAG, "No usable key from $name (${cause.javaClass.simpleName}), using the next keystore")
+        }
     }
 
     override fun delete() {
