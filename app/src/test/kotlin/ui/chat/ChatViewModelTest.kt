@@ -6,6 +6,7 @@ package im.toxi.app.ui.chat
 import android.graphics.Bitmap
 import androidx.compose.foundation.text.input.clearText
 import androidx.core.net.toUri
+import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.squareup.picasso.Picasso
 import im.toxi.app.ui.TestGraph
@@ -30,6 +31,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.runner.RunWith
@@ -73,8 +75,8 @@ class ChatViewModelTest {
 
     @AfterTest
     fun tearDown() {
-        collecting.cancel()
-        graph.close()
+        // The rows are put together by flows that live in the view model's scope, not in the collector's.
+        graph.close(collecting, vm.viewModelScope.coroutineContext.job)
     }
 
     private fun messages() = runBlocking { graph.db.messageDao().load(PK).first() }

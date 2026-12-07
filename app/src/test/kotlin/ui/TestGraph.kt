@@ -37,8 +37,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 import org.robolectric.Shadows.shadowOf
@@ -146,9 +147,23 @@ class TestGraph {
         awaitUntil("the first save") { saveManager.saves.isNotEmpty() }
     }
 
-    fun close() {
+    /**
+     * Ends the graph. [others] are the jobs and scopes of the test that read the database too: the
+     * collector a test started, the `viewModelScope` of the view model under test.
+     *
+     * The database is closed only after all of them have ended, not merely been cancelled. A
+     * cancelled coroutine can still be inside a query on another thread, and a view model keeps the
+     * flows behind a `stateIn` running after its last collector has left. Closing the database
+     * under such a query makes the query throw; the exception surfaces in a coroutine on the main
+     * dispatcher, where Robolectric keeps it and rethrows it when the main looper next runs, which
+     * is in whatever test comes after this one.
+     */
+    fun close(vararg others: Job) {
         if (tox.started) runBlocking { tox.stop().join() }
-        scope.cancel()
+        val jobs = others.toList() + scope.coroutineContext.job
+        jobs.forEach { it.cancel() }
+        // Not a blocking join: some of the coroutines finish on the main looper, which this drives.
+        awaitUntil("the coroutines that use the database to end") { jobs.all { it.isCompleted } }
         db.close()
     }
 

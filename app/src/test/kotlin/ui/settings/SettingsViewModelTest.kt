@@ -3,6 +3,7 @@
 
 package im.toxi.app.ui.settings
 
+import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.app.FakeDatabaseStartup
 import im.toxi.app.db.DatabaseProtection
@@ -27,6 +28,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.runner.RunWith
@@ -51,8 +53,7 @@ class SettingsViewModelTest {
 
     @AfterTest
     fun tearDown() {
-        jobs.forEach { it.cancel() }
-        graph.close()
+        graph.close(*jobs.toTypedArray())
     }
 
     private fun viewModel() = graph.run {
@@ -66,7 +67,7 @@ class SettingsViewModelTest {
             nodeRegistry,
             FakeDatabaseStartup(),
         )
-    }
+    }.also { jobs += it.viewModelScope.coroutineContext.job }
 
     @Test
     fun `the state carries the protection of the database that is open`() {
