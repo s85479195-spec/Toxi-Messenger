@@ -59,10 +59,17 @@ GAP = 1
 # Width in pixels of the soft edge of the board's art that is un-mixed.
 BAND = 3
 
+# The wordmark is white letters on a black contour that cannot be told from
+# the board's black. The contour is rebuilt: everything within PLATE pixels
+# of a letter is opaque and keeps the board's own (black) pixels.
+PLATE = 5
+PLATED = {"logo_wordmark"}
+
 # name: (box on the board (left, top, right, bottom), drop boxes in board coordinates)
 ASSETS = {
     "logo_primary": ((44, 2, 400, 300), []),
     "logo_symbol": ((424, 44, 684, 262), []),
+    "logo_wordmark": ((688, 84, 1012, 226), []),
     "sticker_neutral": ((14, 296, 164, 420), []),
     "sticker_happy": ((164, 286, 298, 420), []),
     "sticker_angry": ((298, 296, 428, 420), []),
@@ -145,7 +152,13 @@ def local_max(values, radius):
     return out
 
 
-def cut(board, box, drops):
+def blur3(values):
+    h, w = values.shape
+    padded = np.pad(values, 1)
+    return sum(padded[dy : dy + h, dx : dx + w] for dy in range(3) for dx in range(3)) / 9.0
+
+
+def cut(board, box, drops, plated=False):
     left, top, right, bottom = box
     rgb = board[top:bottom, left:right]
     h, w = rgb.shape[:2]
@@ -187,6 +200,25 @@ def cut(board, box, drops):
         rgb,
     )
     colour = np.clip(colour, 0, 255)
+
+    if plated:
+        # Letters are the white parts; coloured streaks get no contour.
+        letters = art & (rgb.min(axis=2) > 150)
+        plate = letters
+        for step in range(PLATE):
+            # Alternate 8- and 4-neighbour growth: an octagon, not a square.
+            if step % 2:
+                plate = grow(plate, 1)
+            else:
+                padded = np.pad(plate, 1)
+                plate = padded[1:-1, 1:-1] | padded[:-2, 1:-1] | padded[2:, 1:-1] | padded[1:-1, :-2] | padded[1:-1, 2:]
+        under = blur3(plate.astype(np.float64))
+        under[plate & ~grow(~plate, 1)] = 1.0
+        total = alpha + under * (1 - alpha)
+        colour = (colour * alpha[..., None] + np.minimum(rgb, DARK) * (under * (1 - alpha))[..., None]) / np.maximum(
+            total[..., None], 1e-6
+        )
+        alpha = total
     colour[alpha == 0] = 0
 
     ys, xs = np.nonzero(alpha)
@@ -213,7 +245,7 @@ def main(argv):
     total = 0
     stale = []
     for name, (box, drops) in ASSETS.items():
-        image = cut(board, box, drops)
+        image = cut(board, box, drops, name in PLATED)
         data = encode(image)
         total += len(data)
         target = out_dir / f"{name}.webp"
