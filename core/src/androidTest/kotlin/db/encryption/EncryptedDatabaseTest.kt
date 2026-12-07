@@ -15,6 +15,9 @@ import im.toxi.core.db.ALL_MIGRATIONS
 import im.toxi.core.db.Database
 import java.io.File
 import java.security.SecureRandom
+import javax.crypto.Cipher
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.SecretKeySpec
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -30,10 +33,17 @@ import org.junit.runner.RunWith
 private const val PLAINTEXT = "enc-test-plain"
 private const val ENCRYPTED = "enc-test-encrypted"
 private const val MIGRATED = "enc-test-migration"
+private const val PASSPHRASE = "enc-test-passphrase"
 private const val ALIAS = "im.toxi.core_db.wrap.test"
 private const val SECRET = "a message nobody but the two of us should read"
 private const val PK = "76518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
 private const val MESSAGES = 250
+
+// SQLCipher 4 defaults.
+private const val PAGE_SIZE = 4096
+private const val SALT_SIZE = 16
+private const val IV_SIZE = 16
+private const val RESERVED = 80
 
 /**
  * The real path on a device: SQLCipher's native library, the Android
@@ -61,16 +71,19 @@ class EncryptedDatabaseTest {
     @BeforeTest
     @AfterTest
     fun cleanUp() {
-        for (name in listOf(PLAINTEXT, ENCRYPTED, "$ENCRYPTED.tmp", MIGRATED)) {
+        for (name in listOf(PLAINTEXT, ENCRYPTED, "$ENCRYPTED.tmp", MIGRATED, PASSPHRASE)) {
             for (suffix in listOf(
                 "",
                 "-wal",
                 "-shm",
                 "-journal",
+                ".killed",
+                "-wal.killed",
             )) {
                 File(context.getDatabasePath(name).path + suffix).delete()
             }
         }
+        files.conversionRecord.delete()
         keyFile.delete()
         File(keyFile.path + ".tmp").delete()
         wrappingKeys.delete()
@@ -168,10 +181,81 @@ class EncryptedDatabaseTest {
         assertContentEquals(before, files.encrypted.readBytes())
     }
 
+    /**
+     * The first page of [file] decrypted with [aesKey] the way SQLCipher 4 lays a page out with its
+     * default settings: the content, AES-256-CBC, then a 16 byte IV, then a 64 byte HMAC; in the
+     * first page the 16 byte salt stands in the clear before the content. Returns the first bytes of
+     * the content, which in an SQLite file are bytes 16 to 23 of the header.
+     */
+    private fun firstPageHeader(file: File, aesKey: ByteArray): List<Int> {
+        val page = ByteArray(PAGE_SIZE)
+        file.inputStream().use { assertEquals(PAGE_SIZE, it.read(page)) }
+        val cipher = Cipher.getInstance("AES/CBC/NoPadding")
+        cipher.init(
+            Cipher.DECRYPT_MODE,
+            SecretKeySpec(aesKey, "AES"),
+            IvParameterSpec(page, PAGE_SIZE - RESERVED, IV_SIZE),
+        )
+        val content = cipher.doFinal(page, SALT_SIZE, PAGE_SIZE - RESERVED - SALT_SIZE)
+        return content.take(8).map { it.toInt() and 0xff }
+    }
+
+    /** What every SQLite file with 4096 byte pages and 80 reserved bytes has at these places of its header. */
+    private fun assertSqliteHeader(header: List<Int>) {
+        // Page size 4096, big endian.
+        assertEquals(listOf(0x10, 0x00), header.subList(0, 2), "page size in $header")
+        // Reserved bytes per page, then the three payload fractions SQLite fixes at 64, 32, 32.
+        assertEquals(listOf(RESERVED, 64, 32, 32), header.subList(4, 8), "reserved bytes and fractions in $header")
+    }
+
     @Test
-    fun a_key_given_as_a_passphrase_of_the_same_bytes_does_not_open_the_database() {
-        // Shows that the key is used as a raw key: were it run through the passphrase derivation,
-        // the raw bytes as a passphrase would be a different key.
+    fun the_database_key_is_the_AES_key_of_the_pages_without_any_derivation() {
+        // A known answer: if SQLCipher takes the key in its raw form, the 32 bytes are the AES key
+        // of every page, and the first page decrypts with them, outside SQLCipher, to an SQLite
+        // header. If it took the same text for a passphrase, the AES key would be derived from it
+        // (PBKDF2) and this decryption would give noise.
+        val key = newKey()
+        room(ENCRYPTED, sqlCipherOpenHelperFactory(key)).apply {
+            fill(this)
+            close()
+        }
+        val raw = key.copyBytes()
+
+        assertSqliteHeader(firstPageHeader(files.encrypted, raw))
+
+        // The counter-check, so that the test above is known to be able to fail: a database made
+        // with the same bytes as a passphrase does not decrypt this way.
+        val passphraseFile = context.getDatabasePath(PASSPHRASE)
+        room(PASSPHRASE, net.zetetic.database.sqlcipher.SupportOpenHelperFactory(raw.copyOf())).apply {
+            fill(this)
+            close()
+        }
+        val derived = firstPageHeader(passphraseFile, raw)
+        assertFalse(
+            derived.subList(0, 2) == listOf(0x10, 0x00) && derived.subList(4, 8) == listOf(RESERVED, 64, 32, 32),
+            "a passphrase database decrypted with the passphrase bytes as the AES key: $derived",
+        )
+    }
+
+    @Test
+    fun the_library_settings_are_the_ones_the_page_layout_above_assumes() {
+        val key = newKey()
+        room(ENCRYPTED, sqlCipherOpenHelperFactory(key)).apply {
+            val settings = openHelper.readableDatabase.query("PRAGMA cipher_settings").use { cursor ->
+                buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+            }
+            close()
+            assertTrue("PRAGMA cipher_page_size = 4096;" in settings, "$settings")
+            assertTrue("PRAGMA cipher_use_hmac = 1;" in settings, "$settings")
+            assertTrue("PRAGMA cipher_hmac_algorithm = HMAC_SHA512;" in settings, "$settings")
+            assertTrue("PRAGMA cipher_plaintext_header_size = 0;" in settings, "$settings")
+        }
+    }
+
+    @Test
+    fun the_key_bytes_given_as_a_passphrase_do_not_open_the_database() {
+        // Fails for a raw key and would fail for a passphrase too; kept as a plain wrong-key case.
+        // That the raw form is used is shown by the known-answer test above.
         val key = newKey()
         room(ENCRYPTED, sqlCipherOpenHelperFactory(key)).apply {
             fill(this)
@@ -181,6 +265,105 @@ class EncryptedDatabaseTest {
         val wrong = room(ENCRYPTED, asPassphrase)
         assertFailsWith<SQLiteException> { messagesOf(wrong) }
         wrong.close()
+    }
+
+    @Test
+    fun the_start_check_accepts_the_right_key_only_and_the_integrity_check_finds_a_damaged_page() {
+        val key = newKey()
+        room(ENCRYPTED, sqlCipherOpenHelperFactory(key)).apply {
+            fill(this)
+            close()
+        }
+
+        SqlCipherDatabaseOps.probe(files.encrypted, key)
+        assertFailsWith<DatabaseUnreadableException> { SqlCipherDatabaseOps.probe(files.encrypted, newKey()) }
+        SqlCipherDatabaseOps.checkIntegrity(files.encrypted, key)
+
+        // One bit in the second page: the row counts could still come out right.
+        assertTrue(files.encrypted.length() > 2 * PAGE_SIZE)
+        java.io.RandomAccessFile(files.encrypted, "rw").use { file ->
+            file.seek(PAGE_SIZE + 100L)
+            val byte = file.read()
+            file.seek(PAGE_SIZE + 100L)
+            file.write(byte xor 1)
+        }
+        assertFailsWith<DatabaseUnreadableException> { SqlCipherDatabaseOps.checkIntegrity(files.encrypted, key) }
+    }
+
+    /**
+     * Leaves the files of the database [name] the way a killed process leaves them: [db] is still
+     * open and has rows that are only in its write-ahead log; main file and log are copied as they
+     * are, and the copies put in their place after the database was closed.
+     */
+    private fun asAfterAKill(name: String, db: Database): File {
+        val main = context.getDatabasePath(name)
+        val wal = File(main.path + "-wal")
+        assertTrue(wal.length() > 0, "the test needs rows in the write-ahead log")
+        val mainCopy = File(main.path + ".killed").apply { writeBytes(main.readBytes()) }
+        val walCopy = File(wal.path + ".killed").apply { writeBytes(wal.readBytes()) }
+        db.close()
+        for (suffix in listOf("", "-wal", "-shm", "-journal")) File(main.path + suffix).delete()
+        assertTrue(mainCopy.renameTo(main))
+        assertTrue(walCopy.renameTo(wal))
+        return wal
+    }
+
+    @Test
+    fun an_encrypted_database_with_an_unfinished_write_ahead_log_opens_on_the_next_start() {
+        val key = assertIs<DatabaseEncryptionState.Encrypted>(encryption.prepare()).key
+        val db = room(ENCRYPTED, sqlCipherOpenHelperFactory(key))
+        fill(db)
+        val wal = asAfterAKill(ENCRYPTED, db)
+        assertFalse(contains(wal, SECRET))
+
+        // The start check opens the database read-only; the log has to be no obstacle to that.
+        val state = assertIs<DatabaseEncryptionState.Encrypted>(encryption.prepare())
+
+        room(ENCRYPTED, sqlCipherOpenHelperFactory(state.key)).apply {
+            assertEquals(List(MESSAGES) { "$SECRET #$it" }, messagesOf(this))
+            close()
+        }
+    }
+
+    @Test
+    fun a_plaintext_database_with_rows_only_in_its_write_ahead_log_is_converted_with_them() {
+        val db = room(PLAINTEXT, null)
+        fill(db)
+        val wal = asAfterAKill(PLAINTEXT, db)
+        assertTrue(contains(wal, SECRET))
+
+        val state = assertIs<DatabaseEncryptionState.Encrypted>(encryption.prepare())
+
+        assertTrue(state.migrated)
+        assertEquals(PlaintextRemains.None, state.plaintext)
+        for (suffix in listOf("", "-wal", "-shm", "-journal")) assertFalse(File(files.plaintext.path + suffix).exists())
+        assertFalse(files.conversionRecord.exists())
+        room(ENCRYPTED, sqlCipherOpenHelperFactory(state.key)).apply {
+            assertEquals(List(MESSAGES) { "$SECRET #$it" }, messagesOf(this))
+            close()
+        }
+    }
+
+    @Test
+    fun plaintext_written_after_the_conversion_is_kept_next_to_the_encrypted_database() {
+        room(PLAINTEXT, null).apply {
+            fill(this)
+            close()
+        }
+        val before = files.plaintext.readBytes()
+        assertIs<DatabaseEncryptionState.Encrypted>(encryption.prepare())
+        // A plaintext database appears again and is not what the encrypted one was made from.
+        files.plaintext.writeBytes(before)
+        room(PLAINTEXT, null).apply {
+            openHelper.writableDatabase.execSQL("DELETE FROM friend_requests")
+            close()
+        }
+        val newer = files.plaintext.readBytes()
+
+        val state = assertIs<DatabaseEncryptionState.Encrypted>(encryption.prepare())
+
+        assertEquals(PlaintextRemains.Unverified, state.plaintext)
+        assertContentEquals(newer, files.plaintext.readBytes())
     }
 
     @Test
