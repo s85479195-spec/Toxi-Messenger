@@ -435,3 +435,43 @@ Bilder: `docs/modernization/evidence/c2/`.
 
 **Nicht verifiziert:** Erstellen und Importieren gegen eine echte Tox-Instanz sind durch JVM-Tests nicht
 abgedeckt; nichts wurde auf einem Gerät oder Emulator ausgeführt (TalkBack, Tastatur, Systemleisten).
+
+## 15. Asset-Pack des Product Owners, Designsystem v2
+
+Anlass: Asset-Pack und zwei Konzept-Boards des Product Owners mit der Vorgabe „Icons usw. ohne Hintergrund“.
+Pack und Board 2 liegen unverändert (byte-gleich geprüft) unter `branding/asset-pack/` und
+`branding/inspiration/`. Vier Arbeitspakete wurden in getrennten Arbeitskopien gebaut, jeweils von einem
+unabhängigen Prüfer nachgerechnet und angesehen (alle ohne blockierende Befunde) und dann zusammengeführt.
+
+| Paket | Inhalt |
+|---|---|
+| Farben und Bausteine (`ui/theme`, `ui/design`) | Nachtfarben aus `colors.json`; je Variante eine **Füllfarbe mit Inhaltsfarbe** und ein getrennter, lesbarer **Textakzent** (Standard: Füllung `#A020F0` unter Weiß, Akzent `#BB5FF4` nachts / `#961EE2` tags, Cyan als Zweitakzent). Bausteine nach Board 2: Primär-, Sekundär-, Ghost- und leiser Knopf, Icon-Knöpfe, Schalter, Checkbox, Radio, Zähler- und Textplaketten, Verlaufs-Fortschritt, Lade-Ring, Status mit eigener Form je Zustand, Avatar-Ring, Tipp-Anzeige (Tox liefert sie: `Contact.typing`), Datumstrenner, Suchfeld, Banner, Schalter-/Auswahlzeilen, Snackbar, Bottom-Sheet, Haptik. XML: neue Attribute `toxiFill`/`toxiOnFill` in allen neun Overlays, `toxiOnAccent` entfällt. |
+| Markenzeichen (`branding/make_icons.py`) | Die neun Varianten als echte Alpha-Ausschnitte (`drawable-nodpi/brand_<variante>.webp`, zusammen 509 996 Bytes): Augen bleiben deckend, der fleckige Glow der Vorlage entfällt, eine 3 px dunkle Kontur hält den weißen Schriftzug auf hellem Grund sichtbar. In der App (`BrandMark`, Auswahl in den Einstellungen, Anruf) keine Kachel mehr. Launcher: transparenter Vordergrund, Hintergrund Nachtfarbe mit Glow in der Variantenfarbe statt schwarzer Fläche (ab Android 8 verlangt das System eine deckende Hintergrundebene); Android 7 quadratisch als freier Ausschnitt. |
+| Linien-Icons (`branding/make_ui_icons.py`) | 68 Icons aus **Lucide 1.88.0** (ISC, Teile Feather/MIT), Quellen unverändert unter `branding/ui-icons/lucide/`, Lizenz wörtlich unter `third_party/lucide/`. Vektor-Drawables `ic_tx_*` (24 dp, nur Kontur, Strichstärke 1,8, kein Hintergrund), Zugriff über `ToxiIcons`. Jedes Rendering wurde mit dem der Quelle verglichen (größte mittlere Abweichung 0,11 %). |
+| Maskottchen (`branding/make_mascots.py`, `Baghead.kt`) | 19 Rasterausschnitte aus Board 1 (11 Sticker, 5 Illustrationen, 3 Logos; 411 660 Bytes) und ein **in Code gezeichneter Baghead** mit sechs Ausdrücken, der in jeder Größe scharf bleibt und die Farben der Variante übernimmt. |
+
+Befunde und bewusste Abweichungen:
+- Die alte Farbfassung fiel beim Nachrechnen durch: Akzentschrift am Tag in allen Varianten 3,6–4,4:1, Statusfarben
+  der XML-Ansichten teils unter 3:1. Die neuen Werte sind für alle neun Varianten, Tag und Nacht, per Test belegt.
+- **Die 16 SVG-Icons des Packs werden nicht verwendet:** Herkunft nicht belegbar (weder mit Lucide noch mit Feather
+  identisch), vier fehlerhaft. Übernommen wurden nur Strichstärke und runde Enden.
+- Die Rasterausschnitte des Packs selbst waren nicht brauchbar (Halo, Reste von Nachbargrafiken); alles ist neu aus
+  Board 1 geschnitten. Von Board 2 wurde kein Raster übernommen (Motive nur etwa 100 px auf Verlauf mit Glow);
+  Fehler- und Erfolgszustand deckt der gezeichnete Baghead ab. Sticker „sleepy“ fehlt (Lücke in der Tüte auf Weiß).
+- Rastergrafiken sind klein: Sticker bis 56–70 dp, Illustrationen bis 69–94 dp, Markenzeichen bis 120 dp.
+
+| Schritt (Stand `d8d04d34`) | Ergebnis |
+|---|---|
+| `./gradlew build --no-build-cache --rerun-tasks` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | **gebaut + getestet**: 125/125 Unit-Tests (app 91, core 4, domain 30) |
+| `assembleRelease` (unsigniert) | 11 991 371 Bytes (vorher 10 525 360) |
+| Lint (app) | 0 Fehler, 20 Warnungen |
+| ktlint | sauber |
+
+Bilder (verkleinert): `docs/modernization/evidence/c1b/`.
+
+**Offen / nicht verifiziert:** Kein Lauf auf Gerät oder Emulator (Launcher-Masken, Haptik, Wischen am
+Bottom-Sheet, TalkBack). Die alten XML-Bildschirme zeigen Schalter und Sende-Icon vorerst im helleren Textakzent;
+Status- und Teilen-Dialog zeigen immer das Standard-Lila. Der Lucide-Hinweis liegt im Repository, wird in der App
+aber noch nicht angezeigt (T8, vor einer Veröffentlichung nötig). `make_icons.py` und `make_mascots.py` brauchen
+Pillow und numpy; bytegleiche Ausgabe nur mit den im Skript genannten Versionen. Ein helles Rendering des
+XML-Einstellungsbildschirms fehlt. In der Variantenauswahl (32 dp) ist der Schriftzug des Markenzeichens kaum lesbar.
