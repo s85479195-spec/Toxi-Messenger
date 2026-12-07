@@ -7,12 +7,12 @@ package im.toxi.app.ui.splash
 import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
-import android.content.res.Resources
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.annotation.StyleRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.edit
+import androidx.core.content.res.ResourcesCompat
 import im.toxi.app.R
 import im.toxi.app.ui.database.DatabaseStartupState
 import im.toxi.app.ui.database.OPENING_NOTICE_DELAY_MS
@@ -41,14 +41,14 @@ internal fun keepStartScreen(gate: DatabaseStartupState?, sinceShownMs: Long): B
 
 /**
  * The start screen theme for the app's light/dark setting [nightMode] (an [AppCompatDelegate] mode,
- * see settings.Settings.theme), or [Resources.ID_NULL] for the one of the manifest, which is dark.
+ * see settings.Settings.theme), or [ResourcesCompat.ID_NULL] for the one of the manifest, which is dark.
  */
 @StyleRes
 internal fun startScreenTheme(nightMode: Int): Int = when (nightMode) {
     AppCompatDelegate.MODE_NIGHT_NO -> R.style.Theme_Toxi_Starting_Light
     AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM -> R.style.Theme_Toxi_Starting_DayNight
     // Dark, the setting as installed, and any mode the settings do not offer.
-    else -> Resources.ID_NULL
+    else -> ResourcesCompat.ID_NULL
 }
 
 /**
@@ -67,7 +67,7 @@ internal class StartScreenTheme(
 ) {
     fun update(nightMode: Int) {
         val theme = startScreenTheme(nightMode)
-        val name = if (theme == Resources.ID_NULL) "" else nameOf(theme)
+        val name = if (theme == ResourcesCompat.ID_NULL) "" else nameOf(theme)
         // Not known after the app's data was cleared: handed over once more, which does no harm.
         if (preferences.getString(KEY_THEME, null) == name) return
         handOver(theme)

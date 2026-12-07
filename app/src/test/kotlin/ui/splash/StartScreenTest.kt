@@ -6,7 +6,6 @@ package im.toxi.app.ui.splash
 
 import android.content.Context
 import android.content.res.Configuration
-import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -15,6 +14,7 @@ import android.util.TypedValue
 import android.view.ContextThemeWrapper
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.content.res.use
 import androidx.core.splashscreen.R as SplashR
 import androidx.test.core.app.ApplicationProvider
@@ -68,8 +68,8 @@ class StartScreenTest {
         assertEquals(R.style.Theme_Toxi_Starting_Light, startScreenTheme(AppCompatDelegate.MODE_NIGHT_NO))
         assertEquals(R.style.Theme_Toxi_Starting_DayNight, startScreenTheme(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM))
         // Dark is the manifest's theme: the system is told to use that one.
-        assertEquals(Resources.ID_NULL, startScreenTheme(AppCompatDelegate.MODE_NIGHT_YES))
-        assertEquals(Resources.ID_NULL, startScreenTheme(AppCompatDelegate.MODE_NIGHT_UNSPECIFIED))
+        assertEquals(ResourcesCompat.ID_NULL, startScreenTheme(AppCompatDelegate.MODE_NIGHT_YES))
+        assertEquals(ResourcesCompat.ID_NULL, startScreenTheme(AppCompatDelegate.MODE_NIGHT_UNSPECIFIED))
     }
 
     @Test
@@ -85,7 +85,7 @@ class StartScreenTest {
         // Nothing is known at first, not even that the system has the manifest's theme.
         theme.update(AppCompatDelegate.MODE_NIGHT_YES)
         theme.update(AppCompatDelegate.MODE_NIGHT_YES)
-        assertEquals(listOf(Resources.ID_NULL), handedOver)
+        assertEquals(listOf(ResourcesCompat.ID_NULL), handedOver)
 
         theme.update(AppCompatDelegate.MODE_NIGHT_NO)
         theme.update(AppCompatDelegate.MODE_NIGHT_NO)
@@ -93,10 +93,10 @@ class StartScreenTest {
         theme.update(AppCompatDelegate.MODE_NIGHT_YES)
         assertEquals(
             listOf(
-                Resources.ID_NULL,
+                ResourcesCompat.ID_NULL,
                 R.style.Theme_Toxi_Starting_Light,
                 R.style.Theme_Toxi_Starting_DayNight,
-                Resources.ID_NULL,
+                ResourcesCompat.ID_NULL,
             ),
             handedOver,
         )
