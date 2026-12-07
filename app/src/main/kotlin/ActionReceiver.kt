@@ -17,6 +17,7 @@ import androidx.core.content.IntentCompat
 import im.tox.tox4j.av.exceptions.ToxAvAnswerException
 import im.toxi.app.db.whenDatabaseReady
 import im.toxi.app.ui.NotificationHelper
+import im.toxi.app.wake.FriendWaker
 import im.toxi.core.repository.ContactRepository
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.PublicKey
@@ -69,6 +70,9 @@ class ActionReceiver : BroadcastReceiver() {
     @Inject
     lateinit var scope: CoroutineScope
 
+    @Inject
+    lateinit var friendWaker: FriendWaker
+
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as App
         // If the database is not ready the user is told so: a reply typed into a notification must
@@ -96,6 +100,7 @@ class ActionReceiver : BroadcastReceiver() {
                 results.getCharSequence(KEY_TEXT_REPLY)?.toString()?.let { input ->
                     contactRepository.setHasUnreadMessages(pk.string(), false)
                     chatManager.sendMessage(pk, input)
+                    friendWaker.wakeIfOffline(pk)
                     notificationHelper.showMessageNotification(
                         Contact(pk.string(), tox.getName()),
                         input,

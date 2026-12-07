@@ -26,6 +26,8 @@ import com.squareup.picasso.Picasso
 import im.toxi.app.R
 import im.toxi.app.settings.Settings
 import im.toxi.app.ui.NotificationHelper
+import im.toxi.app.wake.FriendWaker
+import im.toxi.app.wake.WakeDecision
 import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.FileTransfer
@@ -80,6 +82,12 @@ enum class CallAvailability {
     Unavailable,
     Available,
     Active,
+
+    /**
+     * The contact is offline but gave a push URL the user agreed to: the call button wakes the contact's
+     * device instead. toxcore cannot call a friend who is offline.
+     */
+    Wake,
 }
 
 class ChatViewModel @Inject constructor(
@@ -94,6 +102,7 @@ class ChatViewModel @Inject constructor(
     private val scope: CoroutineScope,
     private val settings: Settings,
     private val metadataScrubber: MetadataScrubber,
+    private val friendWaker: FriendWaker,
 ) : ViewModel() {
     private var publicKey = PublicKey("")
     private var sentTyping = false
@@ -130,9 +139,16 @@ class ChatViewModel @Inject constructor(
     val callState: LiveData<CallAvailability> by lazy {
         val pk = publicKey
         contactManager.get(pk)
-            .map { it != null && it.connectionStatus != ConnectionStatus.None }
-            .combine(callManager.inCall) { contactOnline, callState ->
-                if (!contactOnline) return@combine CallAvailability.Unavailable
+            .map { (it != null && it.connectionStatus != ConnectionStatus.None) to (it?.pushUrlApproved != null) }
+            .distinctUntilChanged()
+            .combine(callManager.inCall) { (contactOnline, canWake), callState ->
+                if (!contactOnline) {
+                    return@combine if (canWake && callState == CallState.NotInCall) {
+                        CallAvailability.Wake
+                    } else {
+                        CallAvailability.Unavailable
+                    }
+                }
                 when (callState) {
                     CallState.NotInCall -> CallAvailability.Available
                     is CallState.InCall -> {
@@ -146,7 +162,14 @@ class ChatViewModel @Inject constructor(
             }.asLiveData()
     }
 
-    fun send(message: String, type: MessageType) = chatManager.sendMessage(publicKey, message, type)
+    /** Sends, or queues while the contact is offline; then wakes the contact if it gave a push URL for that. */
+    fun send(message: String, type: MessageType) {
+        chatManager.sendMessage(publicKey, message, type)
+        friendWaker.wakeIfOffline(publicKey)
+    }
+
+    /** The call button while [callState] is [CallAvailability.Wake]: the decision, not the outcome. */
+    suspend fun wakeForCall(): WakeDecision = friendWaker.wake(publicKey)
 
     fun clearHistory() = scope.launch {
         chatManager.clearHistory(publicKey)
@@ -206,6 +229,7 @@ class ChatViewModel @Inject constructor(
      */
     fun createFt(file: Uri): Job {
         val contact = publicKey
+        friendWaker.wakeIfOffline(contact)
         return scope.launch {
             // Make sure there's no stale cached image, here or in Picasso.
             // This happens if the user sends 2 different files with the same path (e.g. by overwriting one with the other.)

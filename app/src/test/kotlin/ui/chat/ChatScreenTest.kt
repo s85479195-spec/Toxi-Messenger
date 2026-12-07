@@ -254,6 +254,21 @@ class ChatScreenTest {
     }
 
     @Test
+    fun `an offline contact with an agreed push address is woken by the call button, without a call`() {
+        val fired = mutableListOf<String>()
+        show(
+            state(presence = Presence.Offline).copy(call = CallAvailability.Wake, confirmCall = true),
+            ChatActions(onCall = { fired += "call" }, onWake = { fired += "wake" }),
+        )
+
+        rule.onNodeWithContentDescription("Call").assertDoesNotExist()
+        // The confirmation is about calling; waking calls nobody, so it is not asked.
+        rule.onNodeWithContentDescription("Wake up Ada Lovelace").assertIsEnabled().performClick()
+        rule.onNodeWithText("Are you sure you wish to call?").assertDoesNotExist()
+        assertEquals(listOf("wake"), fired)
+    }
+
+    @Test
     fun `export history fires from the menu`() {
         var exports = 0
         show(state(), ChatActions(onExportHistory = { exports++ }))

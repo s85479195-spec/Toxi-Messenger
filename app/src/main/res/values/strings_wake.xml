@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Chat: the call button while the contact is offline and has a push address the user agreed to -->
+    <string name="wake_for_call">Wake up %1$s</string>
+    <string name="wake_requested">Toxi is calling the push address of %1$s. Whether their device wakes up depends on their side. Call once %1$s is online.</string>
+    <string name="wake_recently">Toxi already called the push address of %1$s less than a minute ago.</string>
+    <string name="wake_now_online">%1$s is online now. You can call.</string>
+    <string name="wake_vpn_paused">Tox is paused because no VPN is active. Toxi did not call the push address of %1$s.</string>
+    <string name="wake_proxy_incomplete">The proxy setting is incomplete. Toxi did not call the push address of %1$s.</string>
+    <string name="wake_unavailable">Toxi cannot wake up %1$s.</string>
+
+    <!-- Contact profile: the push address a contact sent -->
+    <string name="wake_section">Wake-up address</string>
+    <string name="wake_offered_intro">%1$s sent a push address so that you can wake up their device when they are offline:</string>
+    <string name="wake_offered_consequence">If you agree, Toxi calls this address when you write to or call %1$s while %1$s is offline. Whoever runs this server sees your IP address (unless Tox runs through a VPN or proxy) and when you try to reach %1$s. No message content is sent. Toxi cannot tell who runs the server.</string>
+    <string name="wake_agree">Agree</string>
+    <string name="wake_decline">Decline</string>
+    <string name="wake_approved_intro">You agreed that Toxi calls this address to wake up %1$s:</string>
+    <string name="wake_approved_consequence">Toxi calls it when you write to or call %1$s while %1$s is offline, at most once a minute. Whoever runs this server sees your IP address (unless Tox runs through a VPN or proxy) and when you try to reach %1$s. No message content is sent.</string>
+    <string name="wake_remove">Remove</string>
+</resources>
