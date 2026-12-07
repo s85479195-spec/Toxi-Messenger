@@ -14,7 +14,8 @@ import im.toxi.domain.feature.FriendRequestManager
 import javax.inject.Inject
 
 class FriendRequestViewModel @Inject constructor(private val friendRequests: FriendRequestManager) : ViewModel() {
-    fun byId(pk: PublicKey): LiveData<FriendRequest> = friendRequests.get(pk).asLiveData()
+    /** Null once the request was answered. */
+    fun byId(pk: PublicKey): LiveData<FriendRequest?> = friendRequests.get(pk).asLiveData()
     fun accept(request: FriendRequest) = friendRequests.accept(request)
     fun reject(request: FriendRequest) = friendRequests.reject(request)
 }

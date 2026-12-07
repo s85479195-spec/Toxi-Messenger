@@ -18,7 +18,7 @@ class ContactRepository @Inject constructor(private val dao: ContactDao) {
     fun add(contact: Contact) = dao.save(contact)
     fun update(contact: Contact) = dao.update(contact)
     fun delete(contact: Contact) = dao.delete(contact)
-    fun get(publicKey: String): Flow<Contact> = dao.load(publicKey)
+    fun get(publicKey: String): Flow<Contact?> = dao.load(publicKey)
     fun getAll(): Flow<List<Contact>> = dao.loadAll()
     fun resetTransientData() = dao.resetTransientData()
 

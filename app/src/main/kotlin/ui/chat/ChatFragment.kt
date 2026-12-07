@@ -146,8 +146,7 @@ class ChatFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        viewModel.contact.observe(viewLifecycleOwner) {
-            val contact: Contact? = it
+        viewModel.contact.observe(viewLifecycleOwner) { contact ->
             if (contact == null) {
                 Log.e(TAG, "Contact $contactPubKey does not exist, leaving chat")
                 findNavController().popBackStack()

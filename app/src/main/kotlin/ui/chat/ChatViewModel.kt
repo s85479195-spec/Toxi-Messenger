@@ -34,6 +34,7 @@ import im.toxi.domain.feature.ExportManager
 import im.toxi.domain.feature.FileTransferManager
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileNotFoundException
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +43,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -79,7 +79,9 @@ class ChatViewModel @Inject constructor(
     val input = TextFieldState()
 
     // These read the public key when first used, which is after setActiveChat.
-    val contact: LiveData<Contact> by lazy { contactManager.get(publicKey).asLiveData() }
+
+    /** Null once the contact is deleted. */
+    val contact: LiveData<Contact?> by lazy { contactManager.get(publicKey).asLiveData() }
 
     /**
      * The rows of the conversation, `null` until the first load. As before, the whole conversation is read
@@ -104,8 +106,7 @@ class ChatViewModel @Inject constructor(
     val callState: LiveData<CallAvailability> by lazy {
         val pk = publicKey
         contactManager.get(pk)
-            .filterNotNull()
-            .map { it.connectionStatus != ConnectionStatus.None }
+            .map { it != null && it.connectionStatus != ConnectionStatus.None }
             .combine(callManager.inCall) { contactOnline, callState ->
                 if (!contactOnline) return@combine CallAvailability.Unavailable
                 when (callState) {
@@ -182,7 +183,9 @@ class ChatViewModel @Inject constructor(
         fileTransferManager.get(id).take(1).collect { ft ->
             launch(Dispatchers.IO) {
                 try {
-                    FileInputStream(File(ft.destination.toUri().path!!)).use { ins ->
+                    // A transfer that was deleted meanwhile fails like a file that cannot be read.
+                    val source = ft?.destination?.toUri()?.path ?: throw FileNotFoundException("transfer $id")
+                    FileInputStream(File(source)).use { ins ->
                         resolver.openOutputStream(dest).use { os ->
                             ins.copyTo(os!!)
                         }

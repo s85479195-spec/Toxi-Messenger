@@ -37,6 +37,8 @@ import javax.inject.Singleton
 import kotlin.collections.forEach as kForEach
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
 
@@ -327,15 +329,15 @@ class FileTransferManager @Inject constructor(
             }
             fileTransfers.remove(it)
         }
-        fileTransferRepository.get(id).take(1).collect {
-            if (!it.outgoing && it.destination.startsWith("file://")) {
-                File(it.destination.toUri().path!!).delete()
-            }
-            fileTransferRepository.delete(id)
+        val transfer = fileTransferRepository.get(id).firstOrNull() ?: return
+        if (!transfer.outgoing && transfer.destination.startsWith("file://")) {
+            File(transfer.destination.toUri().path!!).delete()
         }
+        fileTransferRepository.delete(id)
     }
 
-    fun get(id: Int) = fileTransferRepository.get(id)
+    /** The transfer, or null once it was deleted. */
+    fun get(id: Int): Flow<FileTransfer?> = fileTransferRepository.get(id)
 
     private fun releaseFilePermission(uri: Uri) {
         if (fileTransfers.firstOrNull { it.destination == uri.toString() } != null) {

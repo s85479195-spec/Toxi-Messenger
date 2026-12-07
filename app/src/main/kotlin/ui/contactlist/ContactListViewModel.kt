@@ -62,7 +62,7 @@ class ContactListViewModel @Inject constructor(
 ) : ViewModel() {
     val publicKey by lazy { tox.publicKey }
 
-    val user: LiveData<User> by lazy { userManager.get(publicKey).asLiveData() }
+    val user: LiveData<User?> by lazy { userManager.get(publicKey).asLiveData() }
     val contacts: LiveData<List<Contact>> = contactManager.getAll().asLiveData()
     val friendRequests: LiveData<List<FriendRequest>> = friendRequestManager.getAll().asLiveData()
 

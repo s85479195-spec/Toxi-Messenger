@@ -12,6 +12,7 @@ import im.toxi.domain.tox.ToxID
 import java.util.Date
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
 class ContactManager @Inject constructor(
@@ -19,7 +20,8 @@ class ContactManager @Inject constructor(
     private val contactRepository: ContactRepository,
     private val tox: Tox,
 ) {
-    fun get(publicKey: PublicKey) = contactRepository.get(publicKey.string())
+    /** The contact, or null while there is none with this key. */
+    fun get(publicKey: PublicKey): Flow<Contact?> = contactRepository.get(publicKey.string())
     fun getAll() = contactRepository.getAll()
 
     fun add(toxID: ToxID, message: String) = scope.launch {

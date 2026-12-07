@@ -11,6 +11,7 @@ import im.toxi.core.vo.UserStatus
 import im.toxi.domain.tox.Tox
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
 class UserManager @Inject constructor(
@@ -18,7 +19,8 @@ class UserManager @Inject constructor(
     private val userRepository: UserRepository,
     private val tox: Tox,
 ) {
-    fun get(publicKey: PublicKey) = userRepository.get(publicKey.string())
+    /** The own profile, or null until it has been stored. */
+    fun get(publicKey: PublicKey): Flow<User?> = userRepository.get(publicKey.string())
 
     fun create(user: User) = scope.launch {
         userRepository.add(user)

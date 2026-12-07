@@ -23,8 +23,9 @@ interface FriendRequestDao {
     @Query("SELECT * FROM friend_requests")
     fun loadAll(): Flow<List<FriendRequest>>
 
+    // Nullable on purpose: Room throws from a flow of a non-null type when the row does not exist (anymore).
     @Query("SELECT * FROM friend_requests WHERE public_key == :publicKey")
-    fun load(publicKey: String): Flow<FriendRequest>
+    fun load(publicKey: String): Flow<FriendRequest?>
 
     @Query("SELECT COUNT(public_key) FROM friend_requests")
     fun count(): Int
