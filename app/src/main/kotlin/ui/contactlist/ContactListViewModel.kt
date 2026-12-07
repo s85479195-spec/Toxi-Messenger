@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2019-2025 Robin Lindén <dev@robinlinden.eu>
 // SPDX-FileCopyrightText: 2022 aTox contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -16,6 +17,7 @@ import im.toxi.app.R
 import im.toxi.app.settings.Settings
 import im.toxi.app.tox.ToxStarter
 import im.toxi.app.ui.NotificationHelper
+import im.toxi.core.repository.FriendRequestRepository
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.FriendRequest
 import im.toxi.core.vo.PublicKey
@@ -51,6 +53,7 @@ class ContactListViewModel @Inject constructor(
     private val contactManager: ContactManager,
     private val fileTransferManager: FileTransferManager,
     private val friendRequestManager: FriendRequestManager,
+    private val friendRequestRepository: FriendRequestRepository,
     private val notificationHelper: NotificationHelper,
     private val tox: Tox,
     private val toxStarter: ToxStarter,
@@ -71,6 +74,13 @@ class ContactListViewModel @Inject constructor(
 
     fun acceptFriendRequest(friendRequest: FriendRequest) = friendRequestManager.accept(friendRequest)
     fun rejectFriendRequest(friendRequest: FriendRequest) = friendRequestManager.reject(friendRequest)
+
+    /**
+     * Undoes [rejectFriendRequest]. Rejecting only removes the request from this device (Tox has no
+     * "rejected" answer and keeps no list of requests), so putting the row back restores it fully.
+     */
+    fun restoreFriendRequest(friendRequest: FriendRequest) = scope.launch { friendRequestRepository.add(friendRequest) }
+
     fun deleteContact(publicKey: PublicKey) {
         callManager.endCall(publicKey)
         notificationHelper.dismissNotifications(publicKey)
@@ -122,5 +132,5 @@ class ContactListViewModel @Inject constructor(
         }
     }
 
-    fun onShareText(what: String, to: Contact) = chatManager.sendMessage(PublicKey(to.publicKey), what)
+    fun onShareText(what: String, to: PublicKey) = chatManager.sendMessage(to, what)
 }

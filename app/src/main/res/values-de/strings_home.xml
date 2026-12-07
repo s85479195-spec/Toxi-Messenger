@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Toxi contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="home_friend_requests">Freundschaftsanfragen</string>
+    <string name="home_chats">Chats</string>
+    <string name="home_empty_title">Noch keine Chats</string>
+    <string name="home_show_tox_id">Meine Tox-ID anzeigen</string>
+    <string name="home_not_connected">Nicht mit dem Tox-Netzwerk verbunden. Toxi versucht es weiter.</string>
+    <string name="home_unread">Ungelesene Nachrichten</string>
+    <string name="home_request_rejected">Freundschaftsanfrage abgelehnt</string>
+    <string name="home_undo">Rückgängig</string>
+    <string name="home_public_key">Öffentlicher Schlüssel</string>
+    <string name="home_request_hint">Eine Tox-Freundschaftsanfrage enthält nur den öffentlichen Schlüssel des Absenders und eine Nachricht. Nimm sie an, wenn du weißt, von wem sie kommt.</string>
+    <string name="home_scan_qr">QR-Code scannen</string>
+    <string name="home_tox_id_hint">76 Zeichen oder ein tox:-Link</string>
+</resources>

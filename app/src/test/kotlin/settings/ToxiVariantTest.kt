@@ -152,16 +152,6 @@ class ToxiVariantTest {
     @Config(qualifiers = "night")
     fun `the sent bubble of the chat takes fill and text colour from the variant by night`() = assertSentBubble()
 
-    @Test
-    fun `the dialog with its own theme resolves the fill colours`() {
-        // ReceiveShareDialogFragment uses this theme, which gets no accent overlay.
-        val themed = ContextThemeWrapper(ctx, R.style.DialogSlideAnimation)
-        assertEquals(ctx.getColor(R.color.fillCyanMagenta), MaterialColors.getColor(themed, R.attr.toxiFill, "fill"))
-        assertEquals(ctx.getColor(R.color.onFillBrand), MaterialColors.getColor(themed, R.attr.toxiOnFill, "on"))
-        // Inflating fails if the layout uses an attribute the theme does not define.
-        LayoutInflater.from(themed).inflate(R.layout.dialog_receive_share, null)
-    }
-
     private fun themed(variant: ToxiVariant): Context = ContextThemeWrapper(ctx, R.style.AppTheme).apply {
         theme.applyStyle(variant.accentOverlay, true)
     }

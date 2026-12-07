@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Toxi contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <string name="home_friend_requests">Friend requests</string>
+    <string name="home_chats">Chats</string>
+    <string name="home_empty_title">No chats yet</string>
+    <string name="home_show_tox_id">Show my Tox ID</string>
+    <string name="home_not_connected">Not connected to the Tox network. Toxi keeps trying.</string>
+    <string name="home_unread">Unread messages</string>
+    <string name="home_request_rejected">Friend request rejected</string>
+    <string name="home_undo">Undo</string>
+    <string name="home_public_key">Public key</string>
+    <string name="home_request_hint">A Tox friend request carries only the sender\'s public key and a message. Accept it if you know who sent it.</string>
+    <string name="home_scan_qr">Scan QR code</string>
+    <string name="home_tox_id_hint">76 characters, or a tox: link</string>
+</resources>

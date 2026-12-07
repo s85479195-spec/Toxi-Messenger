@@ -2,8 +2,6 @@
 <resources>
     <!-- Toxi neutrals: bars are black like the icon tiles; the rest follows the day/night mode. -->
     <color name="toxiBar">#000000</color>
-    <color name="toxiBarLight">#1A1A22</color>
-    <color name="toxiBarMid">#0B0B10</color>
     <!--
     Day neutrals, derived from the night ones (values-night/colors.xml): the same cool tint, mirrored
     in lightness. Text, muted text and outline keep their contrast on every container level; the
@@ -54,7 +52,6 @@
     <item name="dialogBackground" type="color">#3E4651</item>
 
     <item name="transparentBar" type="color">#40000000</item>
-    <item name="transparent" type="color">#00000000</item>
 
     <array name="contactBackgrounds">
         <item>#f16364</item>
