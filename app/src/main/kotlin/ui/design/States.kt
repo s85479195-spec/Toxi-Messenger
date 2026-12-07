@@ -34,15 +34,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import im.toxi.app.ui.theme.LocalReduceMotion
 import im.toxi.app.ui.theme.Spacing
 import im.toxi.app.ui.theme.toxiColors
+import kotlin.math.max
 
 /**
  * Shown where a list has nothing in it yet: what is missing and, if there
@@ -106,12 +109,52 @@ fun Banner(
             if (icon != null) {
                 Icon(icon, contentDescription = null, modifier = Modifier.padding(start = Spacing.m).size(Spacing.xl))
             }
-            Text(
-                text,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f).padding(horizontal = Spacing.m, vertical = Spacing.m),
-            )
-            action?.let { (label, onClick) -> QuietButton(label, onClick, Modifier.padding(end = Spacing.xs)) }
+            val message = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.m)
+            if (action == null) {
+                Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).then(message))
+            } else {
+                MessageAndAction(Modifier.weight(1f)) {
+                    Text(text, style = MaterialTheme.typography.bodyMedium, modifier = message)
+                    QuietButton(action.first, action.second, Modifier.padding(end = Spacing.xs))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The message and the button of a [Banner] side by side while the message keeps room for its words,
+ * otherwise the button under it at the end: with a large font on a narrow screen the button would leave
+ * the message a column of broken words. [content] is the message, then the button.
+ */
+@Composable
+private fun MessageAndAction(modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { measurables, constraints ->
+        val (message, button) = measurables
+        val buttonWidth = button.maxIntrinsicWidth(Constraints.Infinity)
+        val messageWidth = message.maxIntrinsicWidth(Constraints.Infinity)
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else messageWidth + buttonWidth
+        val beside = width - buttonWidth
+        val sideBySide = beside >= messageWidth ||
+            beside >= max(message.minIntrinsicWidth(Constraints.Infinity), width / 2)
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        fun fit(height: Int) = height.coerceIn(constraints.minHeight, constraints.maxHeight)
+        if (sideBySide) {
+            val buttonPlaced = button.measure(loose.copy(maxWidth = buttonWidth))
+            val messagePlaced = message.measure(loose.copy(minWidth = beside, maxWidth = beside))
+            val height = fit(max(messagePlaced.height, buttonPlaced.height))
+            layout(width, height) {
+                messagePlaced.placeRelative(0, (height - messagePlaced.height) / 2)
+                buttonPlaced.placeRelative(beside, (height - buttonPlaced.height) / 2)
+            }
+        } else {
+            val messagePlaced = message.measure(loose.copy(minWidth = width, maxWidth = width))
+            val buttonPlaced = button.measure(loose.copy(maxWidth = width))
+            val height = fit(messagePlaced.height + buttonPlaced.height)
+            layout(width, height) {
+                messagePlaced.placeRelative(0, 0)
+                buttonPlaced.placeRelative(width - buttonPlaced.width, messagePlaced.height)
+            }
         }
     }
 }

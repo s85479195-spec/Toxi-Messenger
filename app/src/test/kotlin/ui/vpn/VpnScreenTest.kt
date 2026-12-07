@@ -349,6 +349,12 @@ class VpnScreenTest {
         show(ready.copy(review = review))
         rule.onNodeWithText("Hand over").assertIsDisplayed()
         saveScreenshot(checkNotNull(ShadowDialog.getLatestDialog().window).decorView, "vpn-review-small-scale2-light")
+        // The text scrolls between the title and the buttons: its last line can be reached, the buttons stay.
+        rule.onNodeWithText("The profile needs a user name and password.", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+        rule.onNodeWithText("Hand over").assertIsDisplayed()
+        rule.onNodeWithText("Cancel").assertIsDisplayed()
     }
 
     private companion object {
