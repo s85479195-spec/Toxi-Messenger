@@ -475,3 +475,58 @@ Status- und Teilen-Dialog zeigen immer das Standard-Lila. Der Lucide-Hinweis lie
 aber noch nicht angezeigt (T8, vor einer Veröffentlichung nötig). `make_icons.py` und `make_mascots.py` brauchen
 Pillow und numpy; bytegleiche Ausgabe nur mit den im Skript genannten Versionen. Ein helles Rendering des
 XML-Einstellungsbildschirms fehlt. In der Variantenauswahl (32 dp) ist der Schriftzug des Markenzeichens kaum lesbar.
+
+## 16. C2–C5 (Teil 2): alle Bildschirme in Compose, unabhängige Prüfung
+
+Alle Bildschirme der App laufen jetzt in Compose auf dem Designsystem: Startseite mit Seitenleiste, Entsperren und
+Teilen-Auswahl, Freundschaftsanfrage, Kontakt hinzufügen, eigenes Profil, Kontaktprofil, Einstellungen, Chat und
+Anruf. Navigation (`nav_graph`), ViewModels und Dagger sind geblieben; jedes Fragment trägt eine `ComposeView`. Als
+XML-Layout existiert nur noch `activity_main.xml` (der Navigations-Host). Umfang war die Übernahme **aller
+bisherigen Funktionen**, keine neuen; was neu dazukommt, steht in der ROADMAP unter C3–C5 als offen.
+
+Der Anruf-Bildschirm zeigt nur, was die App weiß: Kontakt, ob das eigene Mikrofon gesendet wird, Lautsprecher. Kein
+„klingelt“, „verbunden“ oder Timer, weil toxav dem Client hier nicht meldet, dass die Gegenseite abgenommen hat.
+
+**Unabhängige Prüfung.** Zwei Prüfer, die den Code nicht geschrieben hatten, haben die vier Pakete gegen den alten
+Stand (`d8d04d34`) gelesen (nichts ausgeführt). Ergebnis: 3 blockierend, 22 „sollte behoben werden“, 25 Kleinigkeiten.
+
+| Befund | Herkunft | Stand |
+|---|---|---|
+| Absturz bei „Kontakt löschen“ im Kontaktprofil | neu durch die Migration | **behoben**, Test |
+| Absturz bei Annehmen/Ablehnen auf der Anfrage-Detailseite | seit dem Room-Upgrade (`a2b0e9d0`) | **behoben**, Test |
+| Absturz bei `tox:`-Link für einen Nicht-Kontakt | seit dem Room-Upgrade | **behoben**, Test |
+| Passwort-Hinweis „Profil wird verschlüsselt gespeichert“ (verschlüsselt ist nur die Tox-Profildatei) | neu | **behoben**: Texte nennen die Profildatei und sagen, dass Nachrichten und Dateien nicht verschlüsselt sind |
+| „Gespeichert“ nach NoSpam-Änderung ohne Schreiben des Profils | alt | **behoben**, Test |
+| Bedienelemente aktiv während Tox neu startet; Banner außerhalb des Sichtbereichs | neu | **behoben**, Tests |
+| Teilen-Auswahl ohne Schlüssel-Fingerabdruck | neu | **behoben**, Test |
+| Doppeltes Annehmen einer Anfrage | neu | **behoben**, Test |
+| Entsperren meldet jeden Fehler als falsches Passwort | alt | **behoben**: nur fehlgeschlagene Entschlüsselung heißt so |
+| Kontakt hinzufügen blockiert den Haupt-Thread, Fehler ungefangen | alt | **behoben** (ViewModel-Pfad ohne Test) |
+| Löschen einer Übertragung ohne Datensatz stürzt ab; gelöschter Entwurf kehrt zurück; Bildvorschau wird bei jedem Scrollen neu dekodiert | alt / alt / neu | **behoben**, Tests |
+| `startSendingAudio` wirft nach Anrufende (`ClassCastException`) | alt | **behoben** (ohne Test) |
+
+Gemeinsame Ursache der drei Abstürze: Die von Room 2.8 erzeugten Einzelzeilen-Abfragen (`Flow<Contact>` usw.) werfen
+bei fehlender Zeile. Alle vier betroffenen Abfragen sind jetzt nullbar, alle Aufrufer behandeln `null`;
+`SingleRowQueryTest` schlug vorher in 5 von 5 Fällen mit genau dieser Ausnahme fehl.
+
+Aufgeräumt: `BaseFragment`, `AvatarImageView`, 22 von Lint als ungenutzt gemeldete Ressourcen (alle Sprachen).
+
+| Schritt (Stand `b2fbfba9`) | Ergebnis |
+|---|---|
+| `./gradlew build --no-build-cache --rerun-tasks` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | **gebaut + getestet**: 325/325 Unit-Tests (app 290, core 4, domain 31) |
+| `assembleRelease` (unsigniert) | 12 205 214 Bytes |
+| Lint (app) | 0 Fehler, 13 Warnungen, keine ungenutzten Ressourcen |
+| ktlint | sauber |
+
+Bilder (verkleinert, Robolectric-Render): `docs/modernization/evidence/c2-c5/`.
+
+**Offen / nicht verifiziert:**
+- Kein Lauf auf Gerät oder Emulator. Die Tests treiben die Composables, ViewModels und die Datenbank; die
+  **Fragment-Verdrahtung** (Navigation, Intents, Berechtigungen, Lebenszyklus) ist nur kompiliert und gegengelesen.
+- Ob die Seitenleiste nach der Rückkehr aus Profil/Einstellungen wieder aufklappt, ist aus dem Code nicht zu belegen.
+- Tox-Neustart aus den Einstellungen: Warten ohne Zeitlimit; `Tox.stop()` setzt `started = false`, bevor gespeichert
+  und geschlossen ist, ein Neustart kann also zu früh beginnen (alt).
+- Chat ohne Paging (wie zuvor die ListView). `contactAdded` nutzt weiter `runBlocking` auf dem Haupt-Thread.
+- Proxy-Fehler erscheinen auf der Startseite nur als Toast.
+- Neue Texte gibt es nur auf Englisch und Deutsch; die übrigen Sprachen zeigen dort Englisch.
+- Nicht behobene Kleinigkeiten der Prüfung (u. a. Chat-Blase lokal statt gemeinsamer `MessageBubble`).
