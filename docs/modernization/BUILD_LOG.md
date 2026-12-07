@@ -530,3 +530,99 @@ Bilder (verkleinert, Robolectric-Render): `docs/modernization/evidence/c2-c5/`.
 - Proxy-Fehler erscheinen auf der Startseite nur als Toast.
 - Neue Texte gibt es nur auf Englisch und Deutsch; die übrigen Sprachen zeigen dort Englisch.
 - Nicht behobene Kleinigkeiten der Prüfung (u. a. Chat-Blase lokal statt gemeinsamer `MessageBubble`).
+
+## 18. T8: Urheberrecht und Lizenzen (REUSE, NOTICE, Lizenzseite)
+
+(§17 ist für einen parallel laufenden Arbeitsschritt reserviert.)
+
+Entscheidung E8 ist umgesetzt: Die Hinweise des Ursprungsprojekts (Robin Lindén, „aTox contributors“) sind
+unverändert, neue Arbeit heißt „Toxi contributors“, die Lizenz bleibt GPL-3.0-only. Die Prüfung war **technisch,
+nicht juristisch**: Sie wurde von keinem Juristen durchgeführt und ersetzt keine Rechtsberatung.
+
+**Bestandsaufnahme** (`git ls-files`, 855 Dateien vor T8): 186 mit Urheberangabe, 184 mit Lizenzangabe
+(`reuse lint` 6.3.0, das 852 davon als abzudeckende Dateien zählt), 668 ohne Lizenzangabe: alle Ressourcen, Bilder, Schriften, Gradle-Dateien, Store-Texte, Doku.
+`build/native` ist nicht im Repo; `third_party/jvm-toxcore-c` ist ein Submodul und zählt nach REUSE als eigenes
+Projekt.
+
+**Repository.**
+- `LICENSES/` mit 8 Texten, 7 davon mit `reuse download` geholt (GPL-3.0-only, Apache-2.0, BSD-3-Clause, ISC, MIT,
+  OFL-1.1, LLVM-exception), dazu ein Platzhalter (siehe „Offen“). `REUSE.toml` deckt die Dateien ohne Kopf ab.
+- Herkunft je Dateigruppe ermittelt statt angenommen: aus aTox übernommen und unverändert (aTox), übernommen und
+  geändert (aTox + Toxi), neu (Toxi); Maßstab ist der Vergleich mit `e99ba3be`. Schriften: Urheberzeile aus der
+  `name`-Tabelle der Schriftdateien und aus der OFL-Datei (Inter nennt dort 2016, in `OFL.txt` 2020; beide
+  stehen drin). Lucide: 18 der 68 Icons stammen laut Lucides `LICENSE` aus Feather und tragen `ISC AND MIT`.
+- **Fund:** Sieben von aTox übernommene Vektor-Icons (`ic_attach_file`, `ic_back`, `ic_call`, `ic_call_end`,
+  `ic_not_interested`, `ic_qr_code`, `ic_send`) sind Material-Design-Icons von Google (Apache-2.0). Die Pfaddaten
+  stimmen mit `google/material-design-icons` überein (alle 7 verglichen). aTox hatte dazu keinen Hinweis; jetzt
+  stehen sie in `REUSE.toml` und in der Komponentenliste.
+- 20 aTox-Dateien, deren Code Toxi geändert hat, tragen zusätzlich `2026 Toxi contributors`. Rund 40 Dateien, in denen
+  sich nur Paketname und Importe geändert haben, bleiben wie sie sind. Keine Zeile wurde entfernt.
+- `third_party/notices/`: 11 unveränderte Lizenz- und Hinweisdateien aus den gepinnten Quellen (libsodium, Opus,
+  libvpx mit PATENTS, protobuf, utf8_range, cmp, libc++/libc++abi aus dem NDK-NOTICE, qrcodegen, Jakarta Inject).
+- README: Abschnitt „Toxi is a modified version of aTox“ mit Datum des Forks (2026-12-06, von `e99ba3be`), den
+  Änderungen im Überblick, dem Ort des Quelltexts und dem Verweis auf die Bauanleitung (GPL-3.0 §5a, §6).
+  Korrigiert: Das README verlangte JDK 17, gebaut wird mit 21.
+
+**Eine Quelle für Repo und App.** `app/src/main/assets/licenses/components.json` nennt jede Komponente im APK:
+82 Einträge (10 nativ, 4 Schriften/Icons, 68 Java/Kotlin-Bibliotheken, die für 153 Maven-Artefakte stehen) mit
+Name, Version, SPDX-Lizenz, Urheberzeilen, Quelle und den Lizenzdateien. Daraus entstehen
+- `NOTICE.md` (`./gradlew :app:generateNotice`),
+- die Lizenztexte in den Assets des APK (kopiert aus `LICENSES/` und `third_party/`, 16 Dateien, keine Kopie im
+  Repo),
+- die Lizenzseite der App.
+
+Zwei Aufgaben hängen an `check` und damit an `./gradlew build`:
+
+| Aufgabe | schlägt fehl, wenn | gegengeprüft |
+|---|---|---|
+| `checkLicenseInventory` | ein Artefakt des `releaseRuntimeClasspath` in der Liste fehlt oder zu viel ist, eine Version nicht passt, eine Lizenzdatei fehlt oder die Version einer nativen Komponente nicht zu `scripts/native/versions.env` passt | ja: okio auf 1.13.0 und Opus auf 1.6.2 gesetzt, 4 Meldungen, Build bricht ab |
+| `checkNotice` | `NOTICE.md` nicht dem entspricht, was aus der Liste folgt | ja: Zeile angehängt, Build bricht ab |
+
+Gewählt wurde die Prüfung gegen den aufgelösten Klassenpfad (nicht nur gegen `libs.versions.toml`), weil die
+meisten Artefakte transitiv sind: 153 im APK gegenüber rund 30 im Katalog. Die Lizenzen der 153 Artefakte stammen
+aus ihren POMs (151 Apache-2.0, protobuf-javalite BSD-3-Clause über das Eltern-POM, qrcodegen MIT; nur
+`jakarta.inject-api` bringt eine NOTICE-Datei mit, sie ist übernommen).
+
+**Lizenzseite.** Einstellungen → Über → „Open-Source-Lizenzen“ (neues Ziel `licensesFragment` im `nav_graph`).
+Oben Toxis eigener Hinweis: GPL-3.0-only, veränderte Fassung von aTox seit 2026-12-06, keine Gewährleistung
+(§15/§16 in Kurzform), Anspruch auf den Quelltext. Darunter die Komponenten in drei Gruppen; jede öffnet sich mit
+Version, Lizenz, Urheberzeilen, Quelle und den vollständigen Lizenztexten. Die Texte werden außerhalb des
+Haupt-Threads gelesen, sind markier- und kopierbar und folgen der Schriftgröße; Zeilenumbrüche der Dateien werden
+für schmale Bildschirme aufgehoben, wobei sich nur Leerraum ändert (per Test über alle 16 Dateien geprüft).
+Welche Komponente offen ist und die Lesestelle überstehen eine Neuerstellung der Activity.
+
+| Schritt (Stand `cda2169a`) | Ergebnis |
+|---|---|
+| `reuse lint` | **konform** mit REUSE 3.3: 879/879 Dateien mit Urheber- und Lizenzangabe, keine fehlende oder ungenutzte Lizenz |
+| `./gradlew build` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | **gebaut + getestet**: 353/353 Unit-Tests (app 318, core 4, domain 31), davon 28 neu |
+| `assembleRelease` (unsigniert) | 12 272 838 Bytes (+67 624 gegenüber §16); die 16 Lizenzdateien und die Liste liegen unter `assets/licenses/` |
+| Lint (app) | 0 Fehler, 11 Warnungen |
+| ktlint | sauber |
+
+Neue Tests: Liste und Texte aus den echten Assets (6), Bildschirm mit Verhalten und Renderings hell, dunkel, größte
+Schrift, rechts-nach-links (18), echte `MainActivity` von den Einstellungen bis zum Lizenztext mit Neuerstellung
+und zurück, dazu das ViewModel (3), Zeile in den Einstellungen (1). Bilder: `docs/modernization/evidence/t8/`.
+
+**Offen / nicht verifiziert:**
+- **Marken- und Maskottchen-Grafik:** vom Product Owner als generierte Entwürfe geliefert, ohne Urheber, Werkzeug
+  oder Lizenz (`branding/asset-pack/PROVENANCE.md`). 254 Dateien (Vorlagen, Launcher-Icons, Maskottchen-Ausschnitte,
+  Store-Icon) tragen deshalb den Platzhalter `LicenseRef-Toxi-brand-art-unclarified`. Der Platzhalter macht
+  `reuse lint` grün, **klärt aber nichts**: Ob diese Grafik unter der GPL mit der App verteilt werden kann, muss
+  der Product Owner entscheiden und belegen. Die Bilder unter `docs/modernization/evidence/` zeigen diese Grafik
+  und sind als Toxi/GPL markiert; das hängt an derselben Frage.
+- **Keine Quelltext-Adresse:** Das Projekt hat kein öffentliches Repository. README und App sagen deshalb nur,
+  dass der Weitergebende den Quelltext liefern muss; eine Adresse zeigt die App erst, wenn mit
+  `-Ptoxi.sourceUrl=https://…` gebaut wird. Vor der ersten Weitergabe eines APK muss das geklärt sein (GPL §6).
+- `jvm-toxcore-c` hat keine Urheberzeilen in den Quellen und nennt in `LICENSE` die GPL-3.0 ohne „or later“;
+  eingetragen als GPL-3.0-only mit diesem Vermerk.
+- Urheberzeilen der Maven-Bibliotheken nennen den Rechteinhaber, wie ihn das jeweilige Projekt angibt, meist ohne
+  Jahr; sie wurden nicht Datei für Datei aus den Quellen gelesen. Die Version der sieben Material-Icons ist nicht
+  feststellbar.
+- libc++/libc++abi: Text aus dem NOTICE des NDK 29.0.14206865. Ob auf einzelnen ABIs zusätzlich `libunwind` oder
+  Teile von `compiler-rt` in `libtox4j-c.so` gelinkt sind, wurde nicht an den Binärdateien geprüft (gleiche Lizenz).
+- Abhängigkeiten, die R8 vollständig entfernt, stehen trotzdem in der Liste (Maßstab ist der Klassenpfad).
+- `reuse lint` läuft nicht in der CI; die beiden Gradle-Prüfungen schon (über `build`).
+- SQLCipher (T3, anderer Arbeitsschritt) ist in `components.json` unter `reserved` und in `NOTICE.md` unter
+  „Not merged yet“ vorgemerkt. Sobald die Abhängigkeit da ist, schlägt `checkLicenseInventory` fehl, bis der
+  Eintrag ergänzt ist.
+- Kein Lauf auf Gerät oder Emulator. Die neuen Texte gibt es auf Englisch und Deutsch.
