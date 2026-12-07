@@ -12,6 +12,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -118,8 +119,21 @@ class DatabaseEncryptionTest {
         assertFalse(state.migrated)
         assertContentEquals(key.copyBytes(), state.key.copyBytes())
         assertContentEquals(before, files.encrypted.readBytes())
-        assertEquals(listOf("core_db_enc"), run.ops.summarized)
         assertEquals(1, wrappingKeyStore.created)
+    }
+
+    @Test
+    fun `a start with an encrypted database only checks that the key fits and does not read it in full`() {
+        val key = encrypted(start().encryption.prepare()).key
+        FakeCipherOps.writeEncrypted(files.encrypted, HISTORY, key)
+
+        val run = start()
+        encrypted(run.encryption.prepare())
+
+        assertEquals(listOf("core_db_enc"), run.ops.probed)
+        assertEquals(emptyList(), run.ops.summarized)
+        // Nothing is written, synced or deleted either.
+        assertEquals(emptyList(), run.durable.attempted)
     }
 
     // Migration of a plaintext database
@@ -151,15 +165,18 @@ class DatabaseEncryptionTest {
             listOf(
                 "export",
                 "sync core_db_enc.tmp",
+                "sync core_db_enc.source",
                 "rename core_db_enc.tmp to core_db_enc",
                 "syncDirectory",
                 "delete core_db",
                 "syncDirectory",
+                "delete core_db_enc.source",
             ),
             relevant,
         )
         // The copy is checked with the key, and the original once more, before the rename.
         assertEquals(listOf("core_db", "core_db", "core_db_enc.tmp", "core_db"), run.ops.summarized)
+        assertEquals(listOf("core_db_enc.tmp"), run.ops.probed)
     }
 
     @Test
@@ -263,18 +280,102 @@ class DatabaseEncryptionTest {
         assertEquals(HISTORY, FakeCipherOps().summarize(files.encrypted, state.key))
     }
 
+    /** Dies right after the encrypted database got its name; the plaintext files are all still there. */
+    private fun crashAfterTheRename() {
+        writePlaintextDatabase()
+        val clean = start()
+        clean.encryption.prepare()
+        val crashAt = clean.plan.points.indexOf("after rename core_db_enc.tmp to core_db_enc") + 1
+        check(crashAt > 0)
+        databases.listFiles()!!.forEach { it.delete() }
+        keyFile.parentFile?.deleteRecursively()
+        wrappingKeyStore.key = null
+        writePlaintextDatabase()
+        try {
+            start(crashAt).encryption.prepare()
+            fail("did not crash")
+        } catch (_: SimulatedCrash) {
+            // The process died.
+        }
+        check(files.plaintext.exists() && files.encrypted.exists())
+    }
+
     @Test
     fun `plaintext files next to a complete encrypted database are removed`() {
-        writePlaintextDatabase()
-        val key = encrypted(start().encryption.prepare()).key
-        // As if the process had died right after the encrypted database was put in place.
-        writePlaintextDatabase()
+        crashAfterTheRename()
 
         val state = encrypted(start().encryption.prepare())
 
         assertFalse(state.migrated)
+        assertEquals(PlaintextRemains.None, state.plaintext)
         assertEquals(listOf("core_db_enc"), databaseFiles())
-        assertEquals(HISTORY, FakeCipherOps().summarize(files.encrypted, key))
+        assertEquals(HISTORY, FakeCipherOps().summarize(files.encrypted, state.key))
+    }
+
+    @Test
+    fun `the name of the encrypted database is synced before the plaintext files are deleted`() {
+        crashAfterTheRename()
+
+        val run = start()
+        encrypted(run.encryption.prepare())
+
+        val operations = run.durable.attempted
+        assertTrue(operations.indexOf("syncDirectory") in 0 until operations.indexOf("delete core_db"), "$operations")
+    }
+
+    @Test
+    fun `plaintext files that changed after the conversion are kept and reported`() {
+        crashAfterTheRename()
+        // Something wrote to the old database after the encrypted one was made from it.
+        val wal = File(files.plaintext.path + "-wal")
+        wal.writeText("write-ahead log with a message that exists nowhere else")
+        val main = files.plaintext.readBytes()
+
+        repeat(2) {
+            val state = encrypted(start().encryption.prepare())
+
+            assertEquals(PlaintextRemains.Unverified, state.plaintext)
+            assertContentEquals(main, files.plaintext.readBytes())
+            assertEquals("write-ahead log with a message that exists nowhere else", wal.readText())
+            assertEquals(HISTORY, FakeCipherOps().summarize(files.encrypted, state.key))
+        }
+    }
+
+    @Test
+    fun `a plaintext database of unknown origin next to an encrypted one is kept and reported`() {
+        val key = encrypted(start().encryption.prepare()).key
+        FakeCipherOps.writeEncrypted(files.encrypted, HISTORY, key)
+        // No record says that the encrypted database was made from these files.
+        writePlaintextDatabase()
+        val main = files.plaintext.readBytes()
+
+        val state = encrypted(start().encryption.prepare())
+
+        assertEquals(PlaintextRemains.Unverified, state.plaintext)
+        assertContentEquals(main, files.plaintext.readBytes())
+        assertTrue(File(files.plaintext.path + "-wal").exists())
+        assertFalse(start().encryption.migrationPending)
+    }
+
+    @Test
+    fun `a record that does not fit the plaintext files does not let them be deleted`() {
+        crashAfterTheRename()
+        files.conversionRecord.writeText("0000 core_db\n")
+
+        assertEquals(PlaintextRemains.Unverified, encrypted(start().encryption.prepare()).plaintext)
+        assertTrue(files.plaintext.exists())
+    }
+
+    @Test
+    fun `what a partly finished cleanup left behind is removed`() {
+        crashAfterTheRename()
+        // The main file went first; its side files and the record are what is left.
+        files.plaintext.delete()
+
+        val state = encrypted(start().encryption.prepare())
+
+        assertEquals(PlaintextRemains.None, state.plaintext)
+        assertEquals(listOf("core_db_enc"), databaseFiles())
     }
 
     @Test
@@ -285,7 +386,7 @@ class DatabaseEncryptionTest {
 
         val state = encrypted(run.encryption.prepare())
 
-        assertTrue(state.plaintextLeftover)
+        assertEquals(PlaintextRemains.Stale, state.plaintext)
         assertTrue(File(files.plaintext.path + "-wal").exists())
         // The next start tries again.
         assertFalse(encrypted(start().encryption.prepare()).plaintextLeftover)
@@ -361,6 +462,55 @@ class DatabaseEncryptionTest {
         run.ops.duringExport = { File(files.temporary.path + "-wal").writeText("frames that are not in the main file") }
         assertPlaintextKept(run, NotEncryptedReason.VerificationFailed, before)
         assertFalse(File(files.temporary.path + "-wal").exists())
+    }
+
+    @Test
+    fun `a copy that fails the integrity check is not accepted`() {
+        writePlaintextDatabase()
+        val before = files.plaintext.readBytes()
+        val run = start()
+        // The counts are right; a page is damaged.
+        run.ops.integrityFailure = DatabaseUnreadableException("simulated: HMAC verification failed for page 2")
+        assertPlaintextKept(run, NotEncryptedReason.VerificationFailed, before)
+    }
+
+    @Test
+    fun `a failure at any file operation never ends as not encrypted next to an encrypted database`() {
+        writePlaintextDatabase()
+        val clean = start()
+        clean.encryption.prepare()
+        val operations = clean.durable.attempted.size
+        assertTrue(operations >= 10, "expected many file operations, got $operations")
+
+        for (failAt in 1..operations) {
+            databases.listFiles()!!.forEach { it.delete() }
+            keyFile.parentFile?.deleteRecursively()
+            wrappingKeyStore.key = null
+            writePlaintextDatabase()
+            val before = files.plaintext.readBytes()
+
+            val run = start()
+            var count = 0
+            run.durable.failOn = { ++count == failAt }
+            val state = run.encryption.prepare()
+            val where = "failure of operation $failAt (${run.durable.attempted.last()}): $state"
+
+            when (state) {
+                is DatabaseEncryptionState.NotEncrypted -> {
+                    assertFalse(files.encrypted.exists(), where)
+                    assertContentEquals(before, files.plaintext.readBytes(), where)
+                }
+                is DatabaseEncryptionState.Encrypted ->
+                    assertEquals(HISTORY, FakeCipherOps().summarize(files.encrypted, state.key), where)
+                is DatabaseEncryptionState.Unreadable -> fail(where)
+            }
+
+            // The next start, on which everything works, ends with the encrypted database alone.
+            val next = encrypted(start().encryption.prepare())
+            assertEquals(PlaintextRemains.None, next.plaintext, where)
+            assertEquals(listOf("core_db_enc"), databaseFiles(), where)
+            assertEquals(HISTORY, FakeCipherOps().summarize(files.encrypted, next.key), where)
+        }
     }
 
     @Test
@@ -525,6 +675,38 @@ class DatabaseEncryptionTest {
         assertFalse(oldBlob.contentEquals(keyFile.readBytes()))
         assertContentEquals(state.key.copyBytes(), storedKey().copyBytes())
         encrypted(start().encryption.prepare())
+    }
+
+    @Test
+    fun `discarding deletes an old plaintext copy too, so that the deleted history does not come back`() {
+        crashAfterTheRename()
+        wrappingKeyStore.key = null
+        val run = start()
+        assertIs<DatabaseEncryptionState.Unreadable>(run.encryption.prepare())
+        assertTrue(files.plaintext.exists())
+
+        val state = encrypted(run.encryption.discardUnreadable())
+
+        assertFalse(state.migrated)
+        assertEquals(emptyList(), databaseFiles())
+        assertFalse(start().encryption.migrationPending)
+    }
+
+    @Test
+    fun `a discard that fails half way leaves a state the next start can name`() {
+        encryptedInstallation()
+        File(files.encrypted.path + "-wal").writeText("log")
+        wrappingKeyStore.key = null
+        val run = start()
+        run.durable.failOn = { it == "delete core_db_enc-wal" }
+
+        assertFailsWith<IOException> { run.encryption.discardUnreadable() }
+
+        // The main file is gone, so there is no encrypted database any more, and the start says so.
+        assertFalse(run.encryption.encryptedDatabaseExists)
+        val state = encrypted(start().encryption.prepare())
+        assertFalse(state.migrated)
+        assertEquals(emptyList(), databaseFiles())
     }
 
     @Test

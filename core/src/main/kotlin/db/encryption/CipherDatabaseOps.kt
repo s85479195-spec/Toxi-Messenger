@@ -34,13 +34,34 @@ interface CipherDatabaseOps {
     fun checkAvailable()
 
     /**
+     * Opens the encrypted database [file] with [key] and reads its first
+     * page, which shows whether the key fits. Costs the same however large
+     * the database is; this is what every start does.
+     *
+     * @throws DatabaseUnreadableException if the database does not open with [key].
+     */
+    @Throws(IOException::class)
+    fun probe(file: File, key: DatabaseKey)
+
+    /**
      * Opens [file] with [key], or as a plain SQLite database if [key] is
-     * null, and reads all of it once.
+     * null, and reads all of it once: every row of every table is counted.
+     * Takes time in proportion to the size; for the conversion only.
      *
      * @throws DatabaseUnreadableException if that does not work.
      */
     @Throws(IOException::class)
     fun summarize(file: File, key: DatabaseKey?): DatabaseSummary
+
+    /**
+     * Has the database library check every page of the encrypted database
+     * [file] (its authentication codes) and the structure of the database
+     * in them.
+     *
+     * @throws DatabaseUnreadableException if anything is reported.
+     */
+    @Throws(IOException::class)
+    fun checkIntegrity(file: File, key: DatabaseKey)
 
     /**
      * Writes an encrypted copy of the plain SQLite database [plaintext] to

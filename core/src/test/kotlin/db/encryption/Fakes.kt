@@ -33,10 +33,16 @@ class CrashPlan(private val crashAt: Int? = null) {
     }
 }
 
-/** Real file operations in a temporary directory; [failOn] makes one of them fail with an IOException. */
+/**
+ * Real file operations in a temporary directory; [failOn] makes one of them fail with an IOException.
+ * [attempted] lists every operation that was asked for, failed or not.
+ */
 class FakeDurableFiles(private val plan: CrashPlan = CrashPlan(), var failOn: ((String) -> Boolean)? = null) :
     DurableFiles {
+    val attempted = mutableListOf<String>()
+
     private fun run(name: String, block: () -> Unit) {
+        attempted += name
         if (failOn?.invoke(name) == true) throw IOException("simulated failure of $name")
         plan.around(name, block)
     }
@@ -100,10 +106,29 @@ class FakeCipherOps(private val plan: CrashPlan = CrashPlan()) : CipherDatabaseO
 
     /** Runs in the middle of an export, while the target is half written. */
     var duringExport: () -> Unit = {}
+
+    /** What the integrity check of a copy reports. */
+    var integrityFailure: IOException? = null
+
+    /** The files that were read in full, and those that were only opened. */
     val summarized = mutableListOf<String>()
+    val probed = mutableListOf<String>()
 
     override fun checkAvailable() {
         if (!available) throw CipherUnavailableException("simulated: no library")
+    }
+
+    override fun probe(file: File, key: DatabaseKey) {
+        probed += file.name
+        if (!file.isFile) throw DatabaseUnreadableException("no file")
+        if (file.useLines { it.first() } != CIPHER_MAGIC + digest(key)) {
+            throw DatabaseUnreadableException("the key does not fit")
+        }
+    }
+
+    override fun checkIntegrity(file: File, key: DatabaseKey) {
+        probe(file, key)
+        integrityFailure?.let { throw it }
     }
 
     override fun summarize(file: File, key: DatabaseKey?): DatabaseSummary {
