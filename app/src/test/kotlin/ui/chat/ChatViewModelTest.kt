@@ -79,7 +79,7 @@ class ChatViewModelTest {
 
     private fun messages() = runBlocking { graph.db.messageDao().load(PK).first() }
     private fun transfers() = runBlocking { graph.db.fileTransferDao().load(PK).first() }
-    private fun storedDraft() = runBlocking { graph.db.contactDao().load(PK).first() }.draftMessage
+    private fun storedDraft() = checkNotNull(runBlocking { graph.db.contactDao().load(PK).first() }).draftMessage
 
     private fun transferMessage(transferId: Int) =
         graph.db.messageDao().save(Message(PK, "holiday.png", Sender.Received, MessageType.FileTransfer, transferId, 1))
