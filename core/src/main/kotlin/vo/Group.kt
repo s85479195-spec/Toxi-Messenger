@@ -139,6 +139,17 @@ data class GroupChat(
 
     @ColumnInfo(name = "disconnect_reason")
     val disconnectReason: GroupDisconnectReason? = null,
+
+    /** No notifications for this group; only on this device. Since version 8. */
+    @ColumnInfo(name = "muted", defaultValue = "0")
+    val muted: Boolean = false,
+
+    /**
+     * The newest message (its `id` in group_messages) the user has seen in this group; received messages after
+     * it are unread. Since version 8.
+     */
+    @ColumnInfo(name = "last_read_id", defaultValue = "0")
+    val lastReadId: Long = 0,
 )
 
 /** Another member of a group (we are not one of our own peers). The row stays when the peer goes. */
@@ -255,3 +266,12 @@ data class GroupInvite(
     @ColumnInfo(name = "id")
     var id: Long = 0
 }
+
+/** How many received messages of a group come after the last one the user has seen. */
+data class GroupUnread(
+    @ColumnInfo(name = "chat_id")
+    val chatId: String,
+
+    @ColumnInfo(name = "unread")
+    val unread: Int,
+)

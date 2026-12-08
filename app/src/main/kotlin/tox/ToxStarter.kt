@@ -12,6 +12,7 @@ import android.util.Log
 import im.tox.tox4j.core.exceptions.ToxNewException
 import im.tox.tox4j.crypto.exceptions.ToxDecryptionException
 import im.toxi.app.ToxService
+import im.toxi.app.ui.group.GroupNotifier
 import im.toxi.app.vpn.VpnPolicy
 import im.toxi.core.vo.PublicKey
 import im.toxi.domain.feature.FileTransferManager
@@ -38,11 +39,13 @@ class ToxStarter @Inject constructor(
     private val context: Context,
     private val vpnPolicy: VpnPolicy,
     private val groupManager: GroupManager,
+    private val groupNotifier: GroupNotifier,
 ) {
     fun startTox(save: ByteArray? = null, password: String? = null): ToxSaveStatus {
         listenerCallbacks.setUp(eventListener)
         listenerCallbacks.setUp(avEventListener)
         groupManager.attach(eventListener)
+        groupNotifier.attach(groupManager)
         // The one place Tox is started from. Under "only through a VPN" and without one, the instance
         // is made off the network; VpnEnforcer, run by the service, puts it on when the VPN is there.
         val options = vpnPolicy.toxOptions(save)

@@ -23,6 +23,7 @@ import im.tox.tox4j.core.exceptions.ToxGroupInviteFriendException
 import im.tox.tox4j.core.exceptions.ToxGroupLeaveException
 import im.tox.tox4j.core.exceptions.ToxGroupSelfNameSetException
 import im.tox.tox4j.core.exceptions.ToxGroupSendMessageException
+import im.tox.tox4j.core.exceptions.ToxGroupSetPasswordException
 import im.tox.tox4j.core.exceptions.ToxGroupTopicSetException
 import im.toxi.core.db.Database
 import im.toxi.core.repository.GroupInviteRepository
@@ -296,6 +297,29 @@ class GroupManagerTest {
     }
 
     @Test
+    fun `whoever listens learns of each received message once it is stored, with the group as stored`() {
+        val group = create()
+        val bob = peerState(4, "Bob")
+        peerJoins(group, bob)
+        groups.setMuted(group.chatId.string(), true)
+        val heard = CopyOnWriteArrayList<Pair<GroupChat, GroupMessage>>()
+        manager.onReceived = { chat, message ->
+            // Already in the database.
+            assertTrue(messagesOf(group.chatId).any { it.message == message.message })
+            heard += chat to message
+        }
+
+        group.messageEvent(bob.peerId, "Hallo", 1)
+        group.messageEvent(bob.peerId, "psst", 2, private = true)
+        runBlocking { manager.sendMessage(group.chatId, "Selbst") }
+        settle()
+
+        assertEquals(listOf("Hallo" to false, "psst" to true), heard.map { it.second.message to it.second.isPrivate })
+        assertTrue(heard.all { it.first.chatId == group.chatId.string() && it.first.muted })
+        assertEquals(listOf("Bob", "Bob"), heard.map { it.second.peerName })
+    }
+
+    @Test
     fun `state events update the group, the password only as whether there is one`() {
         val group = create()
         val number = ToxGroupNumber(group.number)
@@ -439,6 +463,24 @@ class GroupManagerTest {
             assertEquals(GroupMembership.Member to GroupConnection.Connected, membership to connection)
             assertEquals(group.selfPublicKey.string(), selfPublicKey)
         }
+    }
+
+    @Test
+    fun `a password for a new group goes to toxcore with it, and none is stored if toxcore does not take it`() {
+        val chatId = act { create("Geheim", GroupPrivacy.Public, "Ich", "pa55wort") }.value()
+        assertEquals(true, stored(chatId)!!.hasPassword)
+
+        val tooLong = ToxGroupSetPasswordException(ToxGroupSetPasswordException.Code.TOO_LONG)
+        tox.fail = { if (it == "password") tooLong else null }
+        val before = tox.groups.size
+        val refused = act { create("Zu lang", GroupPrivacy.Public, "Ich", "x".repeat(33)) }
+        assertEquals(failed(GroupFailure.TooLong), refused)
+        assertEquals(before, tox.groups.size)
+        assertEquals(1, runBlocking { groups.getAll().first() }.size)
+
+        // An empty password is none.
+        tox.fail = { null }
+        assertEquals(false, stored(act { create("Offen", GroupPrivacy.Public, "Ich", "") }.value())!!.hasPassword)
     }
 
     @Test
@@ -601,8 +643,12 @@ class GroupManagerTest {
     @Test
     fun `actions while Tox is not running fail instead of crashing`() {
         val notStarted = object : ToxGroups by tox {
-            override fun createGroup(privacy: GroupPrivacy, name: String, selfName: String): GroupState =
-                throw UninitializedPropertyAccessException("lateinit property tox has not been initialized")
+            override fun createGroup(
+                privacy: GroupPrivacy,
+                name: String,
+                selfName: String,
+                password: String?,
+            ): GroupState = throw UninitializedPropertyAccessException("lateinit property tox has not been initialized")
         }
         manager = managerWith(notStarted)
 

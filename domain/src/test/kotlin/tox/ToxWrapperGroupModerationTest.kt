@@ -136,7 +136,7 @@ class ToxWrapperGroupModerationTest {
     /** Alice founds a private group; [others] accept her invite and everyone sees everyone. */
     private fun groupOf(vararg others: Member) {
         others.forEach { befriend(alice, it) }
-        val group = alice.tox.createGroup(GroupPrivacy.Private, "Moderation", "Alice")
+        val group = alice.tox.createGroup(GroupPrivacy.Private, "Moderation", "Alice", null)
         created = group.chatId
         alice.group = group.number
         for (member in others) {

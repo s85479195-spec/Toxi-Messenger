@@ -358,8 +358,8 @@ open class Tox @Inject constructor(
     override fun groupState(groupNumber: Int): GroupState? = tox.groupState(groupNumber)
     override fun groupPeer(groupNumber: Int, peerId: Int): GroupPeerState? = tox.groupPeer(groupNumber, peerId)
 
-    override fun createGroup(privacy: GroupPrivacy, name: String, selfName: String): GroupState =
-        tox.createGroup(privacy, name, selfName).also { save() }
+    override fun createGroup(privacy: GroupPrivacy, name: String, selfName: String, password: String?): GroupState =
+        tox.createGroup(privacy, name, selfName, password).also { save() }
 
     override fun joinGroup(chatId: ChatId, selfName: String, password: String?): GroupState =
         tox.joinGroup(chatId, selfName, password).also { save() }

@@ -14,6 +14,7 @@ import im.toxi.core.db.Database
 import im.toxi.core.vo.GroupChat
 import im.toxi.core.vo.GroupMessage
 import im.toxi.core.vo.GroupPeer
+import im.toxi.core.vo.GroupUnread
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.Sender
 import java.io.File
@@ -30,7 +31,7 @@ import org.junit.runner.RunWith
 private const val NAME = "schema-migration-test"
 private const val PK = "76518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
 private const val CHAT_ID = "10C00EB250C3233E343E2AEBA07115A5C28920E9C8D29492F6D00B29049EDC7E"
-private const val LATEST = 7
+private const val LATEST = 8
 
 /**
  * The migrations on SQLite, without a device: a database of an older version is built from the schema Room
@@ -59,7 +60,12 @@ class SchemaMigrationTest {
             val entities = schema.getJSONArray("entities")
             for (i in 0 until entities.length()) {
                 val entity = entities.getJSONObject(i)
-                db.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", entity.getString("tableName")))
+                val table = entity.getString("tableName")
+                db.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", table))
+                val indices = entity.optJSONArray("indices") ?: continue
+                for (j in 0 until indices.length()) {
+                    db.execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", table))
+                }
             }
             val setup = schema.getJSONArray("setupQueries")
             for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
@@ -108,7 +114,7 @@ class SchemaMigrationTest {
     }
 
     @Test
-    fun `version 6 opens as version 7 with the contact kept and empty group tables that work`() {
+    fun `version 6 opens as the latest version with the contact kept and empty group tables that work`() {
         createFromExportedSchema(
             6,
             ContentValues().apply {
@@ -129,7 +135,7 @@ class SchemaMigrationTest {
 
         val room = openWithMigrations()
         try {
-            assertEquals(7, room.openHelper.writableDatabase.version)
+            assertEquals(LATEST, room.openHelper.writableDatabase.version)
             val contact = checkNotNull(runBlocking { room.contactDao().load(PK).first() })
             assertEquals("robinli", contact.name)
             assertEquals("a draft", contact.draftMessage)
@@ -152,6 +158,83 @@ class SchemaMigrationTest {
         } finally {
             room.close()
         }
+    }
+
+    @Test
+    fun `version 7 opens as version 8 with its groups kept, not muted, and their messages unread`() {
+        createFromExportedSchema(7, ContentValues().apply { put("public_key", PK) }.withContactDefaults())
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.insertOrThrow(
+                "group_chats",
+                null,
+                ContentValues().apply {
+                    put("chat_id", CHAT_ID)
+                    put("name", "Birds")
+                    put("topic", "Tweets")
+                    put("privacy", 1)
+                    put("voice", 0)
+                    put("topic_locked", 1)
+                    put("peer_limit", 100)
+                    put("has_password", 1)
+                    put("self_public_key", PK)
+                    put("self_name", "robin")
+                    put("self_role", 0)
+                    put("membership", 0)
+                    put("connection", 2)
+                },
+            )
+            for (text in listOf("one", "two")) {
+                db.insertOrThrow(
+                    "group_messages",
+                    null,
+                    ContentValues().apply {
+                        put("chat_id", CHAT_ID)
+                        put("sender", Sender.Received.ordinal)
+                        put("peer_public_key", PK)
+                        put("peer_name", "ada")
+                        put("is_private", 0)
+                        put("type", 0)
+                        put("message", text)
+                        put("message_id", 1)
+                        put("timestamp", 1L)
+                    },
+                )
+            }
+        }
+
+        val room = openWithMigrations()
+        try {
+            assertEquals(8, room.openHelper.writableDatabase.version)
+            val group = checkNotNull(room.groupDao().get(CHAT_ID))
+            assertEquals("Birds" to "Tweets", group.name to group.topic)
+            assertEquals(true, group.hasPassword)
+            assertEquals(false, group.muted)
+            assertEquals(0L, group.lastReadId)
+            assertEquals(
+                listOf(GroupUnread(CHAT_ID, 2)),
+                runBlocking { room.groupMessageDao().loadUnread().first() },
+            )
+
+            room.groupDao().setMuted(CHAT_ID, true)
+            room.groupDao().markRead(CHAT_ID)
+            assertEquals(true, room.groupDao().get(CHAT_ID)?.muted)
+            assertEquals(emptyList(), runBlocking { room.groupMessageDao().loadUnread().first() })
+        } finally {
+            room.close()
+        }
+    }
+
+    // What a contact row of versions 5 to 7 needs besides its key.
+    private fun ContentValues.withContactDefaults() = apply {
+        put("name", "robinli")
+        put("status_message", "")
+        put("last_message", 0L)
+        put("status", 0)
+        put("connection_status", 0)
+        put("typing", 0)
+        put("avatar_uri", "")
+        put("has_unread_messages", 0)
+        put("draft_message", "")
     }
 
     @Test

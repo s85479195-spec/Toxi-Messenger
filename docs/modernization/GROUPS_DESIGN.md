@@ -52,11 +52,11 @@ auch für die Profilprüfung `testToxSave`).
   sein; Toxis Datenbank behält die Chat-IDs, öffentliche Gruppen lassen sich damit wieder betreten.
 - Der Profil-Export enthält damit auch die Gruppen (Schlüssel, Passwort der Gruppe, Adressen von Peers).
 
-### Toxi (Nachrichtendatenbank, mit SQLCipher verschlüsselt, Schema 7)
+### Toxi (Nachrichtendatenbank, mit SQLCipher verschlüsselt, Schema 8)
 
 | Tabelle | Inhalt | Schlüssel |
 |---|---|---|
-| `group_chats` | Chat-ID, Name, Topic, Privacy, Voice-State, Topic-Lock, Peer-Limit, „hat Passwort“ (nur ja/nein), eigener Gruppenschlüssel, eigener Name, eigene Rolle; Mitgliedschaft (`Member`/`Left`/`Missing`), Verbindung (`Disconnected`/`Connecting`/`Connected`), Grund der Trennung (Peer-Limit, falsches Passwort, Beitritt gescheitert, entfernt) | `chat_id` |
+| `group_chats` | Chat-ID, Name, Topic, Privacy, Voice-State, Topic-Lock, Peer-Limit, „hat Passwort“ (nur ja/nein), eigener Gruppenschlüssel, eigener Name, eigene Rolle; Mitgliedschaft (`Member`/`Left`/`Missing`), Verbindung (`Disconnected`/`Connecting`/`Connected`), Grund der Trennung (Peer-Limit, falsches Passwort, Beitritt gescheitert, entfernt); seit Schema 8 (D3) „stumm“ (`muted`) und die ID der zuletzt gelesenen Nachricht (`last_read_id`, nur auf diesem Gerät) | `chat_id` |
 | `group_peers` | Gruppenschlüssel des Peers, Name, Rolle, Status, ob er gerade da ist (`online`) | (`chat_id`, `public_key`), löscht mit der Gruppe |
 | `group_messages` | gesendet/empfangen, Peer (Autor bzw. Empfänger einer Privatnachricht) mit Namen zum Zeitpunkt der Nachricht, privat ja/nein, Typ (normal/Aktion), Text, Nachrichten-ID von toxcore, Zeit | `id`, löscht mit der Gruppe |
 | `group_invites` | Einladungen von Freunden: Schlüssel des Freundes, Einladungsdaten (unverändert, wie toxcore sie liefert), Gruppenname, Empfangszeit | `id`, eindeutig je (Freund, Daten) |
@@ -234,17 +234,18 @@ anbietet: Rolle, Mitgliedschaft, Verbindung, ob der Peer da ist), beide getestet
   Berechtigung, Freund nicht da …). Grenzen aus `tox.h`: Gruppenname 48 Byte, eigener Name 128, Passwort 32,
   Abschiedstext 128. Einladungen stehen in `group_invites`. Für `Missing`: öffentliche Gruppe → erneut beitreten,
   private → neue Einladung nötig. `ChatId.parse` prüft nur die Form (64 Hex-Ziffern); ob die Chat-ID ein gültiger
-  Schlüssel ist, weiß erst toxcore. Ein Passwort beim Anlegen braucht `tox_group_set_password` nach dem Anlegen;
-  der Aufruf fehlt in `ToxGroups` noch.
+  Schlüssel ist, weiß erst toxcore. Ein Passwort beim Anlegen braucht `tox_group_set_password` nach dem Anlegen:
+  seit D2 nimmt `createGroup` ein Passwort und setzt es als Gründer gleich danach; lehnt toxcore es ab, verlässt
+  Toxi die neue Gruppe wieder und meldet den Fehler (keine Gruppe ohne das gewünschte Passwort).
 - **D3 (Gruppenchat):** `messages`, `sendMessage`, `sendPrivateMessage`, `peers`, `setTopic`, `setSelfName`;
-  `@`-Erwähnungen nur lokal (Text gegen den eigenen Gruppennamen). Ungelesen, Stumm und Entwurf brauchen neue
-  Spalten (Migration 7 → 8); D1 legt sie nicht auf Vorrat an.
+  `@`-Erwähnungen nur lokal (Text gegen den eigenen Gruppennamen). Ungelesen und Stumm: Migration 7 → 8 (D3,
+  Spalten `muted` und `last_read_id`). Einen Entwurf je Gruppe gibt es nicht.
 - **D4 (Verwaltung), Domäne erledigt (BUILD_LOG §26):** `GroupManager.setRole`, `kick`, `setIgnored`/`ignored`,
   `setTopicLock`, `setVoice`, `setPrivacy`, `setPeerLimit`, `setPassword` (ändern/entfernen), `password`,
   `disconnect`, `reconnect`; jede prüft zuerst `GroupPermissions` gegen die Rollen, die toxcore gerade hat, Fehler
   kommen als `GroupFailure` (neu: `SameRole`, `BadPeerLimit`). Für die Oberfläche: `GroupCapabilities.of(gruppe)`
   und `GroupPeerCapabilities.of(gruppe, peer)` – sie zeigt nur, was dort erlaubt ist. Die Oberfläche selbst folgt
-  nach den Gruppenbildschirmen.
+  auf den Gruppenbildschirmen von D2/D3 (§10).
 - **D5 (lokaler Gruppenavatar):** eigene Spalte oder Datei, gekennzeichnet „nur auf diesem Gerät“.
 
 ## 9. Prüfung von D1
@@ -257,3 +258,45 @@ anderer Client als Gegenstelle, Profile mit Gruppen aus anderen toxcore-Versione
 D4 (Verwaltung): siehe BUILD_LOG §26 – Einheitentests mit dem Ersatz für toxcore, drei echte toxcore-Instanzen
 über `ToxWrapper` (was toxcore jeder Rolle erlaubt, Fehlercodes, was die anderen sehen) und drei Instanzen mit
 `GroupManager` und je einer Datenbank. Gleiche Grenzen wie oben.
+
+## 10. Oberfläche (D2/D3)
+
+Was die Oberfläche aus den Grenzen von NGC macht (BUILD_LOG §25):
+
+- **Liste:** Gruppen stehen zwischen den Kontakten, nach der letzten Nachricht; ohne Nachricht steht eine verbundene
+  Gruppe bei den Kontakten online, eine andere bei denen offline. Zweite Zeile: letzte Nachricht (privat als
+  „Privat: …“) oder Topic; solange die Gruppe nicht verbunden ist, davor der Zustand, wie toxcore ihn gemeldet hat
+  („Falsches Passwort“, „Gruppe nicht gefunden“ …). Einladungen von Freunden stehen über den Chats.
+- **Zustand statt Versprechen:** Senden geht nur im Zustand „verbunden“. Beim Verbinden meldet toxcore Erfolg, ohne
+  dass jemand die Nachricht bekommt; deshalb sperrt die Eingabe dann ebenso wie getrennt, und das ViewModel prüft
+  den Zustand vor dem Senden noch einmal. Scheitert das Senden, steht der Text wieder im Feld und eine Meldung sagt
+  den Grund; gespeichert und eingereiht wird nichts. Ist niemand sonst da, sagt ein Hinweis, dass die Nachricht
+  niemanden erreicht.
+- **Neu verbinden** ist `tox_group_join` auf die vorhandene Gruppe (`gc_rejoin_group`) über `GroupManager.reconnect`
+  aus D4, unter dem Namen, den toxcore für uns in der Gruppe hat, auf Wunsch mit neuem Passwort. Eine öffentliche Gruppe findet toxcore so im DHT wieder (mit zwei Instanzen geprüft). Eine private
+  Gruppe kann toxcore nur über gespeicherte Peers wieder erreichen (`saved_peers`, nur bestätigte Peers oder
+  solche, deren TCP-Relays ausgetauscht wurden). Nach einem abgelehnten Passwort war die Verbindung zum
+  Einladenden nie bestätigt; im Test mit zwei Instanzen kam das Neu-Verbinden in 90 s nicht zustande. Deshalb
+  bietet die Oberfläche bei einer privaten Gruppe nach falschem Passwort oder nach dem Entfernen kein
+  Neu-Verbinden an, sondern sagt: verlassen, dann eine neue Einladung mit dem richtigen Passwort annehmen (mit zwei
+  Instanzen geprüft). Eine Einladung zu einer Gruppe, die toxcore noch hat, verwirft toxcore (`group_not_added`);
+  eine verlassene entfernt es erst in der nächsten Iteration.
+- **Erklärt, nicht beschönigt:** öffentlich = jeder mit der Chat-ID kann es versuchen, die Gruppe steht im DHT (mit
+  Chat-ID und IP-Adressen der Mitglieder); privat = nur per Einladung eines Freundes; das Passwort prüfen die Apps
+  der anderen Mitglieder, es verschlüsselt nichts zusätzlich. Gruppennachrichten erreichen nur, wer beim Senden
+  verbunden ist.
+- **Privatnachrichten** sind auf beiden Seiten gekennzeichnet: Zeile über der Blase („Privat an Ada“ / „Ada, privat
+  an dich“) mit Personen-Symbol und Rahmen in der Hervorhebungsfarbe; in der Eingabe ein Streifen „Privat an …“ mit
+  dem Weg zurück an alle. Angeboten wird das Schreiben nur, wenn die eigene Rolle es erlaubt (`GroupPermissions`)
+  und der Peer gerade da ist.
+- **Mitgliederliste** nur lesend: Name, Rolle, da/nicht da. Keine Moderation (D4); auch Topic, Passwort, Privacy und
+  Voice-State werden nur angezeigt.
+- **Ungelesen:** empfangene Nachrichten mit einer ID über `last_read_id`. Solange der Chat sichtbar ist, rückt
+  `last_read_id` mit der neuesten Nachricht vor, nie zurück.
+- **Benachrichtigungen:** eigener Kanal „Gruppennachrichten“, je Gruppe eine (MessagingStyle mit Gruppenname); nicht
+  für die Gruppe, deren Chat gerade sichtbar ist, nie für eine stumme Gruppe; still bei „Beschäftigt“ wie bei
+  Kontakten; eine Privatnachricht steht als „Privat: …“ darin.
+- **`@`-Erwähnungen** des eigenen Gruppennamens (ohne Rücksicht auf Groß-/Kleinschreibung, nicht als Anfang eines
+  längeren Namens) werden nur auf diesem Gerät hervorgehoben und Bildschirmlesern als „Erwähnt dich“ gesagt.
+- **Einladen** zeigt nur Freunde, die gerade online sind; scheitert es, sagt eine Meldung das. **Verlassen** fragt
+  nach, mit optionalem Abschiedstext (höchstens 128 Byte).

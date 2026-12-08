@@ -31,6 +31,7 @@ import im.tox.tox4j.core.exceptions.ToxGroupKickPeerException
 import im.tox.tox4j.core.exceptions.ToxGroupLeaveException
 import im.tox.tox4j.core.exceptions.ToxGroupSendPrivateMessageException
 import im.tox.tox4j.core.exceptions.ToxGroupSetIgnoreException
+import im.tox.tox4j.core.exceptions.ToxGroupSetPasswordException
 import im.tox.tox4j.core.exceptions.ToxGroupSetRoleException
 import im.tox.tox4j.core.exceptions.ToxGroupStateQueryException
 import im.tox.tox4j.exceptions.ToxException
@@ -269,8 +270,26 @@ class ToxWrapper(
         null
     }
 
-    fun createGroup(privacy: GroupPrivacy, name: String, selfName: String): GroupState =
-        stateOfNew(tox.groupNew(privacy.toToxType(), name.toByteArray(), selfName.toByteArray()))
+    /**
+     * tox_group_new takes no password: the founder sets it right after. If toxcore does not take it, the new
+     * group is left again and the failure thrown, so that there is no group without the password asked for.
+     */
+    fun createGroup(privacy: GroupPrivacy, name: String, selfName: String, password: String?): GroupState {
+        val group = tox.groupNew(privacy.toToxType(), name.toByteArray(), selfName.toByteArray())
+        if (!password.isNullOrEmpty()) {
+            try {
+                tox.groupSetPassword(group, password.toByteArray())
+            } catch (e: ToxGroupSetPasswordException) {
+                try {
+                    tox.groupLeave(group, ByteArray(0))
+                } catch (_: ToxGroupLeaveException) {
+                    // tox.h: the group is left even if the parting message could not be sent.
+                }
+                throw e
+            }
+        }
+        return stateOfNew(group)
+    }
 
     fun joinGroup(chatId: ChatId, selfName: String, password: String?): GroupState {
         val existing = findGroup(chatId)

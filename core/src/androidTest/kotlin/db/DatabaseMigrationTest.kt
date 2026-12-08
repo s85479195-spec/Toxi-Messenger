@@ -27,6 +27,8 @@ import org.junit.runner.RunWith
 fun Boolean.toInt() = if (this) 1 else 0
 
 private const val TEST_DB = "migration-test"
+private const val CHAT_ID = "10C00EB250C3233E343E2AEBA07115A5C28920E9C8D29492F6D00B29049EDC7E"
+private const val PEER = "76518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
 
 @RunWith(AndroidJUnit4::class)
 class DatabaseMigrationTest {
@@ -345,6 +347,39 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    fun migrate_7_to_8() {
+        helper.createDatabase(TEST_DB, 7).use { db ->
+            db.execSQL(
+                "INSERT INTO group_chats (chat_id, name, topic, privacy, voice, topic_locked, peer_limit, " +
+                    "has_password, self_public_key, self_name, self_role, membership, connection, " +
+                    "disconnect_reason) VALUES ('$CHAT_ID', 'Birds', 'Tweets', 1, 0, 1, 100, 1, '$PEER', 'robin', " +
+                    "0, 0, 2, NULL)",
+            )
+            db.execSQL(
+                "INSERT INTO group_messages (chat_id, sender, peer_public_key, peer_name, is_private, type, " +
+                    "message, message_id, timestamp, id) VALUES ('$CHAT_ID', 1, '$PEER', 'ada', 0, 0, 'hi', 7, 1, 3)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(TEST_DB, 8, true, MIGRATION_7_8).use { db ->
+            db.query("SELECT name, topic, has_password, self_name, muted, last_read_id FROM group_chats").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("Birds", it.getString(0))
+                assertEquals("Tweets", it.getString(1))
+                assertEquals(1, it.getInt(2))
+                assertEquals("robin", it.getString(3))
+                // Not muted, and the message from before is unread: nobody has seen it.
+                assertEquals(0, it.getInt(4))
+                assertEquals(0L, it.getLong(5))
+            }
+            db.query("SELECT COUNT(*) FROM group_messages WHERE chat_id = '$CHAT_ID'").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(1, it.getInt(0))
+            }
+        }
+    }
+
+    @Test
     fun run_all_migrations() {
         helper.createDatabase(TEST_DB, 1).use { db ->
             with(contact) {
@@ -428,7 +463,7 @@ class DatabaseMigrationTest {
             }
         }
 
-        helper.runMigrationsAndValidate(TEST_DB, 7, true, *ALL_MIGRATIONS).use { db ->
+        helper.runMigrationsAndValidate(TEST_DB, 8, true, *ALL_MIGRATIONS).use { db ->
             db.query("SELECT * FROM contacts").let { cursor ->
                 assertEquals(cursor.columnCount, 13)
                 with(contact) {

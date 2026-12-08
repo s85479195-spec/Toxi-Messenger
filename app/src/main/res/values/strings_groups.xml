@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Toxi contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Group chats (toxcore's NGC groups). See docs/modernization/GROUPS_DESIGN.md. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="group">Group</string>
+    <string name="group_new">New group</string>
+    <string name="group_create">Create group</string>
+    <string name="group_create_summary">You found it and decide who may join</string>
+    <string name="group_join">Join</string>
+    <string name="group_join_by_id">Join group by chat ID</string>
+    <string name="group_join_summary">Public groups only; private ones need an invite</string>
+    <string name="group_info">Group info</string>
+    <!-- A group that has not synced yet has no name. %1$s is the start of its chat ID. -->
+    <string name="group_unnamed">Group %1$s</string>
+    <string name="group_muted">Muted</string>
+    <string name="group_mute">Mute notifications</string>
+    <string name="group_unmute">Unmute notifications</string>
+    <!-- The last message in the chat list, when it was private. %1$s is the message with its author. -->
+    <string name="group_line_private">Private: %1$s</string>
+    <plurals name="group_unread">
+        <item quantity="one">%d unread message</item>
+        <item quantity="other">%d unread messages</item>
+    </plurals>
+
+    <!-- Status as toxcore reports it -->
+    <string name="group_status_connected">Connected</string>
+    <string name="group_status_connecting">Connecting…</string>
+    <string name="group_status_disconnected">Not connected</string>
+    <string name="group_status_wrong_password">Wrong password</string>
+    <string name="group_status_full">Group is full</string>
+    <string name="group_status_not_found">Group not found</string>
+    <string name="group_status_kicked">Removed from the group</string>
+    <string name="group_status_left">You left</string>
+    <string name="group_status_missing">Not in this profile</string>
+
+    <!-- Invites -->
+    <string name="group_invites">Group invites</string>
+    <!-- %1$s is the friend's name. -->
+    <string name="group_invite_from">Invited by %1$s</string>
+    <string name="group_invite_unnamed">A group without a name yet</string>
+    <string name="group_invite_decline">Decline</string>
+    <!-- %1$s is the group's name. -->
+    <string name="group_invite_accept_title">Join %1$s?</string>
+    <!-- %1$s is the friend's name. -->
+    <string name="group_invite_accept_body">%1$s invited you. The other members see the name you choose here, and your key in this group.</string>
+    <string name="group_invite_password_hint">Only if the group has one. The invite does not say; the members\' apps check it.</string>
+    <!-- %1$s is the reason. -->
+    <string name="group_invite_failed">Could not join: %1$s</string>
+    <string name="group_invite_friends">Invite friends</string>
+    <string name="group_invite_body">An invite goes straight to a friend who is online now. For a private group it is the only way in.</string>
+    <string name="group_invite_none_online">None of your friends is online. An invite can only be sent to a friend who is online.</string>
+    <!-- %1$s is the friend's name. -->
+    <string name="group_invite_sent">Invite sent to %1$s</string>
+    <!-- %1$s is the friend's name, %2$s the reason. -->
+    <string name="group_invite_send_failed">Could not invite %1$s: %2$s</string>
+
+    <!-- Creating and joining -->
+    <string name="group_name">Group name</string>
+    <string name="group_name_hint">Everyone in the group sees it</string>
+    <string name="group_self_name">Your name in this group</string>
+    <string name="group_self_name_hint">Only for this group; others see it next to your messages</string>
+    <string name="group_self_name_empty">Enter a name</string>
+    <string name="group_privacy">Who can join</string>
+    <string name="group_privacy_private">Private</string>
+    <string name="group_privacy_private_summary">Only friends who get an invite from a member can join. The group is not announced in the Tox network.</string>
+    <string name="group_privacy_public">Public</string>
+    <string name="group_privacy_public_summary">Anyone who knows the chat ID can try to join. The group is announced in the Tox network (DHT): whoever stores or looks up its entry sees the chat ID and the IP addresses of members.</string>
+    <string name="group_password">Password</string>
+    <string name="group_password_optional">Password (optional)</string>
+    <string name="group_password_create_hint">The members\' apps ask for it before they let someone in. It adds no encryption: group messages are encrypted either way.</string>
+    <string name="group_password_join_hint">Only if the group has one. The members\' apps check it.</string>
+    <!-- %1$d is the limit in bytes. -->
+    <string name="group_password_too_long" tools:ignore="PluralsCandidate">At most %1$d bytes</string>
+    <string name="group_delivery_note">Group messages reach only the members who are connected when they are sent. Neither Tox nor Toxi keeps them for anyone who is not there.</string>
+    <!-- %1$s is the reason. -->
+    <string name="group_create_failed">The group was not created: %1$s</string>
+    <string name="group_join_explanation">Only a public group can be joined with its chat ID. Toxi then looks for it in the Tox network, which can take a while and fails if nobody in the group is online. A private group can only be joined with a friend\'s invite.</string>
+    <string name="group_chat_id">Chat ID</string>
+    <!-- %1$d is the number of characters. -->
+    <string name="group_chat_id_hint" tools:ignore="PluralsCandidate">%1$d characters, 0–9 and A–F</string>
+    <string name="group_chat_id_error_hex">A chat ID has only the characters 0–9 and A–F</string>
+    <!-- %1$d is the number of characters typed, %2$d the number needed. -->
+    <string name="group_chat_id_error_length" tools:ignore="PluralsCandidate">%1$d of %2$d characters</string>
+    <!-- %1$s is the reason. -->
+    <string name="group_join_failed">Could not join: %1$s</string>
+
+    <!-- Chat -->
+    <string name="group_alone">Only you are here</string>
+    <plurals name="group_others_here">
+        <item quantity="one">%d other member here</item>
+        <item quantity="other">%d other members here</item>
+    </plurals>
+    <string name="group_chat_empty_title">No messages yet</string>
+    <string name="group_chat_empty_body">Only the members who are connected when you send get your messages.</string>
+    <string name="group_banner_alone">Nobody else is here right now. What you send now reaches nobody: groups keep no messages for later.</string>
+    <string name="group_banner_connecting">Connecting to the group. You can send once Toxi is connected; nothing is kept to be sent later.</string>
+    <string name="group_banner_disconnected">Not connected to this group. Nothing can be sent or received.</string>
+    <string name="group_banner_wrong_password">The members\' apps did not accept the password.</string>
+    <string name="group_banner_wrong_password_private">The members\' apps did not accept the password. A private group cannot be looked up again: leave it in the group info, then accept a new invite with the right password.</string>
+    <string name="group_banner_full">The group is full: it has as many members as its founder allows.</string>
+    <string name="group_banner_not_found">The group was not found. A public group is found only while one of its members is online.</string>
+    <string name="group_banner_kicked_public">A moderator or the founder removed you from the group. As it is public, you can try to join again.</string>
+    <string name="group_banner_kicked_private">A moderator or the founder removed you from the group. To come back you need a new invite: leave the group in its info first, then accept the invite.</string>
+    <string name="group_banner_left">You left this group. Its messages stay on this device until you delete the chat.</string>
+    <string name="group_banner_missing">Your Tox profile no longer has this group, for example after restoring an older profile.</string>
+    <string name="group_reconnect">Connect again</string>
+    <string name="group_password_enter">Enter password</string>
+    <string name="group_password_retry_title">Group password</string>
+    <string name="group_password_retry_body">Toxi connects again with this password. The members\' apps check it.</string>
+    <string name="group_message_to_all">Message to the group</string>
+    <string name="group_private_message">Private message</string>
+    <!-- %1$s is the member's name. -->
+    <string name="group_private_to">Privately to %1$s</string>
+    <!-- %1$s is the member's name. -->
+    <string name="group_private_from">%1$s, privately to you</string>
+    <string name="group_write_to_all">Write to the whole group</string>
+    <!-- %1$s is the member's name. -->
+    <string name="group_reply_privately">Reply privately to %1$s</string>
+    <string name="group_mentions_you">Mentions you</string>
+    <string name="group_member_unnamed">Unnamed member</string>
+    <string name="group_delete_message_local">Only on this device</string>
+    <!-- %1$s is the start of the message. -->
+    <string name="group_delete_message_confirm">Delete \"%1$s\" on this device? The other members keep their copy.</string>
+    <!-- %1$s is the reason. -->
+    <string name="group_send_failed">Not sent: %1$s</string>
+    <string name="group_send_block_left">You left this group.</string>
+    <string name="group_send_block_missing">Your profile does not have this group.</string>
+    <string name="group_send_block_not_connected">Not connected to the group: messages cannot be sent now.</string>
+    <string name="group_send_block_connecting">Still connecting: messages can be sent once the group is reached.</string>
+    <string name="group_send_block_observer">You are an observer in this group: you can read, but not write.</string>
+    <string name="group_send_block_moderators">Only moderators and the founder can write to the whole group now.</string>
+    <string name="group_send_block_founder">Only the founder can write to the whole group now.</string>
+    <!-- %1$s is the member's name. -->
+    <string name="group_send_block_peer_not_here">%1$s is not in the group right now.</string>
+
+    <!-- Info -->
+    <string name="group_chat_id_public">Anyone with this chat ID can try to join.</string>
+    <string name="group_chat_id_private">The chat ID alone is not enough to join a private group: it takes an invite.</string>
+    <string name="group_about">About the group</string>
+    <string name="group_has_password">Protected with a password</string>
+    <string name="group_no_password">No password</string>
+    <string name="group_password_summary">A password is checked by the members\' apps when someone joins. It adds no encryption.</string>
+    <string name="group_voice">Who can write to the whole group</string>
+    <string name="group_voice_all">Everyone except observers</string>
+    <string name="group_voice_moderators">Moderators and the founder</string>
+    <string name="group_voice_founder">Only the founder</string>
+    <string name="group_you">You</string>
+    <string name="group_your_role">Your role</string>
+    <string name="group_self_name_body">The other members see the new name. Your name in other groups and your profile name stay as they are.</string>
+    <string name="group_save">Save</string>
+    <string name="group_self_name_not_sent">The new name is kept, but the group could not be told now. It learns it when you are connected.</string>
+    <!-- %1$s is the reason. -->
+    <string name="group_self_name_failed">The name was not changed: %1$s</string>
+    <string name="group_mute_notifications">Mute notifications</string>
+    <string name="group_mute_summary">Only on this device. Nobody in the group learns of it.</string>
+    <plurals name="group_members_here">
+        <item quantity="one">Members · %d here</item>
+        <item quantity="other">Members · %d here</item>
+    </plurals>
+    <!-- %1$s is the user's name in the group. -->
+    <string name="group_member_you">%1$s (you)</string>
+    <string name="group_member_here">here</string>
+    <string name="group_member_away">not here</string>
+    <!-- %1$s is the member's name. -->
+    <string name="group_write_privately">Write privately to %1$s</string>
+    <string name="group_members_note">Toxi lists the members it has seen since the app started. Roles can only be viewed here.</string>
+    <string name="group_role_founder">Founder</string>
+    <string name="group_role_moderator">Moderator</string>
+    <string name="group_role_user">Member</string>
+    <string name="group_role_observer">Observer</string>
+    <string name="group_leave">Leave group</string>
+    <!-- %1$s is the group's name. -->
+    <string name="group_leave_title">Leave %1$s?</string>
+    <string name="group_leave_body">Toxi leaves the group for good: your key and role in it are deleted. The messages stay on this device until you delete the chat. To come back you need the chat ID (public group) or a new invite.</string>
+    <string name="group_part_message">Parting message (optional)</string>
+    <string name="group_part_message_hint">The members who are there see it</string>
+    <!-- %1$s is the group's name. -->
+    <string name="group_left">You left %1$s</string>
+    <!-- %1$s is the reason. -->
+    <string name="group_leave_failed">Could not leave the group: %1$s</string>
+    <string name="group_delete_chat">Delete chat</string>
+    <string name="group_delete_chat_title">Delete chat?</string>
+    <!-- %1$s is the group's name. -->
+    <string name="group_delete_chat_body">The chat of %1$s and all its messages are deleted from this device.</string>
+    <!-- %1$s is the reason. -->
+    <string name="group_delete_failed">Could not delete the chat: %1$s</string>
+
+    <!-- Failures, from toxcore's error codes -->
+    <string name="group_failure_not_member">Toxi is not in this group any more.</string>
+    <string name="group_failure_peer_not_there">This member is not in the group right now.</string>
+    <string name="group_failure_friend_not_found">This contact is not a Tox friend.</string>
+    <string name="group_failure_too_long">The text is too long for Tox.</string>
+    <string name="group_failure_empty">Tox did not take the text: it is empty or not valid.</string>
+    <string name="group_failure_no_permission">Your role in the group does not allow this.</string>
+    <string name="group_failure_disconnected">Not connected to the group.</string>
+    <string name="group_failure_send_failed">Tox could not send it. An invite needs the friend to be online.</string>
+    <string name="group_failure_bad_password">Tox did not take the password. It may have at most 32 bytes.</string>
+    <string name="group_failure_bad_invite">The invite is not valid.</string>
+    <string name="group_failure_bad_chat_id">That is not a valid chat ID.</string>
+    <string name="group_failure_no_such_invite">The invite is gone.</string>
+    <string name="group_failure_same_role">The member has this role already.</string>
+    <string name="group_failure_bad_peer_limit">Tox does not take this member limit.</string>
+    <string name="group_failure_failed">Tox could not do this now.</string>
+
+    <!-- Notifications -->
+    <string name="group_notification_channel">Group messages</string>
+    <string name="group_notification_channel_description">Messages in group chats that are not muted</string>
+    <!-- %1$s is the message. -->
+    <string name="group_notification_private">Privately: %1$s</string>
+</resources>

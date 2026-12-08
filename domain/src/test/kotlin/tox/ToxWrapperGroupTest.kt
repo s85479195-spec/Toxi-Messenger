@@ -5,9 +5,11 @@ package im.toxi.domain.tox
 
 import im.tox.tox4j.core.exceptions.ToxGroupJoinException
 import im.tox.tox4j.core.exceptions.ToxGroupSendPrivateMessageException
+import im.tox.tox4j.core.exceptions.ToxGroupSetPasswordException
 import im.tox.tox4j.core.exceptions.ToxGroupStateQueryException
 import im.toxi.core.vo.ChatId
 import im.toxi.core.vo.ConnectionStatus
+import im.toxi.core.vo.GroupDisconnectReason
 import im.toxi.core.vo.GroupPrivacy
 import im.toxi.core.vo.GroupRole
 import im.toxi.core.vo.MessageType
@@ -43,6 +45,7 @@ class ToxWrapperGroupTest {
         val privateMessages = mutableListOf<Message>()
         val topics = mutableListOf<Pair<Int, String>>()
         val peerNames = mutableListOf<Triple<Int, Int, String>>()
+        val joinFailures = mutableListOf<Pair<Int, GroupDisconnectReason>>()
 
         init {
             events.friendRequestHandler = { pk, _ -> requests.add(pk) }
@@ -58,6 +61,7 @@ class ToxWrapperGroupTest {
             }
             events.groupTopicHandler = { group, topic -> topics.add(group to topic) }
             events.groupPeerNameHandler = { group, peer, name -> peerNames.add(Triple(group, peer, name)) }
+            events.groupJoinFailHandler = { group, reason -> joinFailures.add(group to reason) }
         }
 
         val tox = ToxWrapper(events, ToxAvEventListener(), options(null))
@@ -105,7 +109,7 @@ class ToxWrapperGroupTest {
     /** Alice founds a private group, invites Bob, Bob accepts and both see each other. */
     private fun privateGroupWithBob(): Pair<GroupState, GroupState> {
         befriend()
-        val created = alice.tox.createGroup(GroupPrivacy.Private, "Toxi test", "Alice")
+        val created = alice.tox.createGroup(GroupPrivacy.Private, "Toxi test", "Alice", null)
         alice.tox.inviteToGroup(created.chatId, bob.publicKey)
         iterateUntil("Bob to get the invite") { bob.invites.isNotEmpty() }
         val (from, data, name) = bob.invites.single()
@@ -121,7 +125,7 @@ class ToxWrapperGroupTest {
 
     @Test
     fun `a new group has us as founder and the state we gave it`() {
-        val group = alice.tox.createGroup(GroupPrivacy.Public, "Öffentlich", "Alice")
+        val group = alice.tox.createGroup(GroupPrivacy.Public, "Öffentlich", "Alice", null)
 
         assertEquals("Öffentlich", group.name)
         assertEquals(GroupPrivacy.Public, group.privacy)
@@ -133,6 +137,45 @@ class ToxWrapperGroupTest {
         assertEquals(group.chatId, alice.tox.groupChatId(group.number))
         assertEquals(listOf(group), alice.tox.getGroups())
         assertNull(alice.tox.groupState(group.number + 1))
+    }
+
+    @Test
+    fun `a password set at creation is checked by the founder's client when a friend accepts an invite`() {
+        befriend()
+        val created = alice.tox.createGroup(GroupPrivacy.Private, "Mit Passwort", "Alice", "geheim")
+        assertTrue(created.hasPassword)
+        assertEquals(GroupRole.Founder, created.selfRole)
+
+        // The wrong password: Alice's client turns Bob away.
+        alice.tox.inviteToGroup(created.chatId, bob.publicKey)
+        iterateUntil("Bob to get the invite") { bob.invites.isNotEmpty() }
+        val (from, data, _) = bob.invites.removeAt(0)
+        val refused = bob.tox.acceptGroupInvite(PublicKey(from), data, "Bob", "falsch")
+        iterateUntil("Bob's join to fail") { bob.joinFailures.isNotEmpty() }
+        assertEquals(refused.number to GroupDisconnectReason.InvalidPassword, bob.joinFailures.single())
+        assertTrue(bob.selfJoins.isEmpty())
+        bob.tox.leaveGroup(created.chatId, "")
+        bob.tox.iterate()
+
+        // The right one: Bob gets in, and the group says it has a password.
+        alice.tox.inviteToGroup(created.chatId, bob.publicKey)
+        iterateUntil("Bob to get the second invite") { bob.invites.isNotEmpty() }
+        val (again, data2, _) = bob.invites.single()
+        val accepted = bob.tox.acceptGroupInvite(PublicKey(again), data2, "Bob", "geheim")
+        iterateUntil("Bob to sync") { bob.selfJoins.isNotEmpty() }
+        assertTrue(bob.tox.groupState(accepted.number)!!.hasPassword)
+    }
+
+    @Test
+    fun `a password toxcore does not take leaves no new group behind`() {
+        val refused = assertFailsWith<ToxGroupSetPasswordException> {
+            alice.tox.createGroup(GroupPrivacy.Public, "Zu lang", "Alice", "x".repeat(33))
+        }
+        assertEquals(ToxGroupSetPasswordException.Code.TOO_LONG, refused.code)
+        alice.tox.iterate()
+        assertEquals(emptyList(), alice.tox.getGroups())
+
+        assertTrue(alice.tox.createGroup(GroupPrivacy.Public, "Genau 32", "Alice", "x".repeat(32)).hasPassword)
     }
 
     @Test
@@ -197,8 +240,8 @@ class ToxWrapperGroupTest {
     fun `joining or accepting a group toxcore has gives its number and makes no second group`() {
         befriend()
         // Bob's own group takes number 0, so that the group he accepts has another one.
-        val own = bob.tox.createGroup(GroupPrivacy.Private, "Bobs", "Bob")
-        val created = alice.tox.createGroup(GroupPrivacy.Private, "Toxi test", "Alice")
+        val own = bob.tox.createGroup(GroupPrivacy.Private, "Bobs", "Bob", null)
+        val created = alice.tox.createGroup(GroupPrivacy.Private, "Toxi test", "Alice", null)
         alice.tox.inviteToGroup(created.chatId, bob.publicKey)
         iterateUntil("Bob to get the invite") { bob.invites.isNotEmpty() }
         val (from, data, _) = bob.invites.single()
@@ -218,7 +261,7 @@ class ToxWrapperGroupTest {
 
     @Test
     fun `the profile keeps a group with its chat ID, keys and state, and loses it once left`() {
-        val created = alice.tox.createGroup(GroupPrivacy.Private, "Toxi test", "Alice")
+        val created = alice.tox.createGroup(GroupPrivacy.Private, "Toxi test", "Alice", null)
         alice.tox.setGroupTopic(created.chatId, "Thema")
 
         val reloaded = ToxWrapper(ToxEventListener(), ToxAvEventListener(), options(alice.tox.getSaveData()))
@@ -249,7 +292,7 @@ class ToxWrapperGroupTest {
     fun `a join that never synced can be left, and is not in the profile`() {
         // A chat ID is the group's signing key: toxcore refuses one that is not a valid key (INIT). Alice's group
         // is private, and nothing is iterated, so Bob does not reach it.
-        val chatId = alice.tox.createGroup(GroupPrivacy.Private, "Toxi test", "Alice").chatId
+        val chatId = alice.tox.createGroup(GroupPrivacy.Private, "Toxi test", "Alice", null).chatId
         val joined = bob.tox.joinGroup(chatId, "Bob", "geheim")
         assertEquals(chatId, joined.chatId)
         assertEquals("", joined.name)

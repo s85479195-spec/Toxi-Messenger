@@ -1721,6 +1721,147 @@ Danach auf `main`, KSP-Caches gelöscht: `./gradlew --max-workers=2 build assemb
 Für weitere Zweige gilt ab jetzt: `build assembleDebugAndroidTest`, damit fehlende Bindungen der Testkomponente vor dem
 Zusammenführen auffallen.
 
+## 25. D2/D3: Gruppen-Oberfläche und Gruppenchat
+
+**Zur Nummer.** D2/D3 entstand parallel zu D4 (Verwaltung, §26 in `main`). D2/D3 bringt Migration 7 → 8 mit;
+D4 hat keine. Die Aufrufe von D4 (Rollen, Kick, Passwort ändern, Trennen …) nutzt diese Oberfläche nicht: es gibt
+**keine Moderation** in D2/D3. `failureRes` in `ui/group/GroupFailures.kt` deckt die `GroupFailure`-Werte dieses
+Stands ab; `SameRole` und `BadPeerLimit` aus D4 fehlen dort und müssen beim Zusammenführen ergänzt werden (der
+`when` ist erschöpfend, der Build sagt es).
+
+**Was.** Die Oberfläche für NGC-Gruppen auf dem `GroupManager` von D1, ohne neue Abhängigkeit, nur über die
+öffentliche API von toxcore. Entwurf und Begründungen: `GROUPS_DESIGN.md` §10.
+- **Datenbank v8** (core): `group_chats` bekommt `muted` und `last_read_id`. Ungelesen = empfangene Nachrichten mit
+  größerer ID, per Abfrage gezählt; `markRead` setzt nie zurück. Eine Abfrage liefert die neueste Nachricht je
+  Gruppe für die Liste. Migration 7 → 8 (Spalten mit Standardwerten), Schema 8 exportiert und in `REUSE.toml`.
+- **Passwort beim Anlegen** (domain): `createGroup(…, password)` setzt es als Gründer gleich nach `tox_group_new`
+  (`tox_group_set_password`); nimmt toxcore es nicht, verlässt Toxi die neue Gruppe wieder und meldet den Fehler.
+- **Startbildschirm:** Gruppen stehen zwischen den Kontakten (Name mit Gruppenzeichen, letzte Nachricht oder Topic,
+  Zustand wie von toxcore gemeldet, stumm, Ungelesen); lange drücken → Infos, stumm schalten. Einladungen von
+  Freunden stehen über den Chats: annehmen (eigener Name, optional Passwort) oder ablehnen (nur hier vergessen: NGC
+  schickt keine Antwort). Neue Gruppe über die Kopfzeile, den leeren Zustand und das Menü.
+- **Anlegen / Beitreten:** Name, eigener Name, privat/öffentlich, optionales Passwort; Beitreten per Chat-ID
+  (64 Hex-Zeichen, beim Tippen gezählt, Leerzeichen entfernt, falsche Zeichen benannt). Beide Formulare erklären:
+  öffentlich = jeder mit der Chat-ID kann es versuchen, die Gruppe steht im DHT (mit Chat-ID und IP-Adressen);
+  privat = nur per Einladung eines Freundes; das Passwort prüfen die Apps der Mitglieder, es verschlüsselt nichts
+  zusätzlich; Nachrichten erreichen nur, wer beim Senden verbunden ist.
+- **Gruppenchat:** Nachrichten und Aktionen (lange auf Senden drücken), geteilt an der Grenze von toxcore
+  (`MessageSplit` über den `GroupManager`). Privatnachrichten auf beiden Seiten gekennzeichnet (Zeile über der
+  Blase, Rahmen, Streifen in der Eingabe mit dem Weg zurück an alle); „Privat antworten“ nur bei empfangenen
+  Nachrichten, wenn die Rolle es erlaubt. `@Name` des eigenen Gruppennamens wird nur lokal hervorgehoben und
+  Bildschirmlesern als „Erwähnt dich“ gesagt. Kopieren, auf diesem Gerät löschen (mit Rückfrage).
+- **Ehrlich getrennt:** Senden geht nur im Zustand „verbunden“. Beim Verbinden meldet toxcore Erfolg, obwohl niemand
+  etwas bekommt; deshalb sperrt die Eingabe dann ebenso, mit Grund, und das ViewModel prüft vor dem Senden noch
+  einmal. Scheitert das Senden, steht der Text wieder im Feld und eine Meldung sagt den Grund; nichts wird
+  eingereiht. Das Banner sagt, was toxcore gemeldet hat (getrennt, falsches Passwort, voll, nicht gefunden,
+  entfernt, verlassen, fehlt im Profil) und bietet nur an, was gehen kann (siehe Entscheidungen). Allein in der
+  Gruppe: Hinweis, dass die Nachricht niemanden erreicht, mit dem Weg zu den Einladungen.
+- **Gruppeninfo:** Chat-ID (kopieren, teilen), Privacy, Passwort ja/nein und Voice-State nur lesend, eigener Name
+  (ändern), Rolle, stumm; Mitglieder mit Rolle und da/nicht da, nur lesend. Wer da ist, kann privat angeschrieben
+  werden, wenn die eigene Rolle es erlaubt. Einladen zeigt nur Freunde, die online sind; scheitert es, sagt eine
+  Meldung das. Verlassen fragt nach (optionaler Abschiedstext, höchstens 128 Byte); ein verlassener Chat lässt sich
+  löschen.
+- **Benachrichtigungen:** eigener Kanal „Gruppennachrichten“; `GroupManager.onReceived` meldet jede gespeicherte
+  empfangene Nachricht an `GroupNotifier` (in `ToxStarter` verbunden). Nie für eine stumme Gruppe, nicht für die
+  Gruppe, deren Chat sichtbar ist, still bei „Beschäftigt“; eine Privatnachricht steht als „Privat: …“ darin.
+- **Verdrahtung:** drei ViewModels in `ViewModelModule` (das Test-Component von `IntegrationTest` bindet es mit ein;
+  neue Schnittstellen-Bindungen gibt es nicht), vier Ziele im Navigationsgraphen. Texte englisch in
+  `values/strings_groups.xml`, deutsch in `values-de/`.
+
+**Entscheidungen.**
+- **Kein Neu-Verbinden, wo es nicht gehen kann.** Neu verbinden ist `tox_group_join` auf die vorhandene Gruppe
+  (`gc_rejoin_group`), auf Wunsch mit neuem Passwort. Für eine öffentliche Gruppe funktioniert das (DHT, Test mit
+  zwei Instanzen). Eine private Gruppe erreicht toxcore nur über gespeicherte Peers; nach einem abgelehnten Passwort
+  kam der Versuch im Test in 90 s nicht zustande. Die Oberfläche bietet ihn dort deshalb nicht an und sagt:
+  verlassen, dann eine neue Einladung mit dem richtigen Passwort annehmen (so im Test geprüft). Dasselbe gilt für
+  „voll“ und „nicht gefunden“ bei privaten Gruppen (kein Knopf) und für das Entfernen: toxcore behält die Gruppe
+  nach einem Kick und verwirft Einladungen zu ihr, bis sie verlassen ist; das Banner sagt das und führt zu den
+  Gruppeninfos. Bei „nicht verbunden“ ohne gemeldeten Grund bleibt „Neu verbinden“ für beide (war die Gruppe
+  schon einmal verbunden, hat toxcore gespeicherte Peers; für private Gruppen nicht mit zwei Instanzen geprüft).
+- **Eine Einladung, die ankommt, solange toxcore die verlassene Gruppe noch hat, verwirft toxcore**
+  (`group_not_added`; entfernt wird sie in der nächsten Iteration). Im Test wartet der Ablauf darauf; ein Mensch
+  braucht länger, um neu einladen zu lassen.
+- **Senden der Reihe nach:** zwei schnelle Sends konnten sich überholen (jeder liest erst den Zustand); ein fairer
+  Mutex im ViewModel hält die Reihenfolge.
+- **Keine Moderation, keine Topic-Bearbeitung** in D2/D3: das gehört zu D4 (Rolle, Topic-Lock).
+- **Kein Entwurf je Gruppe** (nicht verlangt; keine Spalte dafür).
+
+**Tests (neu):**
+- app (Robolectric, Oberfläche): `GroupModelTest` (11: Zustand wie von toxcore gemeldet, Senden nur verbunden und nach den
+  Rollenregeln von toxcore, Zeile mit letzter Nachricht oder Topic, Ungelesen und stumm, Einordnung zwischen den
+  Kontakten, Erwähnung nur als ganzes Wort nach `@`, Tageszeilen, Reihenfolge der Mitglieder, nur Freunde online
+  einladbar, Chat-ID beim Tippen geprüft),
+  `GroupScreensTest` (21: Anlegen und Beitreten mit Prüfung und Erklärungen, Chat mit Privat-Kennzeichnung,
+  Erwähnung für Bildschirmleser, Senden und Aktion, gesperrte Eingabe mit Grund, Banner je Zustand und Privacy –
+  privat „voll“ ohne Knopf –, „Privat antworten“ nur wo erlaubt, Löschen mit Rückfrage, Gruppeninfo mit
+  Mitgliedern nur lesend und ohne Moderationswörter, Einladen nur online, Verlassen mit Rückfrage, Umbenennen,
+  stumm; hell und dunkel mit Bildern), `GroupViewModelsTest` (9, echtes toxcore in einer Instanz: Anlegen mit
+  Privacy und Passwort, abgelehntes Passwort → keine Gruppe und ein Grund, Beitreten nur mit gültiger Chat-ID,
+  Nachricht und Aktion nacheinander gesendet und gespeichert, beim Verbinden wird nichts gesendet und der Text kommt
+  zurück, Privatnachricht an ein Mitglied, das nicht da ist, scheitert sichtbar, gelesen beim Anzeigen,
+  Benachrichtigung nur, wenn nicht stumm und nicht sichtbar, Info: stumm, umbenennen, verlassen, löschen),
+  `HomeScreenTest` (+5, jetzt 26: Gruppen zwischen den Kontakten mit Zustand, lange drücken → Infos und
+  stumm, Einladung annehmen mit Name und optionalem Passwort oder ablehnen, Anlegen und Beitreten über die
+  Kopfzeile und den leeren Zustand).
+- app (Robolectric, **zwei echte toxcore-Instanzen** über 127.0.0.1, je mit `Tox`, `GroupManager`, Datenbank und
+  den ViewModels der App): `GroupFlowTest` (2). Privat: Gruppe mit Passwort anlegen, Freund einladen, Annehmen mit
+  falschem Passwort → „falsches Passwort“, verlassen, neue Einladung, Annehmen mit dem richtigen → verbunden,
+  Erwähnung hervorgehoben, Benachrichtigung mit Gruppenname, private Antwort auf beiden Seiten gekennzeichnet.
+  Öffentlich: Beitreten per Chat-ID mit falschem Passwort → „falsches Passwort“, neu verbinden mit dem richtigen →
+  verbunden.
+- app (Daten): `GroupManagerTest` (+2: Meldung jeder gespeicherten empfangenen Nachricht; Passwort beim Anlegen geht
+  an toxcore, bei Ablehnung bleibt keine Gruppe), `GroupDaoTest` (+1: Ungelesen ab der zuletzt gesehenen, neueste
+  Nachricht je Gruppe), `SchemaMigrationTest` (+1: Version 7 öffnet als 8 mit Gruppen, nicht stumm, Nachrichten
+  ungelesen; Version 6 öffnet jetzt als die neueste).
+- domain (JVM, zwei echte Instanzen): `ToxWrapperGroupTest` (+2, jetzt 8: ein beim Anlegen gesetztes Passwort prüft
+  der Client des Gründers, wenn ein Freund die Einladung annimmt; ein Passwort, das toxcore nicht nimmt, lässt keine
+  neue Gruppe zurück).
+- Instrumentiert (core, `androidTest`): `DatabaseMigrationTest.migrate_7_to_8`, `EncryptedDatabaseTest` auf
+  Version 8 – **nur kompiliert**, nicht ausgeführt (kein Gerät, kein Emulator).
+
+Bilder (aus `app/build/outputs/screenshots`, Robolectric mit `NATIVE`-Grafik, verkleinert und zusammengesetzt):
+`docs/modernization/evidence/d2/` (`home-groups-and-invite.jpg`, `create-and-join.jpg`, `invite-and-leave.jpg`)
+und `docs/modernization/evidence/d3/` (`group-chat.jpg`, `group-chat-not-connected.jpg`,
+`group-info-members.jpg`). Es sind Darstellungen unter Robolectric, keine Bilder von einem Gerät.
+
+| Schritt (Stand dieses Abschnitts) | Ergebnis |
+|---|---|
+| `./gradlew build assembleDebugAndroidTest` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`), Stand `3c5c785f` | **gebaut + getestet**: BUILD SUCCESSFUL (13 min 42 s); 881 Unit-Tests (app 671, core 89, domain 121), 0 übersprungen, 0 fehlgeschlagen. Neu in D2/D3: 54 (app 52, domain 2). core und domain meldete Gradle als aktuell (gleiche Eingaben); ihre Ergebnisse stammen aus Läufen auf demselben Stand |
+| Danach (nur Texte und Lint-Hinweise geändert) | `:app:lintDebug` und die Gruppen- und Startbildschirm-Tests erneut: 69 Tests, 0 fehlgeschlagen |
+| Laufzeit der Tests auf echtem toxcore | `GroupFlowTest` 25 s (2 Tests), `GroupViewModelsTest` 9 s (9), `ToxWrapperGroupTest` 40 s (8) |
+| Instrumentierte Tests | **nur kompiliert** (`assembleDebugAndroidTest`) |
+| Lint | app 0 Fehler, 13 Warnungen (alle älter, keine in einer Datei von D2/D3; vier neue zu Gruppentexten wurden behoben), domain 1 Warnung (alt), core und tox4j keine |
+| ktlint | sauber |
+| `reuse lint` | konform (1067 Dateien mit Urheber- und Lizenzangabe) |
+| Neue Abhängigkeiten | keine |
+
+**Befunde aus den vollen Läufen vor dem grünen:**
+- `GroupViewModelsTest` (Senden) lief einmal in eine Zeitüberschreitung. Ursache ist ein Wettlauf aus D1: `Tox`
+  ruft `groupListHandler` aus einer Koroutine auf, nachdem `start()` schon zurückgekehrt ist; der Abgleich im
+  `GroupManager` setzt dann gespeicherte Gruppen auf „nicht verbunden“ bzw. `Missing`. Eine Gruppe, die in
+  derselben Millisekunde angelegt wird, kann davon erfasst werden. Die Tests warten jetzt, bis Tox seine Gruppen
+  gemeldet hat. In der App braucht ein Mensch länger als diese Spanne; **behoben ist der Wettlauf im D1-Code nicht**.
+  Der fair geordnete Mutex beim Senden (siehe Entscheidungen) entstand bei dieser Suche und bleibt, weil die
+  Reihenfolge sonst nicht gesichert ist.
+- `FriendWakerTest` (T5, nicht von D2/D3 berührt) scheiterte einmal an der Reihenfolge; in zwei weiteren Läufen und
+  im grünen vollen Lauf bestand er. Als gelegentlich wackelnder Test notiert, nicht untersucht.
+
+**Grenzen / nicht verifiziert:**
+- **Kein Lauf auf Gerät oder Emulator.** Oberfläche, Benachrichtigungen (Kanal, Stummschalten, „nicht während
+  sichtbar“) und Bildschirmleser-Texte sind nur unter Robolectric geprüft. Die Migration 7 → 8 ist auf SQLite unter
+  Robolectric geprüft, nicht auf SQLCipher auf einem Gerät.
+- **Kein anderer Client als Gegenstelle**; beide Seiten waren Toxi mit c-toxcore 0.2.25 auf demselben Rechner über
+  127.0.0.1, ohne DHT im Internet. Ob eine öffentliche Gruppe im echten DHT gefunden wird, ist nicht geprüft.
+- „Neu verbinden“ einer **privaten** Gruppe nach „nicht verbunden“ ohne Grund (z. B. nach einem Neustart) ist nicht
+  mit zwei Instanzen geprüft.
+- Scheitert beim Senden eines geteilten langen Textes erst ein späterer Teil, steht der ganze Text wieder im Feld,
+  obwohl frühere Teile angekommen sein können.
+- Keine Topic-Bearbeitung, keine Moderation, kein Entwurf je Gruppe (siehe oben).
+- Mitglieder kennt Toxi nur aus Events seit dem Start (D1); die Liste sagt das.
+- Beim Zusammenführen mit D4: `failureRes` braucht `SameRole` und `BadPeerLimit`; „Neu verbinden“ ruft hier
+  `GroupManager.join` mit der vorhandenen Chat-ID, D4 bringt dafür `reconnect`; das Passwort beim Anlegen sollte
+  auf `changeGroupPassword` von D4 umgestellt werden.
+
 ## 26. D4 (Domäne): Gruppenverwaltung nach Rolle
 
 **Zur Nummer.** §25 gehört zu den Gruppenbildschirmen, die parallel entstehen. D4 bringt keine Migration mit; die

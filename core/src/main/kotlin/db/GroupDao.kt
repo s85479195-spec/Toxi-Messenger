@@ -142,6 +142,17 @@ abstract class GroupDao {
     @Query("UPDATE group_chats SET self_role = :role WHERE chat_id = :chatId")
     abstract fun setSelfRole(chatId: String, role: GroupRole)
 
+    @Query("UPDATE group_chats SET muted = :muted WHERE chat_id = :chatId")
+    abstract fun setMuted(chatId: String, muted: Boolean)
+
+    /** Everything in the group until now counts as seen. */
+    @Query(
+        "UPDATE group_chats SET last_read_id = MAX(last_read_id, " +
+            "IFNULL((SELECT MAX(id) FROM group_messages WHERE group_messages.chat_id = :chatId), 0)) " +
+            "WHERE chat_id = :chatId",
+    )
+    abstract fun markRead(chatId: String)
+
     @Query("SELECT * FROM group_peers WHERE chat_id = :chatId")
     abstract fun loadPeers(chatId: String): Flow<List<GroupPeer>>
 
