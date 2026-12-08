@@ -3,8 +3,10 @@
 
 package im.toxi.app.wake
 
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Proxy
+import java.net.Socket
 import java.net.URI
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
@@ -50,6 +52,19 @@ class HttpsWakeTransportTest {
     private fun socks(): Pair<TunnelProxy, Proxy> {
         val tunnel = TunnelProxy(socks = true).closeLater()
         return tunnel to Proxy(Proxy.Type.SOCKS, InetSocketAddress.createUnresolved("127.0.0.1", tunnel.port))
+    }
+
+    /**
+     * A port that refuses connections and that nobody else can take while the test runs: bound, but not
+     * listening. A port that was closed would do neither: `build` runs the debug and release unit tests at the
+     * same time, and a server or proxy of the other one can get the port that was just given back.
+     */
+    private fun refusingPort(): Int {
+        val held = Socket().closeLater().apply {
+            reuseAddress = false
+            bind(InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
+        }
+        return held.localPort
     }
 
     /** Runs [call] and says how long it took, in seconds. */
@@ -144,11 +159,7 @@ class HttpsWakeTransportTest {
 
     @Test
     fun `nobody listening is a failure, not an exception`() {
-        val server = RecordingServer().closeLater()
-        val port = server.port
-        server.close()
-
-        assertIs<WakeResult.Failed>(post("https://localhost:$port/up"))
+        assertIs<WakeResult.Failed>(post("https://localhost:${refusingPort()}/up"))
     }
 
     @Test
@@ -317,8 +328,7 @@ class HttpsWakeTransportTest {
     @Test
     fun `a proxy that does not answer ends the call without reaching the server`() {
         val server = RecordingServer().closeLater()
-        val (tunnel, proxy) = socks()
-        tunnel.close()
+        val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress.createUnresolved("127.0.0.1", refusingPort()))
 
         assertIs<WakeResult.Failed>(post(server.url("/up"), proxy))
         assertEquals(emptyList(), server.requests)
