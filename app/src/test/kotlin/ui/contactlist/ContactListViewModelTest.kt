@@ -113,10 +113,12 @@ class ContactListViewModelTest {
         val chats = watch(vm.chats)
         fun row(key: String = ADA): ChatRow? = chats()?.find { it.publicKey == key }
 
+        // The last messages and the unread counts are two queries that are each read again on a change: what is
+        // waited for is the row once both have come.
         receive(ADA, "hi")
         receive(ADA, "anyone there?")
-        awaitUntil("two unread") { row()?.unread == 2 }
-        assertEquals(ChatLine.Message(own = false, kind = PreviewKind.Text, text = "anyone there?"), row()?.line)
+        val latest = ChatLine.Message(own = false, kind = PreviewKind.Text, text = "anyone there?")
+        awaitUntil("two unread and the last message") { row()?.unread == 2 && row()?.line == latest }
         assertEquals(0, row(BOB)?.unread)
 
         // The chat on the screen is read, and so is what arrives while it is.
@@ -130,8 +132,8 @@ class ContactListViewModelTest {
 
         // A file is described by its name; deleting it lowers the count again.
         val file = receive(ADA, "holiday.png", MessageType.FileTransfer)
-        awaitUntil("the file as preview") { row()?.unread == 1 }
-        assertEquals(ChatLine.Message(own = false, kind = PreviewKind.File, text = "holiday.png"), row()?.line)
+        val holiday = ChatLine.Message(own = false, kind = PreviewKind.File, text = "holiday.png")
+        awaitUntil("the file as preview") { row()?.unread == 1 && row()?.line == holiday }
         graph.messageRepository.deleteMessage(file)
         awaitUntil("the count to drop") { row()?.unread == 0 && (row()?.line as? ChatLine.Message)?.own == true }
     }
