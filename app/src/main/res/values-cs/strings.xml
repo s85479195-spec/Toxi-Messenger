@@ -32,7 +32,6 @@
     <string name="toxi_connected_with_tcp">Připojeno (TCP)</string>
     <string name="toxi_connected_with_udp">Připojeno (UDP)</string>
     <string name="export_tox_save">Export uložení Toxu</string>
-    <string name="tox_save_exported">Uložení Toxu exportováno</string>
     <string name="tox_id_share">Sdílet Tox ID</string>
     <string name="update">Aktualizovat</string>
     <string name="call_confirm">Opravdu chceš zavolat\?</string>

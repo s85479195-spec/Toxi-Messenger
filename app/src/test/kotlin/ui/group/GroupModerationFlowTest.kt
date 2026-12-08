@@ -95,7 +95,7 @@ class GroupModerationFlowTest {
                 graph.groupInviteRepository,
                 graph.tox,
             )
-            graph.startTox(wired(ToxEventListener()), udpEnabled = true, saveData = graph.saveManager.saves.last())
+            graph.startTox(wired(ToxEventListener()), udpEnabled = true, saveData = graph.savedProfile())
             graph.tox.isBootstrapNeeded = true
         }
 

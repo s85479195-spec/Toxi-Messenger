@@ -59,7 +59,6 @@
     <string name="toxi_connected_with_tcp">Ühendatud (TCP)</string>
     <string name="toxi_offline">ühendamata</string>
     <string name="info">Info</string>
-    <string name="tox_save_exported">Tox salvestada eksporditud</string>
     <string name="add">Lisama</string>
     <string name="accept">Nõus</string>
     <string name="friend_request_from">Sõbra taotlus alates %1$s</string>

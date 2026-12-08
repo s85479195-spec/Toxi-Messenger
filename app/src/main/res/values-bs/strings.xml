@@ -68,7 +68,6 @@
     <string name="toxi_connected_with_tcp">Povezano (TCP)</string>
     <string name="toxi_offline">Van mreze</string>
     <string name="info">Informacije</string>
-    <string name="tox_save_exported">Tox ključ izvezen</string>
     <string name="export_tox_save">Izvezi Tox ključ</string>
     <string name="import_tox_save_failed">Uvoz neuspjesan: %1$s</string>
     <string name="import_tox_save">Uvoz</string>

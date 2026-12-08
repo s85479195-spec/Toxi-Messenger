@@ -34,9 +34,11 @@ import im.toxi.app.vpn.OpenVpnForAndroid
 import im.toxi.core.db.Database
 import im.toxi.core.vo.PublicKey
 import im.toxi.domain.tox.BootstrapNodeRegistry
+import im.toxi.domain.tox.DeviceProfileKeys
 import im.toxi.domain.tox.SaveManager
 import im.toxi.domain.tox.Tox
 import im.toxi.domain.tox.ToxGroups
+import im.toxi.domain.tox.WrappedDeviceProfileKeys
 import im.toxi.domain.vpn.VpnGuard
 import javax.inject.Singleton
 import kotlin.test.AfterTest
@@ -68,6 +70,7 @@ class FakeSaveManager : SaveManager {
     override fun list(): List<String> = listOf()
     override fun load(pk: PublicKey): ByteArray? = null
     override fun save(pk: PublicKey, saveData: ByteArray) {}
+    override fun setAside(pk: PublicKey, suffix: String) {}
 }
 
 @Module
@@ -98,6 +101,10 @@ class TestModule {
 
     @Provides
     fun provideSaveManager(): SaveManager = FakeSaveManager()
+
+    /** The real records and the real Android Keystore: a new profile is protected by this device. */
+    @Provides
+    fun provideDeviceProfileKeys(appContext: Context): DeviceProfileKeys = WrappedDeviceProfileKeys.android(appContext)
 }
 
 @Singleton

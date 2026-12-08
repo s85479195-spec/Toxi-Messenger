@@ -9,10 +9,15 @@ package im.toxi.app.ui.contactlist
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
+import android.util.Log
 import android.widget.Toast
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
+import im.tox.tox4j.crypto.exceptions.ToxDecryptionException
+import im.tox.tox4j.crypto.exceptions.ToxEncryptionException
+import im.tox.tox4j.crypto.exceptions.ToxKeyDerivationException
 import im.toxi.app.R
 import im.toxi.app.settings.Settings
 import im.toxi.app.tox.ToxStarter
@@ -40,6 +45,7 @@ import im.toxi.domain.feature.FriendRequestManager
 import im.toxi.domain.feature.GroupManager
 import im.toxi.domain.feature.GroupResult
 import im.toxi.domain.feature.UserManager
+import im.toxi.domain.tox.DeviceKeyProblem
 import im.toxi.domain.tox.ProxyType
 import im.toxi.domain.tox.SaveOptions
 import im.toxi.domain.tox.Tox
@@ -48,6 +54,7 @@ import im.toxi.domain.tox.testToxSave
 import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
+import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +65,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+
+private const val TAG = "ContactListViewModel"
 
 class ContactListViewModel @Inject constructor(
     private val scope: CoroutineScope,
@@ -163,40 +172,133 @@ class ContactListViewModel @Inject constructor(
         return@runBlocking contactManager.get(toxId).firstOrNull() != null
     }
 
+    /** How the next export is protected: chosen in the dialog, before the file is picked. */
+    private class PendingExport(val password: String?)
+
+    @Volatile
+    private var pendingExport: PendingExport? = null
+
+    /**
+     * The next [saveToxBackupTo] writes the profile encrypted with [password] (toxencryptsave, which other
+     * Tox clients read), or unencrypted if it is null, which the user has to have confirmed.
+     */
+    fun prepareExport(password: String?) {
+        pendingExport = PendingExport(password)
+    }
+
+    fun cancelExport() {
+        pendingExport = null
+    }
+
+    /**
+     * Writes the profile to [uri] as [prepareExport] said, then reads the file back and checks that toxcore
+     * opens it, with the password if it has one. The profile on this device is not changed.
+     */
     fun saveToxBackupTo(uri: Uri) = scope.launch(Dispatchers.IO) {
-        // Export the save.
-        try {
-            resolver.openFileDescriptor(uri, "w")!!.use { fd ->
-                FileOutputStream(fd.fileDescriptor).use { out ->
-                    out.write(tox.getSaveData())
-                }
-            }
-        } catch (_: FileNotFoundException) {
-            withContext(Dispatchers.Main) {
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.tox_save_export_failure, context.getString(R.string.file_not_found)),
-                    Toast.LENGTH_LONG,
-                ).show()
-            }
+        val export = pendingExport
+        pendingExport = null
+        // The choice is gone if Android ended the app while the file was picked; nothing is written without it.
+        if (export == null || !tox.started) {
+            deleteQuietly(uri)
+            toast(context.getString(R.string.profile_export_interrupted))
             return@launch
         }
-
-        // Verify that the exported save can be imported.
-        resolver.openFileDescriptor(uri, "r")!!.use { fd ->
-            FileInputStream(fd.fileDescriptor).use { ios ->
-                val saveData = ios.readBytes()
-                val save = SaveOptions(saveData, true, ProxyType.None, "", 0)
-                val toast = when (val status = testToxSave(save, tox.password)) {
-                    ToxSaveStatus.Ok -> context.getText(R.string.tox_save_exported)
-                    else -> context.getString(R.string.tox_save_export_failure, status.name)
-                }
-
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(context, toast, Toast.LENGTH_LONG).show()
-                }
-            }
+        val data = try {
+            tox.exportProfile(export.password)
+        } catch (e: ToxKeyDerivationException) {
+            deleteQuietly(uri)
+            toast(context.getString(R.string.tox_save_export_failure, e.javaClass.simpleName))
+            return@launch
+        } catch (e: ToxEncryptionException) {
+            deleteQuietly(uri)
+            toast(context.getString(R.string.tox_save_export_failure, e.javaClass.simpleName))
+            return@launch
         }
+        try {
+            toast(writeAndCheck(uri, data, export.password))
+        } finally {
+            data.fill(0)
+        }
+    }
+
+    private fun writeAndCheck(uri: Uri, data: ByteArray, password: String?): String {
+        try {
+            val out = resolver.openFileDescriptor(uri, "w") ?: throw FileNotFoundException()
+            out.use { fd -> FileOutputStream(fd.fileDescriptor).use { it.write(data) } }
+        } catch (_: FileNotFoundException) {
+            return context.getString(R.string.tox_save_export_failure, context.getString(R.string.file_not_found))
+        } catch (e: IOException) {
+            return context.getString(R.string.tox_save_export_failure, e.javaClass.simpleName)
+        } catch (e: SecurityException) {
+            return context.getString(R.string.tox_save_export_failure, e.javaClass.simpleName)
+        }
+
+        // Read back: the file has to be what was written, and toxcore has to open it.
+        val written = try {
+            val input = resolver.openFileDescriptor(uri, "r") ?: throw FileNotFoundException()
+            input.use { fd -> FileInputStream(fd.fileDescriptor).use { it.readBytes() } }
+        } catch (e: IOException) {
+            return context.getString(R.string.tox_save_export_failure, e.javaClass.simpleName)
+        } catch (e: SecurityException) {
+            return context.getString(R.string.tox_save_export_failure, e.javaClass.simpleName)
+        }
+        val status = try {
+            if (!written.contentEquals(data)) {
+                ToxSaveStatus.BadFormat
+            } else {
+                // Off the network: the check makes a toxcore instance, which must not go online.
+                val options = SaveOptions(written, udpEnabled = false, ProxyType.None, "", 0, offline = true)
+                testToxSave(options, password)
+            }
+        } catch (e: ToxDecryptionException) {
+            Log.e(TAG, "The exported profile does not decrypt (${e.code})")
+            ToxSaveStatus.Encrypted
+        } catch (e: ToxKeyDerivationException) {
+            Log.e(TAG, "The exported profile could not be checked (${e.code})")
+            ToxSaveStatus.OutOfMemory
+        } finally {
+            written.fill(0)
+        }
+        return when (status) {
+            ToxSaveStatus.Ok -> context.getString(
+                if (password != null) R.string.profile_exported_password else R.string.profile_exported_unencrypted,
+            )
+            else -> context.getString(R.string.tox_save_export_failure, status.name)
+        }
+    }
+
+    /** A document that was created for an export that did not happen; some providers cannot delete. */
+    private fun deleteQuietly(uri: Uri) {
+        try {
+            DocumentsContract.deleteDocument(resolver, uri)
+        } catch (e: IOException) {
+            Log.w(TAG, "The empty export file could not be deleted (${e.javaClass.simpleName})")
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "The empty export file could not be deleted (${e.javaClass.simpleName})")
+        } catch (e: SecurityException) {
+            Log.w(TAG, "The empty export file could not be deleted (${e.javaClass.simpleName})")
+        } catch (e: UnsupportedOperationException) {
+            Log.w(TAG, "The empty export file could not be deleted (${e.javaClass.simpleName})")
+        }
+    }
+
+    private suspend fun toast(text: String) = withContext(Dispatchers.Main) {
+        Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+    }
+
+    /** Why this device cannot open the profile, after [tryLoadTox] said [ToxSaveStatus.DeviceKeyUnavailable]. */
+    fun deviceKeyProblem(): DeviceKeyProblem? = toxStarter.deviceKeyProblem
+
+    /**
+     * Moves the profile that this device cannot open out of the way, without deleting it, on the user's
+     * explicit decision. False if that failed; the next [tryLoadTox] says where things stand.
+     */
+    fun setAsideProfile(): Boolean = try {
+        toxStarter.setAsideUnopenableProfile()
+        true
+    } catch (e: IOException) {
+        Log.e(TAG, "The profile could not be set aside (${e.javaClass.simpleName})")
+        false
     }
 
     fun onShareText(what: String, to: PublicKey) = chatManager.sendMessage(to, what)

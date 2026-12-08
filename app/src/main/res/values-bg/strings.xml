@@ -41,7 +41,6 @@
     <string name="toxi_connected_with_tcp">Свързано (ТСР)</string>
     <string name="toxi_connected_with_udp">Свързано (UDP)</string>
     <string name="export_tox_save">Изнасяне на профил на Тох</string>
-    <string name="tox_save_exported">Профилът на Tox е изнесен</string>
     <string name="pref_heading_theme">Тема</string>
     <string name="pref_theme_follow_system">Системна</string>
     <string name="pref_theme_light">Светла</string>

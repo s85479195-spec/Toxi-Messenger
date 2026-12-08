@@ -122,7 +122,6 @@
     <string name="toxi_connected_with_tcp">Povezan (TCP)</string>
     <string name="toxi_offline">Nepovezan</string>
     <string name="info">Informacije</string>
-    <string name="tox_save_exported">Tox profil izvezen</string>
     <string name="export_tox_save">Izvezi Tox profil</string>
     <string name="import_tox_save_failed">Uvoz nije uspio: %1$s</string>
     <string name="import_tox_save">Uvezi</string>

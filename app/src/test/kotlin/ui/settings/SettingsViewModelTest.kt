@@ -13,11 +13,15 @@ import im.toxi.app.db.DatabaseStatus
 import im.toxi.app.ui.TestGraph
 import im.toxi.app.ui.awaitUntil
 import im.toxi.domain.tox.BootstrapNodeJsonParser
+import im.toxi.domain.tox.ProfileProtection
 import im.toxi.domain.tox.ProxyType
 import im.toxi.domain.tox.SaveOptions
+import im.toxi.domain.tox.Tox
 import im.toxi.domain.tox.ToxAvEventListener
 import im.toxi.domain.tox.ToxEventListener
 import im.toxi.domain.tox.ToxWrapper
+import java.security.GeneralSecurityException
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -232,9 +236,60 @@ class SettingsViewModelTest {
 
         awaitUntil("saved to be said") { saved.get() > 0 }
         assertTrue(graph.saveManager.saves.size > savesBefore, "nothing was written before Saved was said")
-        assertEquals(NEW_NOSPAM, nospamIn(graph.saveManager.saves.last()))
+        assertEquals(NEW_NOSPAM, nospamIn(graph.savedProfile()))
         assertEquals(NEW_NOSPAM, vm.state.nospam)
         assertEquals(1, saved.get())
+    }
+
+    private fun passwordResults(vm: SettingsViewModel): MutableList<Tox.PasswordChange> {
+        val results = CopyOnWriteArrayList<Tox.PasswordChange>()
+        jobs += CoroutineScope(Dispatchers.Unconfined).launch { vm.passwordChanged.collect { results += it } }
+        return results
+    }
+
+    @Test
+    fun `a password change is said once it is written, and without a password the device protects the profile`() {
+        graph.startTox()
+        awaitUntil("the first write") { graph.tox.protection.value == ProfileProtection.Device }
+        val vm = viewModel()
+        assertEquals(ProfileProtection.Device, vm.state.profileProtection)
+        assertFalse(vm.state.hasPassword)
+        val results = passwordResults(vm)
+
+        assertTrue(vm.setPassword("secret"))
+        awaitUntil("the password to be written") { results.size == 1 }
+        assertEquals(Tox.PasswordChange.Done, results[0])
+        assertTrue(vm.state.hasPassword)
+        assertEquals(ProfileProtection.Password, vm.state.profileProtection)
+        assertTrue(vm.isCurrentPassword("secret"))
+
+        assertTrue(vm.setPassword(""))
+        awaitUntil("the password to be removed") { results.size == 2 }
+        assertEquals(Tox.PasswordChange.Done, results[1])
+        assertFalse(vm.state.hasPassword)
+        assertEquals(ProfileProtection.Device, vm.state.profileProtection)
+    }
+
+    @Test
+    fun `a password that cannot be removed stays, and the outcome says why`() {
+        graph.startTox()
+        val vm = viewModel()
+        val results = passwordResults(vm)
+        assertTrue(vm.setPassword("secret"))
+        awaitUntil("the password to be written") { results.size == 1 }
+        graph.keystore.failure = GeneralSecurityException("simulated")
+
+        assertTrue(vm.setPassword(""))
+        awaitUntil("the answer") { results.size == 2 }
+        assertEquals(Tox.PasswordChange.DeviceProtectionFailed, results[1])
+        assertTrue(vm.state.hasPassword)
+        assertEquals(ProfileProtection.Password, vm.state.profileProtection)
+        assertTrue(vm.isCurrentPassword("secret"))
+    }
+
+    @Test
+    fun `without Tox no password can be set`() {
+        assertFalse(viewModel().setPassword("secret"))
     }
 
     @Test

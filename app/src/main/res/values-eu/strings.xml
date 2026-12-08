@@ -131,7 +131,6 @@
     <string name="toxi_connected_with_tcp">Konektatuta (TCP)</string>
     <string name="toxi_offline">Lineaz kanpo</string>
     <string name="info">Informazioa</string>
-    <string name="tox_save_exported">Tox esportatu egin da</string>
     <string name="export_tox_save">Tox artxibategia esportatu</string>
     <string name="import_tox_save_failed">Inportazioak huts egin du: %1$s</string>
     <string name="import_tox_save">Inportatu</string>

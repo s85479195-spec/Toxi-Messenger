@@ -52,7 +52,6 @@
     <string name="toxi_connected_with_tcp">Ligado (TCP)</string>
     <string name="toxi_offline">Desligado</string>
     <string name="info">Informações</string>
-    <string name="tox_save_exported">O arquivo do Tox foi exportado</string>
     <string name="export_tox_save">Exportar o arquivo do Tox</string>
     <string name="import_tox_save_failed">A importação falhou: %1$s</string>
     <string name="import_tox_save">Importar</string>

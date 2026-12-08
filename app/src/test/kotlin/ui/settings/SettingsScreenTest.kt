@@ -38,6 +38,7 @@ import im.toxi.app.settings.FtAutoAccept
 import im.toxi.app.settings.ToxiVariant
 import im.toxi.app.ui.saveScreenshot
 import im.toxi.app.ui.theme.ToxiTheme
+import im.toxi.domain.tox.ProfileProtection
 import im.toxi.domain.tox.ProxyType
 import kotlin.test.assertEquals
 import org.junit.Rule
@@ -378,9 +379,10 @@ class SettingsScreenTest {
         show(defaults.copy(hasPassword = true))
         // The password protects the profile file and nothing else, and the screen says so.
         rule.onNodeWithText(
-            "Encrypts your Tox profile file on this device: your keys, name and contact list. Toxi asks for the " +
-                "password when it starts. The password does not protect messages or received files; how those " +
-                "are stored is described below.",
+            "Encrypts your Tox profile file on this device with your password: your keys, name and contact list. " +
+                "Toxi asks for the password when it starts; without it the file cannot be opened, not even on this " +
+                "device. The password does not protect messages or received files; how those are stored is " +
+                "described below.",
         ).assertExists()
         rule.onNodeWithText("Change password").performScrollTo().performClick()
 
@@ -412,9 +414,11 @@ class SettingsScreenTest {
 
         rule.onNodeWithText("Remove password").assertIsNotEnabled()
         rule.onNodeWithText("Current password").performTextInput("old")
+        // Without a password the profile is protected by this device, and what that does not cover is said.
         rule.onNodeWithText(
-            "Without a password your Tox profile file (your keys, name and contact list) is stored unencrypted on " +
-                "this device.",
+            "Without a password, your Tox profile file is protected only by a key held by this device's keystore. " +
+                "That does not protect against someone who can use the unlocked phone, against malware running as " +
+                "Toxi, or on a rooted device.",
         ).assertIsDisplayed()
         saveScreenshot(checkNotNull(ShadowDialog.getLatestDialog().window).decorView, "settings-password-remove-light")
         rule.onNodeWithText("Remove password").assertIsEnabled().performClick()
@@ -424,13 +428,22 @@ class SettingsScreenTest {
 
     @Test
     fun `without a password one is set by typing it twice`() {
-        show(defaults.copy(hasPassword = false), recording.copy(isCurrentPassword = { it.isEmpty() }))
-        // What a password would and would not protect is said before one is set.
+        show(
+            defaults.copy(hasPassword = false, profileProtection = ProfileProtection.Device),
+            recording.copy(isCurrentPassword = { it.isEmpty() }),
+        )
+        // How the profile is stored without a password, what that does not protect against, and that a password
+        // protects more, is said before one is set.
         rule.onNodeWithText(
-            "No password: your Tox profile file (your keys, name and contact list) is stored unencrypted on this " +
-                "device. A password would encrypt that file only; how messages and received files are stored is " +
-                "described below.",
+            "No password: your Tox profile file (your keys, name and contact list) is encrypted with a key held by " +
+                "this device's keystore, in hardware where the device supports it. This protects the file if it is " +
+                "copied off the device. It does not protect against someone who can use the unlocked phone, against " +
+                "malware running as Toxi, or on a rooted device. A password protects more; Toxi then asks for it at " +
+                "every start. If this device's keystore is reset, or the app's data is moved to another device, the " +
+                "profile can only be restored from an export: export it (menu, Export Tox save) and keep the file " +
+                "in a safe place.",
         ).assertExists()
+        saveScreenshot(rule.activity.window.decorView, "settings-profile-device-light")
         rule.onNodeWithText("Set password").performScrollTo().performClick()
 
         rule.onNodeWithText("Current password").assertDoesNotExist()
@@ -443,6 +456,37 @@ class SettingsScreenTest {
         rule.onNodeWithText("Cancel").performClick()
         assertEquals(emptyList(), calls)
         rule.onNodeWithText("New password").assertDoesNotExist()
+    }
+
+    @Test
+    fun `before Toxi has written the profile nothing is claimed about how it is stored`() {
+        show(defaults.copy(hasPassword = false, profileProtection = ProfileProtection.Pending))
+        rule.onNodeWithText(
+            "No password. How your Tox profile file is protected is shown here once Toxi has written it.",
+        ).assertExists()
+        rule.onNodeWithText("encrypted with a key held by", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a profile whose device protection could not be set up is said to be unencrypted, with the cause`() {
+        show(defaults.copy(hasPassword = false, profileProtection = ProfileProtection.Unprotected("Keystore")))
+        rule.onNodeWithText(
+            "No password: your Tox profile file (your keys, name and contact list) is stored unencrypted on this " +
+                "device, because its protection with this device's keystore could not be set up (Keystore). Toxi " +
+                "tries again at every start. A password would encrypt the file.",
+        ).assertExists()
+        saveScreenshot(rule.activity.window.decorView, "settings-profile-unprotected-light")
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-night-xxhdpi")
+    fun `the protection of the profile in German`() {
+        show(defaults.copy(hasPassword = false, profileProtection = ProfileProtection.Device))
+        rule.onNodeWithText("Kein Passwort: Deine Tox-Profildatei", substring = true).assertExists()
+        rule.onNodeWithText("Es schützt nicht vor jemandem, der das entsperrte Telefon benutzen kann", substring = true)
+            .assertExists()
+        rule.onNodeWithText("Passwort festlegen").performScrollTo()
+        saveScreenshot(rule.activity.window.decorView, "settings-profile-device-de-dark")
     }
 
     @Test
@@ -669,9 +713,9 @@ class SettingsScreenTest {
         var state by mutableStateOf(defaults.copy(hasPassword = true))
         show { state }
         rule.onNodeWithText("The password does not protect messages or received files", substring = true).assertExists()
-        state = state.copy(hasPassword = false)
+        state = state.copy(hasPassword = false, profileProtection = ProfileProtection.Device)
         rule.waitForIdle()
-        rule.onNodeWithText("A password would encrypt that file only", substring = true).assertExists()
+        rule.onNodeWithText("A password protects more", substring = true).assertExists()
         rule.onNodeWithText("are not encrypted by Toxi", substring = true).assertDoesNotExist()
     }
 

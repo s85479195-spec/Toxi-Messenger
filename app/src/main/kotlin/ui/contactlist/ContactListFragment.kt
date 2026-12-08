@@ -42,6 +42,7 @@ import im.toxi.app.vmFactory
 import im.toxi.core.vo.FriendRequest
 import im.toxi.core.vo.PublicKey
 import im.toxi.domain.feature.GroupResult
+import im.toxi.domain.tox.DeviceKeyProblem
 import im.toxi.domain.tox.ToxID
 import im.toxi.domain.tox.ToxSaveStatus
 import kotlinx.coroutines.launch
@@ -49,10 +50,16 @@ import kotlinx.coroutines.launch
 const val ARG_ADD_CONTACT = "add_contact"
 const val ARG_SHARE = "share"
 
-/** What the fragment shows: nothing yet, the request for the profile's password, or the chats. */
+/**
+ * What the fragment shows: nothing yet, the request for the profile's password, the explanation that this
+ * device cannot open the profile, or the chats.
+ */
 private sealed interface Start {
     data object Pending : Start
     data class Locked(val failure: UnlockFailure? = null, val failedAttempts: Int = 0) : Start
+
+    /** The profile has no password and this device's keystore cannot open it; nothing was changed. */
+    data class KeyLost(val problem: DeviceKeyProblem?, val setAsideFailed: Boolean = false) : Start
     data object Running : Start
 }
 
@@ -94,9 +101,15 @@ class ContactListFragment : Fragment() {
         ActivityResultContracts.RequestPermission(),
     ) { _ -> }
 
+    // Shown before the file is picked: how the exported profile is protected.
+    private var exportDialog by mutableStateOf(false)
+
     private val exportToxSaveLauncher =
         registerForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { dest ->
-            if (dest == null) return@registerForActivityResult
+            if (dest == null) {
+                viewModel.cancelExport()
+                return@registerForActivityResult
+            }
             viewModel.saveToxBackupTo(dest)
         }
 
@@ -121,7 +134,27 @@ class ContactListFragment : Fragment() {
                     failedAttempts = s.failedAttempts,
                 )
 
-                Start.Running -> Home()
+                is Start.KeyLost -> ProfileKeyLostScreen(
+                    problem = s.problem,
+                    setAsideFailed = s.setAsideFailed,
+                    onRetry = { load() },
+                    onSetAside = ::setAside,
+                    onQuit = { activity?.finishAffinity() },
+                )
+
+                Start.Running -> {
+                    Home()
+                    if (exportDialog) {
+                        ExportProfileDialog(
+                            onExport = { password ->
+                                exportDialog = false
+                                viewModel.prepareExport(password)
+                                exportToxSaveLauncher.launch(exportFileName())
+                            },
+                            onDismiss = { exportDialog = false },
+                        )
+                    }
+                }
             }
         }
 
@@ -138,6 +171,11 @@ class ContactListFragment : Fragment() {
         super.onStart()
         viewModel.recheckVpn()
         if (viewModel.isToxRunning()) return
+        load()
+    }
+
+    /** Opens the profile, or shows what stands in the way. */
+    private fun load(setAsideFailed: Boolean = false) {
         when (val status = viewModel.tryLoadTox(null)) {
             ToxSaveStatus.BadProxyHost, ToxSaveStatus.BadProxyPort,
             ToxSaveStatus.BadProxyType, ToxSaveStatus.ProxyNotFound,
@@ -147,6 +185,8 @@ class ContactListFragment : Fragment() {
                 findNavController().navigate(R.id.action_contactListFragment_to_profileFragment)
 
             ToxSaveStatus.Encrypted -> if (start !is Start.Locked) start = Start.Locked()
+
+            ToxSaveStatus.DeviceKeyUnavailable -> start = Start.KeyLost(viewModel.deviceKeyProblem(), setAsideFailed)
 
             ToxSaveStatus.Ok -> onRunning()
 
@@ -168,6 +208,16 @@ class ContactListFragment : Fragment() {
             else -> start = Start.Locked(failure, attempts + 1)
         }
     }
+
+    /**
+     * The user chose to set aside the profile this device cannot open. Afterwards the profile is either
+     * gone from the list, and the start goes on as with none (import or create), or still there.
+     */
+    private fun setAside() {
+        load(setAsideFailed = !viewModel.setAsideProfile())
+    }
+
+    private fun exportFileName() = (viewModel.user.value?.name ?: "something_is_broken") + ".tox"
 
     private fun fixProxy() {
         Toast.makeText(requireContext(), getString(R.string.warn_proxy_broken), Toast.LENGTH_LONG).show()
@@ -254,9 +304,7 @@ class ContactListFragment : Fragment() {
         onProfile = { findNavController().navigate(R.id.action_contactListFragment_to_userProfileFragment) },
         onAddContact = { findNavController().navigate(R.id.action_contactListFragment_to_addContactFragment) },
         onSettings = { findNavController().navigate(R.id.action_contactListFragment_to_settingsFragment) },
-        onExport = {
-            exportToxSaveLauncher.launch((viewModel.user.value?.name ?: "something_is_broken") + ".tox")
-        },
+        onExport = { exportDialog = true },
         onQuit = {
             viewModel.quitTox()
             activity?.finishAffinity()

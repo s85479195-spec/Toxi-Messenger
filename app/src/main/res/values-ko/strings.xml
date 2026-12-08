@@ -36,7 +36,6 @@
     <string name="import_tox_save">가져오기</string>
     <string name="import_tox_save_failed">가져오기 실패: %1$s</string>
     <string name="export_tox_save">Tox 저장 내보내기</string>
-    <string name="tox_save_exported">Tox 저장 내보냄</string>
     <string name="toxi_offline">오프라인</string>
     <string name="toxi_connected_with_udp">연결됨 (UDP)</string>
     <string name="pref_heading_theme">테마</string>

@@ -30,7 +30,6 @@
     <string name="sending">Sendir…</string>
     <string name="settings">Stillingar</string>
     <string name="status_message">Stöðuskilaboð</string>
-    <string name="tox_save_exported">Tox reikningur útfluttur</string>
     <string name="pref_heading_ft_auto_accept">Samþykkja sjálfvirkt skráaflutninga</string>
     <string name="tox_id_error_length">Tox auðkenni verður að vera 76 stafir (%1$d/76)</string>
     <string name="friend_request_from">Vinabeiðni frá %1$s</string>

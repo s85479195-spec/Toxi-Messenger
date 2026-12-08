@@ -69,7 +69,6 @@
     <string name="toxi_connected_with_tcp">已连接（TCP）</string>
     <string name="toxi_offline">离线</string>
     <string name="info">信息</string>
-    <string name="tox_save_exported">Tox 存档已导出</string>
     <string name="export_tox_save">导出 Tox 存档</string>
     <string name="import_tox_save_failed">导入失败：%1$s</string>
     <string name="import_tox_save">导入</string>

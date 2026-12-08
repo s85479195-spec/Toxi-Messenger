@@ -94,7 +94,6 @@
     <string name="toxi_connected_with_tcp">Bağlandı (TCP)</string>
     <string name="toxi_offline">Çevrimdışı</string>
     <string name="info">Bilgi</string>
-    <string name="tox_save_exported">Tox kaydı dışarı aktarıldı</string>
     <string name="import_tox_save_failed">İçeri alma hatası: %1$s</string>
     <string name="import_tox_save">İçeri al</string>
     <string name="delete_message_confirm">\"%1$s\" iletisini silmek istediğinizden emin misiniz\?</string>

@@ -7,7 +7,7 @@
     <string name="database_unreadable_title">Toxi kann deinen Nachrichtenverlauf nicht lesen</string>
     <string name="database_unreadable_body">Die Datenbank mit deinen Nachrichten auf diesem Gerät ist verschlüsselt. Ihr Schlüssel liegt im Schlüsselspeicher dieses Geräts, und Toxi kann die Datenbank damit nicht öffnen: Der Schlüssel fehlt, passt nicht, oder die Datenbank ist beschädigt. Das passiert zum Beispiel, wenn App-Daten auf ein anderes Gerät kopiert wurden oder der Schlüsselspeicher zurückgesetzt wurde.</string>
     <string name="database_unreadable_untouched">Toxi hat nichts verändert oder gelöscht.</string>
-    <string name="database_unreadable_profile">Dein Tox-Profil (deine Identität und deine Kontaktliste) liegt in einer eigenen Datei und ist nicht betroffen.</string>
+    <string name="database_unreadable_profile">Dein Tox-Profil (deine Identität und deine Kontaktliste) liegt in einer eigenen Datei. Hat es kein Passwort, schützt es ebenfalls der Schlüsselspeicher dieses Geräts; ist das die Ursache, sagt Toxi es nach diesem Schritt.</string>
     <string name="database_unreadable_options">Du kannst es erneut versuchen, zum Beispiel nach einem Neustart des Geräts. Bleibt der Verlauf unlesbar, kannst du ihn löschen und mit deinem Profil weitermachen.</string>
     <string name="database_delete_history">Nachrichtenverlauf löschen</string>
     <string name="database_delete_history_title">Nachrichtenverlauf löschen?</string>

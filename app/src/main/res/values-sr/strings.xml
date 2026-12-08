@@ -5,7 +5,6 @@
     <string name="import_tox_save">Увези</string>
     <string name="import_tox_save_failed">Увоз неуспешан: %1$s</string>
     <string name="export_tox_save">Извези Tox профил</string>
-    <string name="tox_save_exported">Tox профил је извезен</string>
     <string name="pref_theme_light">Светла</string>
     <string name="pref_ft_auto_accept_images">Слике</string>
     <string name="pref_ft_auto_accept_all">Све</string>

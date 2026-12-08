@@ -9,7 +9,11 @@ database is encrypted with a key that never leaves this device's keystore, so
 a copy of it on another device could not be opened; it is therefore left out,
 plaintext leftovers of older versions included. The wrapped key is in the
 no-backup directory, which is never copied. Everything else (the Tox profile
-file, the preferences) is handled as before.
+file, the preferences) is handled as before. A Tox profile without a password
+is encrypted under a keystore key of this device too (its record next to it
+holds the secret only wrapped by that key): copied to another device it does
+not open there, and Toxi says so and keeps the file. With a password it opens
+as before. The way to move a profile is its export.
 -->
 <data-extraction-rules>
     <cloud-backup>

@@ -44,6 +44,7 @@ import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 import kotlin.math.max
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -97,6 +98,10 @@ class SettingsViewModel @Inject constructor(
         if (getProxyType() != ProxyType.None) setUdpEnabled(false)
         checkProxy()
         wakeUpStore.listen(wakeUpListener)
+        // How the profile file is stored is known once Tox has written it, which can be after the screen opened.
+        viewModelScope.launch {
+            tox.protection.collect { if (it != state.profileProtection) state = state.copy(profileProtection = it) }
+        }
     }
 
     override fun onCleared() {
@@ -108,6 +113,7 @@ class SettingsViewModel @Inject constructor(
         accent = getAccent(),
         appIcon = getAppIcon(),
         hasPassword = !isCurrentPassword(""),
+        profileProtection = tox.protection.value,
         // The settings are only reachable with the database open, so its status is decided.
         databaseProtection = (databaseStartup.decided as? DatabaseStatus.Ready)?.protection
             ?: DatabaseProtection.NotEncrypted,
@@ -295,10 +301,11 @@ class SettingsViewModel @Inject constructor(
         committing = true
         state = state.copy(applying = true)
 
-        val password = tox.password
-        toxStarter.stopTox()
-
         viewModelScope.launch {
+            // Tox is restarted with the password the profile has on disk: a change on its way is waited for.
+            pendingPasswordChange?.join()
+            val password = tox.password
+            toxStarter.stopTox()
             while (tox.started) {
                 delay(TOX_SHUTDOWN_POLL_DELAY_MS)
             }
@@ -366,14 +373,27 @@ class SettingsViewModel @Inject constructor(
 
     fun isCurrentPassword(maybeCurrentPassword: String) = tox.password == maybeCurrentPassword.ifEmpty { null }
 
+    private var pendingPasswordChange: Deferred<Tox.PasswordChange>? = null
+    private val _passwordChanged = MutableSharedFlow<Tox.PasswordChange>(extraBufferCapacity = 1)
+
+    /** Emits the outcome of each [setPassword], once the profile is written with the new key, or is not. */
+    val passwordChanged: SharedFlow<Tox.PasswordChange> get() = _passwordChanged
+
     /**
-     * Returns whether the password was changed: not while Tox is being restarted by [commit], when the
-     * profile it would be written with is on its way out.
+     * Sets, changes or removes the password; [passwordChanged] says how that went. Without a password the
+     * profile is protected by this device, never stored in the clear. Returns false, and does nothing, while
+     * Tox is being restarted by [commit] (the profile it would be written with is on its way out) or while
+     * an earlier change is still being written.
      */
     fun setPassword(newPassword: String): Boolean {
-        if (committing) return false
-        tox.changePassword(newPassword.ifEmpty { null })
-        state = state.copy(hasPassword = newPassword.isNotEmpty())
+        if (committing || !tox.started || pendingPasswordChange?.isActive == true) return false
+        val change = tox.changePassword(newPassword.ifEmpty { null })
+        pendingPasswordChange = change
+        viewModelScope.launch {
+            val result = change.await()
+            state = state.copy(hasPassword = tox.password != null, profileProtection = tox.protection.value)
+            _passwordChanged.emit(result)
+        }
         return true
     }
 

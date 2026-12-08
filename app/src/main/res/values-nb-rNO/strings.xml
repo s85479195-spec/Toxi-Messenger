@@ -4,7 +4,6 @@
     <string name="pref_auto_away">Automatisk fraværende</string>
     <string name="warn_node_json_import_failed">Klarte ikke å importere noder</string>
     <string name="pref_heading_ft_auto_accept">Godta filoverføringer automatisk</string>
-    <string name="tox_save_exported">Tox-profil eksportert</string>
     <string name="export_tox_save">Eksporter Tox-profil</string>
     <string name="update">Oppdater</string>
     <string name="contact_typing">Skriver…</string>

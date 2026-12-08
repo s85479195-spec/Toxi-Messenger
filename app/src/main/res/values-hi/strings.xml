@@ -16,7 +16,6 @@
     <string name="clear_history">गतिविधियां हटा दें</string>
     <string name="clear_history_cleared">गतिविधियों को हटा दिया</string>
     <string name="delete_message_confirm">क्या आप वाकई \"%1$s\" का संदेश हटाना चाहते हैं\?</string>
-    <string name="tox_save_exported">टॉक्स सेव एक्सपोर्ट किया गया</string>
     <string name="export_tox_save">बाहर ले टॉक्स से</string>
     <string name="import_tox_save_failed">आयात विफल: %1$s</string>
     <string name="toxi_offline">अनुपस्थित</string>
