@@ -2335,3 +2335,21 @@ aus den Robolectric-Screenshots (`app/build/outputs/screenshots`).
 **Offene Punkte:** Ein ignorierter Peer, der die Gruppe verlässt und neu beitritt, hat einen neuen Schlüssel und ist
 nicht mehr ignoriert (so gesagt, nicht zu ändern ohne Protokoll). Eigener Status in der Gruppe weiter nicht
 angebunden. D5 (lokaler Gruppenavatar) offen.
+
+### Nachtrag zu §28: geprüfter Stand auf `main` nach dem Zusammenführen
+
+D4 (Oberfläche) ist auf `main` zusammengeführt (Konflikt nur im BUILD_LOG: §28 steht nach dem Nachtrag zu §25/§27).
+Geprüft mit einem Build ohne Cache:
+
+| Prüfung | Ergebnis |
+|---|---|
+| Build | `./gradlew build assembleDebugAndroidTest --no-build-cache --rerun-tasks`, **BUILD SUCCESSFUL** in 24 min 12 s |
+| Unit-Tests | **941 von 941 bestanden** (app 704, core 89, domain 148), 0 übersprungen; darunter `GroupModerationFlowTest` mit zwei bis drei echten toxcore-Instanzen und der Wake-Test aus §23 (diesmal grün) |
+| Lint | 0 Fehler; 14 Warnungen (app 13, domain 1), alle schon vorher vorhanden |
+| ktlint | sauber |
+| `reuse lint` | konform (1089 Dateien) |
+| Release-APK (unsigniert) | 16 771 128 Bytes |
+| Test-APK | 1 181 329 Bytes, kompiliert; nicht ausgeführt (kein Emulator), also auch nicht der neue Migrationstest 8 → 9 |
+
+Nicht geprüft bleibt, was §28 aufzählt: Gerät, andere Clients als Gegenstelle, das DHT im Internet (ob „öffentlich“
+die Gruppe dort ankündigt, ist aus den Quellen von toxcore gelesen), `NotPassedOn` mit echtem toxcore.
