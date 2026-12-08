@@ -365,6 +365,23 @@
       ]
     },
     {
+      "id": "androidx-biometric",
+      "name": "AndroidX Biometric",
+      "version": "1.4.0",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.biometric:biometric:1.4.0"
+      ]
+    },
+    {
       "id": "androidx-cardview",
       "name": "AndroidX CardView",
       "version": "1.0.0",
