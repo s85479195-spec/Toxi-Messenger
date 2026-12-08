@@ -83,7 +83,7 @@
     <string name="group_banner_full">Die Gruppe ist voll: Sie hat so viele Mitglieder, wie ihr Gründer zulässt.</string>
     <string name="group_banner_not_found">Die Gruppe wurde nicht gefunden. Eine öffentliche Gruppe ist nur auffindbar, solange eines ihrer Mitglieder online ist.</string>
     <string name="group_banner_kicked_public">Ein Moderator oder der Gründer hat dich aus der Gruppe entfernt. Da sie öffentlich ist, kannst du erneut versuchen beizutreten.</string>
-    <string name="group_banner_kicked_private">Ein Moderator oder der Gründer hat dich aus der Gruppe entfernt. Nur eine neue Einladung bringt dich zurück.</string>
+    <string name="group_banner_kicked_private">Ein Moderator oder der Gründer hat dich aus der Gruppe entfernt. Zurück kommst du nur mit einer neuen Einladung: Verlasse die Gruppe zuerst in den Gruppeninfos und nimm dann die Einladung an.</string>
     <string name="group_banner_left">Du hast diese Gruppe verlassen. Ihre Nachrichten bleiben auf diesem Gerät, bis du den Chat löschst.</string>
     <string name="group_banner_missing">Dein Tox-Profil enthält diese Gruppe nicht mehr, zum Beispiel nach dem Wiederherstellen eines älteren Profils.</string>
     <string name="group_reconnect">Neu verbinden</string>

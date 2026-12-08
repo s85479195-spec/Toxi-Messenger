@@ -351,6 +351,11 @@ private fun GroupTopBar(state: GroupChatState, onBack: () -> Unit, onOpenInfo: (
 private fun StatusBanner(state: GroupChatState, actions: GroupChatActions, onPassword: () -> Unit) {
     val reconnect = stringResource(R.string.group_reconnect) to { actions.onReconnect(null) }
     val retry = if (state.canReconnect) reconnect else null
+    val openInfo = stringResource(R.string.group_info) to actions.onOpenInfo
+    // A public group toxcore looks up again in the DHT. A private one it reaches only through peers it saved,
+    // and after a join was refused it has none: there, connecting again would wait in vain (GROUPS_DESIGN §10).
+    val public = state.privacy == GroupPrivacy.Public
+    val lookUp = if (public) retry else null
     when (state.status) {
         GroupStatus.Connected -> if (state.othersHere == 0) {
             Banner(
@@ -365,9 +370,7 @@ private fun StatusBanner(state: GroupChatState, actions: GroupChatActions, onPas
         GroupStatus.Disconnected ->
             Banner(stringResource(R.string.group_banner_disconnected), tone = BannerTone.Warning, action = retry)
 
-        // Only a public group is found again (in the DHT). A private one was reached through the invite alone,
-        // and toxcore keeps no way back to it: a new invite, accepted after leaving, is what works.
-        GroupStatus.WrongPassword -> if (state.privacy == GroupPrivacy.Public) {
+        GroupStatus.WrongPassword -> if (public) {
             Banner(
                 stringResource(R.string.group_banner_wrong_password),
                 tone = BannerTone.Error,
@@ -379,27 +382,22 @@ private fun StatusBanner(state: GroupChatState, actions: GroupChatActions, onPas
                 stringResource(R.string.group_banner_wrong_password_private),
                 tone = BannerTone.Error,
                 icon = ToxiIcons.Key,
-                action = stringResource(R.string.group_info) to actions.onOpenInfo,
+                action = openInfo,
             )
         }
 
         GroupStatus.Full ->
-            Banner(stringResource(R.string.group_banner_full), tone = BannerTone.Warning, action = retry)
+            Banner(stringResource(R.string.group_banner_full), tone = BannerTone.Warning, action = lookUp)
 
         GroupStatus.NotFound ->
-            Banner(stringResource(R.string.group_banner_not_found), tone = BannerTone.Warning, action = retry)
+            Banner(stringResource(R.string.group_banner_not_found), tone = BannerTone.Warning, action = lookUp)
 
-        GroupStatus.Kicked -> Banner(
-            stringResource(
-                if (state.privacy == GroupPrivacy.Public) {
-                    R.string.group_banner_kicked_public
-                } else {
-                    R.string.group_banner_kicked_private
-                },
-            ),
-            tone = BannerTone.Error,
-            action = if (state.privacy == GroupPrivacy.Public) retry else null,
-        )
+        // toxcore keeps the group after a kick, and drops invites to it until it is left.
+        GroupStatus.Kicked -> if (public) {
+            Banner(stringResource(R.string.group_banner_kicked_public), tone = BannerTone.Error, action = retry)
+        } else {
+            Banner(stringResource(R.string.group_banner_kicked_private), tone = BannerTone.Error, action = openInfo)
+        }
 
         GroupStatus.Left -> Banner(stringResource(R.string.group_banner_left), icon = ToxiIcons.LogOut)
 

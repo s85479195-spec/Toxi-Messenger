@@ -360,10 +360,18 @@ class GroupScreensTest {
         rule.onNodeWithText("Enter password").assertDoesNotExist()
         rule.onNodeWithText("Group info").performClick()
         assertEquals(listOf("reconnect=geheim", "info"), calls)
+        state = refused.copy(status = GroupStatus.Full)
+        rule.onNodeWithText("The group is full", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Connect again").assertDoesNotExist()
+        state = state.copy(privacy = GroupPrivacy.Public)
+        rule.onNodeWithText("Connect again").assertIsDisplayed()
 
         state = connected.copy(status = GroupStatus.Kicked, sendBlock = SendBlock.NotConnected)
-        rule.onNodeWithText("Only a new invite brings you back.", substring = true).assertIsDisplayed()
+        // toxcore keeps the group after a kick and drops invites to it until the user has left it.
+        rule.onNodeWithText("leave the group in its info first, then accept the invite", substring = true)
+            .assertIsDisplayed()
         rule.onNodeWithText("Connect again").assertDoesNotExist()
+        rule.onNodeWithText("Group info").assertIsDisplayed()
         state = state.copy(privacy = GroupPrivacy.Public)
         rule.onNodeWithText("Connect again").assertIsDisplayed()
     }

@@ -101,7 +101,7 @@
     <string name="group_banner_full">The group is full: it has as many members as its founder allows.</string>
     <string name="group_banner_not_found">The group was not found. A public group is found only while one of its members is online.</string>
     <string name="group_banner_kicked_public">A moderator or the founder removed you from the group. As it is public, you can try to join again.</string>
-    <string name="group_banner_kicked_private">A moderator or the founder removed you from the group. Only a new invite brings you back.</string>
+    <string name="group_banner_kicked_private">A moderator or the founder removed you from the group. To come back you need a new invite: leave the group in its info first, then accept the invite.</string>
     <string name="group_banner_left">You left this group. Its messages stay on this device until you delete the chat.</string>
     <string name="group_banner_missing">Your Tox profile no longer has this group, for example after restoring an older profile.</string>
     <string name="group_reconnect">Connect again</string>
