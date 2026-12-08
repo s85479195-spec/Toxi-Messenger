@@ -95,10 +95,13 @@ class FakeToxGroups : ToxGroups {
     override fun groupState(groupNumber: Int): GroupState? = groups[groupNumber]
     override fun groupPeer(groupNumber: Int, peerId: Int): GroupPeerState? = peers[groupNumber to peerId]
 
-    override fun createGroup(privacy: GroupPrivacy, name: String, selfName: String): GroupState {
+    // Like ToxWrapper: a password toxcore does not take leaves no group behind.
+    override fun createGroup(privacy: GroupPrivacy, name: String, selfName: String, password: String?): GroupState {
         check("create")
+        if (!password.isNullOrEmpty()) check("password")
         val state = groupState(newNumber(), name = name)
-        return add(state.copy(privacy = privacy, selfName = selfName, selfRole = GroupRole.Founder))
+        val founder = state.copy(privacy = privacy, selfName = selfName, selfRole = GroupRole.Founder)
+        return add(founder.copy(hasPassword = !password.isNullOrEmpty()))
     }
 
     override fun joinGroup(chatId: ChatId, selfName: String, password: String?): GroupState {

@@ -80,8 +80,11 @@ interface ToxGroups {
     fun groupState(groupNumber: Int): GroupState?
     fun groupPeer(groupNumber: Int, peerId: Int): GroupPeerState?
 
-    /** A new group with us as its founder. */
-    fun createGroup(privacy: GroupPrivacy, name: String, selfName: String): GroupState
+    /**
+     * A new group with us as its founder; with a [password] (not empty) only if toxcore took it too, else
+     * the group is not made.
+     */
+    fun createGroup(privacy: GroupPrivacy, name: String, selfName: String, password: String?): GroupState
 
     /** Joins the group with [chatId], or reconnects to it if toxcore has it already (tox.h). */
     fun joinGroup(chatId: ChatId, selfName: String, password: String?): GroupState

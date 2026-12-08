@@ -154,9 +154,17 @@ class GroupManager @Inject constructor(
         }
     }
 
-    /** A new group with us as its founder. */
-    suspend fun create(name: String, privacy: GroupPrivacy, selfName: String): GroupResult<ChatId> = act {
-        val state = tox.createGroup(privacy, name, selfName)
+    /**
+     * A new group with us as its founder. A [password] is set right after (tox_group_new takes none); if
+     * toxcore does not take it, there is no new group. Toxi does not keep it: toxcore keeps it with the group.
+     */
+    suspend fun create(
+        name: String,
+        privacy: GroupPrivacy,
+        selfName: String,
+        password: String? = null,
+    ): GroupResult<ChatId> = act {
+        val state = tox.createGroup(privacy, name, selfName, password)
         done(state.chatId, write { groupRepository.put(row(null, state, GroupConnection.Connected, null)) })
     }
 

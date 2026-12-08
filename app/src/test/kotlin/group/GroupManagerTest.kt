@@ -23,6 +23,7 @@ import im.tox.tox4j.core.exceptions.ToxGroupInviteFriendException
 import im.tox.tox4j.core.exceptions.ToxGroupLeaveException
 import im.tox.tox4j.core.exceptions.ToxGroupSelfNameSetException
 import im.tox.tox4j.core.exceptions.ToxGroupSendMessageException
+import im.tox.tox4j.core.exceptions.ToxGroupSetPasswordException
 import im.tox.tox4j.core.exceptions.ToxGroupTopicSetException
 import im.toxi.core.db.Database
 import im.toxi.core.repository.GroupInviteRepository
@@ -442,6 +443,24 @@ class GroupManagerTest {
     }
 
     @Test
+    fun `a password for a new group goes to toxcore with it, and none is stored if toxcore does not take it`() {
+        val chatId = act { create("Geheim", GroupPrivacy.Public, "Ich", "pa55wort") }.value()
+        assertEquals(true, stored(chatId)!!.hasPassword)
+
+        val tooLong = ToxGroupSetPasswordException(ToxGroupSetPasswordException.Code.TOO_LONG)
+        tox.fail = { if (it == "password") tooLong else null }
+        val before = tox.groups.size
+        val refused = act { create("Zu lang", GroupPrivacy.Public, "Ich", "x".repeat(33)) }
+        assertEquals(failed(GroupFailure.TooLong), refused)
+        assertEquals(before, tox.groups.size)
+        assertEquals(1, runBlocking { groups.getAll().first() }.size)
+
+        // An empty password is none.
+        tox.fail = { null }
+        assertEquals(false, stored(act { create("Offen", GroupPrivacy.Public, "Ich", "") }.value())!!.hasPassword)
+    }
+
+    @Test
     fun `joining again keeps what Toxi knew of the group until it has synced`() {
         val missing = groupState(5, name = "Alt").copy(topic = "Thema")
         groups.put(missing.toRow(GroupMembership.Missing, GroupConnection.Disconnected).copy(topic = "Thema"))
@@ -601,8 +620,12 @@ class GroupManagerTest {
     @Test
     fun `actions while Tox is not running fail instead of crashing`() {
         val notStarted = object : ToxGroups by tox {
-            override fun createGroup(privacy: GroupPrivacy, name: String, selfName: String): GroupState =
-                throw UninitializedPropertyAccessException("lateinit property tox has not been initialized")
+            override fun createGroup(
+                privacy: GroupPrivacy,
+                name: String,
+                selfName: String,
+                password: String?,
+            ): GroupState = throw UninitializedPropertyAccessException("lateinit property tox has not been initialized")
         }
         manager = managerWith(notStarted)
 
