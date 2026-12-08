@@ -112,6 +112,13 @@ class GroupManager @Inject constructor(
     private val writes = ArrayDeque<() -> Unit>()
     private var writing = false
 
+    /**
+     * Told of each message received in a group we are a member of, with the group as stored then, once the
+     * message is stored. Called on the coroutine that writes the database: it must not wait for long.
+     */
+    @Volatile
+    var onReceived: ((group: GroupChat, message: GroupMessage) -> Unit)? = null
+
     fun getAll(): Flow<List<GroupChat>> = groupRepository.getAll()
 
     /** The group, or null once it was deleted. */
@@ -408,19 +415,19 @@ class GroupManager @Inject constructor(
         record {
             member(chatId) { stored ->
                 val peerName = name ?: groupRepository.findPeer(stored.chatId, key.string())?.name.orEmpty()
-                messageRepository.add(
-                    GroupMessage(
-                        stored.chatId,
-                        Sender.Received,
-                        key.string(),
-                        peerName,
-                        private,
-                        type,
-                        message,
-                        messageId,
-                        received,
-                    ),
+                val row = GroupMessage(
+                    stored.chatId,
+                    Sender.Received,
+                    key.string(),
+                    peerName,
+                    private,
+                    type,
+                    message,
+                    messageId,
+                    received,
                 )
+                messageRepository.add(row)
+                onReceived?.invoke(stored, row)
             }
         }
     }

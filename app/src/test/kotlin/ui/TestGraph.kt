@@ -11,6 +11,7 @@ import com.squareup.picasso.Picasso
 import im.toxi.app.settings.Settings
 import im.toxi.app.tox.EventListenerCallbacks
 import im.toxi.app.tox.ToxStarter
+import im.toxi.app.ui.group.GroupNotifier
 import im.toxi.app.vpn.FakeVpnGuard
 import im.toxi.app.vpn.VpnEnforcer
 import im.toxi.app.vpn.VpnPolicy
@@ -194,6 +195,7 @@ class TestGraph {
     val groupManager = GroupManager(scope, groupRepository, groupMessageRepository, groupInviteRepository, tox)
     val metadataScrubber = MetadataScrubber(context)
     val notificationHelper = NotificationHelper(context)
+    val groupNotifier = GroupNotifier(context, notificationHelper, tox)
     val vpnGuard = FakeVpnGuard()
     val vpnPolicy = VpnPolicy(settings, vpnGuard)
     val vpnEnforcer = VpnEnforcer(tox, vpnPolicy, fileTransferManager, callManager)
@@ -234,6 +236,7 @@ class TestGraph {
         context,
         vpnPolicy,
         groupManager,
+        groupNotifier,
     )
 
     /**

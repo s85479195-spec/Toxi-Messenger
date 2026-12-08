@@ -44,8 +44,11 @@ import im.toxi.app.R
 import im.toxi.app.hasPermission
 import im.toxi.app.ui.chat.CONTACT_PUBLIC_KEY
 import im.toxi.app.ui.chat.FOCUS_ON_MESSAGE_BOX
+import im.toxi.app.ui.group.GROUP_CHAT_ID
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.FriendRequest
+import im.toxi.core.vo.GroupMessage
+import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.PublicKey
 import im.toxi.core.vo.UserStatus
 import javax.inject.Inject
@@ -56,6 +59,7 @@ private const val TAG = "NotificationHelper"
 private const val MESSAGE = "Toxi messages"
 private const val FRIEND_REQUEST = "Toxi friend requests"
 private const val CALL = "Toxi calls"
+private const val GROUP_MESSAGE = "Toxi group messages"
 
 @Singleton
 class NotificationHelper @Inject constructor(private val context: Context) {
@@ -86,7 +90,12 @@ class NotificationHelper @Inject constructor(private val context: Context) {
             .setSound(ringtone, attrs)
             .build()
 
-        notifier.createNotificationChannelsCompat(listOf(messageChannel, friendChannel, callChannel))
+        val groupChannel = NotificationChannelCompat.Builder(GROUP_MESSAGE, NotificationManagerCompat.IMPORTANCE_HIGH)
+            .setName(context.getString(R.string.group_notification_channel))
+            .setDescription(context.getString(R.string.group_notification_channel_description))
+            .build()
+
+        notifier.createNotificationChannelsCompat(listOf(messageChannel, friendChannel, callChannel, groupChannel))
     }
 
     fun dismissNotifications(publicKey: PublicKey) = notifier.cancel(publicKey.string().hashCode())
@@ -202,6 +211,62 @@ class NotificationHelper @Inject constructor(private val context: Context) {
 
         notifier.notify(contact.publicKey.hashCode(), notificationBuilder.build())
     }
+
+    /**
+     * A message received in a group, added to the group's notification. [groupName] is the name to show; a
+     * private message says that it was sent to the user only.
+     */
+    fun showGroupMessageNotification(chatId: String, groupName: String, message: GroupMessage, silent: Boolean) {
+        if (ActivityCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            Log.w(TAG, "Received group message, notifications disallowed")
+            return
+        }
+
+        val tag = groupNotificationTag(chatId)
+        val author = Person.Builder()
+            .setName(message.peerName.ifEmpty { context.getText(R.string.contact_default_name) })
+            .setKey(message.peerPublicKey)
+            .build()
+        val self = Person.Builder().setName(context.getText(R.string.chat_from_you)).setKey("myself").build()
+        val style =
+            notifierOld.activeNotifications.find { it.notification.group == tag }?.notification?.let {
+                NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it)
+            } ?: NotificationCompat.MessagingStyle(self)
+        style.setConversationTitle(groupName).setGroupConversation(true)
+        val said = when {
+            message.type == MessageType.Action -> "* ${message.peerName} ${message.message}"
+            else -> message.message
+        }
+        val text = if (message.isPrivate) context.getString(R.string.group_notification_private, said) else said
+        style.messages.add(NotificationCompat.MessagingStyle.Message(text, message.timestamp, author))
+
+        val notification = NotificationCompat.Builder(context, GROUP_MESSAGE)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setSmallIcon(android.R.drawable.sym_action_chat)
+            .setContentTitle(groupName)
+            .setContentText(text)
+            .setContentIntent(
+                NavDeepLinkBuilder(context)
+                    .setGraph(R.navigation.nav_graph)
+                    .setDestination(R.id.groupChatFragment)
+                    .setArguments(bundleOf(GROUP_CHAT_ID to chatId))
+                    .createPendingIntent(),
+            )
+            .setAutoCancel(true)
+            .setSilent(silent)
+            .setStyle(style)
+            .setGroup(tag)
+            .build()
+        notifier.notify(tag.hashCode(), notification)
+    }
+
+    fun dismissGroupNotifications(chatId: String) = notifier.cancel(groupNotificationTag(chatId).hashCode())
+
+    private fun groupNotificationTag(chatId: String) = "group:$chatId"
 
     fun showFriendRequestNotification(friendRequest: FriendRequest, silent: Boolean) {
         if (ActivityCompat.checkSelfPermission(

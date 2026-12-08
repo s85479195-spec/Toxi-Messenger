@@ -297,6 +297,29 @@ class GroupManagerTest {
     }
 
     @Test
+    fun `whoever listens learns of each received message once it is stored, with the group as stored`() {
+        val group = create()
+        val bob = peerState(4, "Bob")
+        peerJoins(group, bob)
+        groups.setMuted(group.chatId.string(), true)
+        val heard = CopyOnWriteArrayList<Pair<GroupChat, GroupMessage>>()
+        manager.onReceived = { chat, message ->
+            // Already in the database.
+            assertTrue(messagesOf(group.chatId).any { it.message == message.message })
+            heard += chat to message
+        }
+
+        group.messageEvent(bob.peerId, "Hallo", 1)
+        group.messageEvent(bob.peerId, "psst", 2, private = true)
+        runBlocking { manager.sendMessage(group.chatId, "Selbst") }
+        settle()
+
+        assertEquals(listOf("Hallo" to false, "psst" to true), heard.map { it.second.message to it.second.isPrivate })
+        assertTrue(heard.all { it.first.chatId == group.chatId.string() && it.first.muted })
+        assertEquals(listOf("Bob", "Bob"), heard.map { it.second.peerName })
+    }
+
+    @Test
     fun `state events update the group, the password only as whether there is one`() {
         val group = create()
         val number = ToxGroupNumber(group.number)
