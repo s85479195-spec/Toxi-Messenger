@@ -572,25 +572,25 @@ class SettingsScreenTest {
     fun `settings in the light theme`() = render("settings-light", defaults)
 
     @Test
-    @Config(qualifiers = "w411dp-h3200dp-night-xxhdpi")
+    @Config(qualifiers = "w411dp-h3600dp-night-xxhdpi")
     fun `all settings in the dark theme`() = render("settings-dark-full", busy)
 
     @Test
-    @Config(qualifiers = "w411dp-h3200dp-xxhdpi")
+    @Config(qualifiers = "w411dp-h3600dp-xxhdpi")
     fun `all settings in the light theme`() = render("settings-light-full", busy)
 
     @Test
-    @Config(qualifiers = "w411dp-h3200dp-night-xxhdpi")
+    @Config(qualifiers = "w411dp-h3600dp-night-xxhdpi")
     fun `all settings in the yellow variant at night`() =
         render("settings-dark-yellow-full", busy.copy(accent = ToxiVariant.Yellow), ToxiVariant.Yellow)
 
     @Test
-    @Config(qualifiers = "w411dp-h3200dp-xxhdpi")
+    @Config(qualifiers = "w411dp-h3600dp-xxhdpi")
     fun `all settings in the green variant by day`() =
         render("settings-light-green-full", busy.copy(accent = ToxiVariant.Green), ToxiVariant.Green)
 
     @Test
-    @Config(qualifiers = "w360dp-h14000dp-night-xhdpi", fontScale = 2f)
+    @Config(qualifiers = "w360dp-h16000dp-night-xhdpi", fontScale = 2f)
     fun `all settings with the largest font`() {
         render("settings-dark-large-font-full", busy)
         // Nothing is cut off: the pickers wrap and the last row is still there.
@@ -599,7 +599,7 @@ class SettingsScreenTest {
     }
 
     @Test
-    @Config(qualifiers = "ar-ldrtl-w411dp-h3200dp-night-xxhdpi")
+    @Config(qualifiers = "ar-ldrtl-w411dp-h3600dp-night-xxhdpi")
     fun `all settings from right to left`() {
         rule.setContent { ToxiTheme { SettingsScreen(busy, recording) } }
         rule.waitForIdle()

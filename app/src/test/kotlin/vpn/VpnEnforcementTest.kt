@@ -248,6 +248,8 @@ class VpnEnforcementTest {
             override fun inject(activity: MainActivity) = error("not part of this test")
             override fun inject(service: ToxService) = error("not part of this test")
             override fun inject(receiver: ActionReceiver) = error("not part of this test")
+            override fun tox() = graph.tox
+            override fun pushAddressSharer() = graph.pushAddressSharer
         }
         graph.vpnPolicy.setVpnOnly(true)
 
@@ -298,6 +300,8 @@ class VpnEnforcementTest {
                 BootstrapNodeJsonParser(),
                 nodeRegistry,
                 FakeDatabaseStartup(),
+                wakeUpSwitch,
+                wakeUpStore,
             )
         }
 
