@@ -27,8 +27,11 @@ import im.tox.tox4j.core.exceptions.ToxFileControlException
 import im.tox.tox4j.core.exceptions.ToxFileSendChunkException
 import im.tox.tox4j.core.exceptions.ToxFriendAddException
 import im.tox.tox4j.core.exceptions.ToxFriendCustomPacketException
+import im.tox.tox4j.core.exceptions.ToxGroupKickPeerException
 import im.tox.tox4j.core.exceptions.ToxGroupLeaveException
 import im.tox.tox4j.core.exceptions.ToxGroupSendPrivateMessageException
+import im.tox.tox4j.core.exceptions.ToxGroupSetIgnoreException
+import im.tox.tox4j.core.exceptions.ToxGroupSetRoleException
 import im.tox.tox4j.core.exceptions.ToxGroupStateQueryException
 import im.tox.tox4j.exceptions.ToxException
 import im.tox.tox4j.impl.jni.ToxAvImpl
@@ -36,6 +39,8 @@ import im.tox.tox4j.impl.jni.ToxCoreImpl
 import im.toxi.core.vo.ChatId
 import im.toxi.core.vo.FileKind
 import im.toxi.core.vo.GroupPrivacy
+import im.toxi.core.vo.GroupRole
+import im.toxi.core.vo.GroupVoice
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.PublicKey
 import im.toxi.core.vo.UserStatus
@@ -352,6 +357,70 @@ class ToxWrapper(
 
     private fun groupByChatId(chatId: ChatId): ToxGroupNumber = findGroup(chatId)
         ?: throw ToxGroupStateQueryException(ToxGroupStateQueryException.Code.GROUP_NOT_FOUND)
+
+    // Moderation and the founder's controls (D4). toxcore checks the roles again (group_chats.c).
+
+    fun groupStateOf(chatId: ChatId): GroupState? = findGroup(chatId)?.let { groupState(it.value) }
+
+    fun groupPeerOf(chatId: ChatId, peerId: Int): GroupPeerState? =
+        findGroup(chatId)?.let { groupPeer(it.value, peerId) }
+
+    fun setGroupPeerRole(chatId: ChatId, peerId: Int, peerKey: PublicKey, role: GroupRole) {
+        val group = groupByChatId(chatId)
+        val peer = peerWithKey(group, peerId, peerKey)
+            ?: throw ToxGroupSetRoleException(ToxGroupSetRoleException.Code.PEER_NOT_FOUND)
+        tox.groupSetRole(group, peer, role.toToxType())
+    }
+
+    fun kickGroupPeer(chatId: ChatId, peerId: Int, peerKey: PublicKey) {
+        val group = groupByChatId(chatId)
+        val peer = peerWithKey(group, peerId, peerKey)
+            ?: throw ToxGroupKickPeerException(ToxGroupKickPeerException.Code.PEER_NOT_FOUND)
+        tox.groupKickPeer(group, peer)
+    }
+
+    fun setGroupPeerIgnored(chatId: ChatId, peerId: Int, peerKey: PublicKey, ignored: Boolean) {
+        val group = groupByChatId(chatId)
+        val peer = peerWithKey(group, peerId, peerKey)
+            ?: throw ToxGroupSetIgnoreException(ToxGroupSetIgnoreException.Code.PEER_NOT_FOUND)
+        tox.groupSetIgnore(group, peer, ignored)
+    }
+
+    fun setGroupTopicLock(chatId: ChatId, locked: Boolean) = tox.groupSetTopicLock(
+        groupByChatId(chatId),
+        if (locked) ToxGroupTopicLock.ENABLED else ToxGroupTopicLock.DISABLED,
+    )
+
+    fun setGroupVoice(chatId: ChatId, voice: GroupVoice) =
+        tox.groupSetVoiceState(groupByChatId(chatId), voice.toToxType())
+
+    fun setGroupPrivacy(chatId: ChatId, privacy: GroupPrivacy) =
+        tox.groupSetPrivacyState(groupByChatId(chatId), privacy.toToxType())
+
+    // The bindings hand the limit on as an int to toxcore's 16 bits, which would cut off a larger one.
+    fun setGroupPeerLimit(chatId: ChatId, limit: Int) {
+        require(limit in 1..MAX_GROUP_PEER_LIMIT) { "A peer limit from 1 to $MAX_GROUP_PEER_LIMIT" }
+        tox.groupSetPeerLimit(groupByChatId(chatId), limit)
+    }
+
+    // An empty password removes it (group_chats.c: set_gc_password_local).
+    fun changeGroupPassword(chatId: ChatId, password: String?) =
+        tox.groupSetPassword(groupByChatId(chatId), password.orEmpty().toByteArray())
+
+    fun groupPassword(chatId: ChatId): String = tox.groupGetPassword(groupByChatId(chatId)).decodeToString()
+
+    fun disconnectGroup(chatId: ChatId) = tox.groupDisconnect(groupByChatId(chatId))
+
+    // Peer IDs go to the next peer once one leaves: [peerId] counts only while it belongs to [peerKey].
+    private fun peerWithKey(group: ToxGroupNumber, peerId: Int, peerKey: PublicKey): ToxGroupPeerNumber? {
+        val peer = ToxGroupPeerNumber(peerId)
+        val current = try {
+            PublicKey.fromBytes(tox.groupPeerGetPublicKey(group, peer).value)
+        } catch (_: ToxException) {
+            null
+        }
+        return peer.takeIf { current == peerKey }
+    }
 
     // ToxAv, probably move these.
     fun startCall(pk: PublicKey) = av.call(contactByKey(pk), ToxAvBitRate(AUDIO_BIT_RATE), ToxAvBitRate(0))
