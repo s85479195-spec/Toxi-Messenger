@@ -284,7 +284,7 @@ class TestGraph {
     )
     val groupManager = GroupManager(scope, groupRepository, groupMessageRepository, groupInviteRepository, tox)
     val metadataScrubber = MetadataScrubber(context)
-    val notificationHelper = NotificationHelper(context)
+    val notificationHelper = NotificationHelper(context, settings)
     val groupNotifier = GroupNotifier(context, notificationHelper, tox)
     val vpnGuard = FakeVpnGuard()
     val vpnPolicy = VpnPolicy(settings, vpnGuard)

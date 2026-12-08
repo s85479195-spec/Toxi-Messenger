@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +54,7 @@ import im.toxi.app.lock.AppLockTimeout
 import im.toxi.app.lock.LockAvailability
 import im.toxi.app.settings.BootstrapNodeSource
 import im.toxi.app.settings.FtAutoAccept
+import im.toxi.app.settings.NotificationContent
 import im.toxi.app.settings.ToxiVariant
 import im.toxi.app.ui.design.Banner
 import im.toxi.app.ui.design.ListRow
@@ -74,8 +76,6 @@ import kotlinx.coroutines.flow.drop
 /** Why a file was not taken as the list of bootstrap nodes. */
 enum class NodeImportError { NoNodes, CopyFailed }
 
-/** Everything the settings screen shows. */
-@Immutable
 /** Whether Android's battery optimisation applies to Toxi (`PowerManager.isIgnoringBatteryOptimizations`). */
 enum class BatteryOptimization {
     /** Toxi is exempt: Android does not restrict it to save battery. */
@@ -101,6 +101,8 @@ data class WakeUpState(
     val failure: String? = null,
 )
 
+/** Everything the settings screen shows. */
+@Immutable
 data class SettingsState(
     /** 0 follows the system, 1 is light, 2 is dark. */
     val theme: Int = 2,
@@ -115,6 +117,7 @@ data class SettingsState(
     val nospam: Int? = 0,
     val disableScreenshots: Boolean = false,
     val appLock: AppLockSettings = AppLockSettings(),
+    val notificationContent: NotificationContent = NotificationContent.NameAndMessage,
     val removeMetadata: Boolean = true,
     val anonymiseFileNames: Boolean = false,
     val sendTyping: Boolean = true,
@@ -168,6 +171,7 @@ data class SettingsActions(
     /** On: only after Android confirmed the screen lock (SettingsFragment asks). */
     val onAppLock: (Boolean) -> Unit = {},
     val onAppLockTimeout: (AppLockTimeout) -> Unit = {},
+    val onNotificationContent: (NotificationContent) -> Unit = {},
     val onRemoveMetadata: (Boolean) -> Unit = {},
     val onAnonymiseFileNames: (Boolean) -> Unit = {},
     val onSendTyping: (Boolean) -> Unit = {},
@@ -194,7 +198,16 @@ data class SettingsActions(
     val onReachability: (Reachability) -> Unit = {},
 )
 
-private enum class Overlay { None, Password, Nospam, AppLockTimeout, FtAutoAccept, ProxyType, WakeUp }
+private enum class Overlay {
+    None,
+    Password,
+    Nospam,
+    AppLockTimeout,
+    NotificationContent,
+    FtAutoAccept,
+    ProxyType,
+    WakeUp,
+}
 
 private const val MAX_PORT = 65535
 private const val MAX_PORT_DIGITS = 5
@@ -252,6 +265,7 @@ fun SettingsScreen(
                         onPassword = { overlay = Overlay.Password },
                         onNospam = { overlay = Overlay.Nospam },
                         onAppLockTimeout = { overlay = Overlay.AppLockTimeout },
+                        onNotificationContent = { overlay = Overlay.NotificationContent },
                     )
                     ChatsSection(state, actions) { overlay = Overlay.FtAutoAccept }
                     Section(stringResource(R.string.settings_section_calls)) {
@@ -343,6 +357,36 @@ fun SettingsScreen(
                             null
                         },
                     )
+                }
+            }
+        }
+
+        // Open all the way and scrolling: the choices are only of use side by side, and with their explanations
+        // they are taller than half a screen.
+        Overlay.NotificationContent -> ToxiBottomSheet(
+            close,
+            title = stringResource(R.string.notification_content_title),
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    stringResource(R.string.notification_content_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Spacing.l).padding(bottom = Spacing.s),
+                )
+                Column(Modifier.selectableGroup()) {
+                    for (option in NotificationContent.entries) {
+                        RadioRow(
+                            notificationContentLabel(option),
+                            selected = state.notificationContent == option,
+                            onClick = {
+                                close()
+                                if (state.notificationContent != option) actions.onNotificationContent(option)
+                            },
+                            supporting = notificationContentHint(option),
+                        )
+                    }
                 }
             }
         }
@@ -616,6 +660,7 @@ private fun PrivacySection(
     onPassword: () -> Unit,
     onNospam: () -> Unit,
     onAppLockTimeout: () -> Unit,
+    onNotificationContent: () -> Unit,
 ) {
     Section(stringResource(R.string.settings_section_privacy)) {
         ListRow(
@@ -660,6 +705,14 @@ private fun PrivacySection(
             enabled = state.nospam != null && !state.applying,
         )
         AppLockRows(state.appLock, actions, onAppLockTimeout)
+        ListRow(
+            stringResource(R.string.notification_content_title),
+            supporting = notificationContentLabel(state.notificationContent),
+            leading = { RowIcon(ToxiIcons.Bell) },
+            trailing = { RowIcon(ToxiIcons.ChevronRight) },
+            onClick = onNotificationContent,
+            modifier = Modifier.testTag(NOTIFICATION_CONTENT_TAG),
+        )
         SwitchRow(
             stringResource(R.string.pref_block_screenshots),
             state.disableScreenshots,
@@ -740,6 +793,24 @@ private fun appLockTimeoutLabel(timeout: AppLockTimeout): String = stringResourc
         AppLockTimeout.OneMinute -> R.string.app_lock_timeout_1
         AppLockTimeout.FiveMinutes -> R.string.app_lock_timeout_5
         AppLockTimeout.FifteenMinutes -> R.string.app_lock_timeout_15
+    },
+)
+
+@Composable
+private fun notificationContentLabel(content: NotificationContent): String = stringResource(
+    when (content) {
+        NotificationContent.NameAndMessage -> R.string.notification_content_name_and_message
+        NotificationContent.NameOnly -> R.string.notification_content_name_only
+        NotificationContent.Nothing -> R.string.notification_content_nothing
+    },
+)
+
+@Composable
+private fun notificationContentHint(content: NotificationContent): String = stringResource(
+    when (content) {
+        NotificationContent.NameAndMessage -> R.string.notification_content_name_and_message_hint
+        NotificationContent.NameOnly -> R.string.notification_content_name_only_hint
+        NotificationContent.Nothing -> R.string.notification_content_nothing_hint
     },
 )
 
@@ -956,6 +1027,7 @@ internal fun nospamText(nospam: Int) = "%08X".format(nospam)
 /** Test tags of the swatches: the prefix followed by [ToxiVariant.key]. */
 const val DATABASE_NOTE_TAG = "database-note"
 const val APP_LOCK_TAG = "app-lock"
+const val NOTIFICATION_CONTENT_TAG = "notification-content"
 const val REACH_NOTE_TAG = "reach-note"
 const val REACH_STATUS_TAG = "reach-status"
 const val REACH_DIALOG_TAG = "reach-dialog"

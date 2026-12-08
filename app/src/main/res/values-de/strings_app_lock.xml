@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_lock_title">App-Sperre</string>
-    <string name="app_lock_hint">Bevor Toxi etwas zeigt, fragt es nach deiner Displaysperre oder deinen biometrischen Daten. Das verbirgt Toxi auf einem entsperrten Telefon; es verschlüsselt nichts. Tox läuft im Hintergrund weiter, und Benachrichtigungen zeigen weiter, was sie jetzt zeigen.</string>
+    <string name="app_lock_hint">Bevor Toxi etwas zeigt, fragt es nach deiner Displaysperre oder deinen biometrischen Daten. Das verbirgt Toxi auf einem entsperrten Telefon; es verschlüsselt nichts. Tox läuft im Hintergrund weiter, und Benachrichtigungen zeigen, was unter „Benachrichtigungen zeigen“ eingestellt ist.</string>
     <string name="app_lock_hint_screenshots">Auf dieser Android-Version blockiert die App-Sperre auch Screenshots von Toxi, damit die Liste der zuletzt verwendeten Apps keine Inhalte zeigt.</string>
     <string name="app_lock_no_screen_lock">Dieses Gerät hat keine Displaysperre. Richte zuerst in den Android-Einstellungen eine PIN, ein Muster oder ein Passwort ein: Die App-Sperre fragt danach, und Toxi hat keine eigene PIN.</string>
     <string name="app_lock_unavailable">Android lässt Toxi auf diesem Gerät nicht nach der Displaysperre fragen (Code %1$d).</string>
@@ -25,7 +25,7 @@
     <string name="app_lock_locked_title">Toxi ist gesperrt</string>
     <string name="app_lock_locked_body">Entsperre es mit deiner Displaysperre oder deinen biometrischen Daten.</string>
     <string name="app_lock_unlock">Entsperren</string>
-    <string name="app_lock_locked_note">Während Toxi gesperrt ist, bleibt ein laufendes Tox online, und Benachrichtigungen zeigen, was sie immer zeigen. Die Sperre verbirgt nur, was Toxi zeigt; sie verschlüsselt nichts.</string>
+    <string name="app_lock_locked_note">Während Toxi gesperrt ist, bleibt ein laufendes Tox online, und Benachrichtigungen zeigen, was unter „Benachrichtigungen zeigen“ eingestellt ist. Die Sperre verbirgt nur, was Toxi zeigt; sie verschlüsselt nichts.</string>
     <string name="app_lock_locked_no_screen_lock">Dieses Gerät hat keine Displaysperre mehr, Android kann also nicht danach fragen. Schalte die App-Sperre aus, um Toxi zu öffnen; richte in den Android-Einstellungen eine Displaysperre ein, um sie wieder zu nutzen.</string>
     <string name="app_lock_turn_off_and_open">App-Sperre ausschalten und Toxi öffnen</string>
 </resources>

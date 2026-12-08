@@ -3,7 +3,7 @@
     <!-- The app lock (Privacy and security): Android's prompt for the screen lock or biometrics before Toxi shows
          anything. It hides; it encrypts nothing. Toxi has no PIN of its own. -->
     <string name="app_lock_title">App lock</string>
-    <string name="app_lock_hint">Before Toxi shows anything, it asks for your screen lock or biometrics. This hides Toxi on an unlocked phone; it does not encrypt anything. Tox keeps running in the background, and notifications keep showing what they show now.</string>
+    <string name="app_lock_hint">Before Toxi shows anything, it asks for your screen lock or biometrics. This hides Toxi on an unlocked phone; it does not encrypt anything. Tox keeps running in the background, and notifications show what is set under “Notifications show”.</string>
     <string name="app_lock_hint_screenshots">On this Android version the app lock also blocks screenshots of Toxi, so that the list of recent apps shows no content.</string>
     <string name="app_lock_no_screen_lock">This device has no screen lock. Set a PIN, pattern or password in Android\'s settings first: the app lock asks for it, and Toxi has no PIN of its own.</string>
     <!-- %1$d is Android's code for why it refuses. -->
@@ -31,7 +31,7 @@
     <string name="app_lock_locked_title">Toxi is locked</string>
     <string name="app_lock_locked_body">Unlock it with your screen lock or biometrics.</string>
     <string name="app_lock_unlock">Unlock</string>
-    <string name="app_lock_locked_note">While Toxi is locked, a running Tox stays online and notifications show what they always show. The lock only hides what Toxi shows; it encrypts nothing.</string>
+    <string name="app_lock_locked_note">While Toxi is locked, a running Tox stays online and notifications show what is set under “Notifications show”. The lock only hides what Toxi shows; it encrypts nothing.</string>
     <string name="app_lock_locked_no_screen_lock">This device no longer has a screen lock, so Android cannot ask for it. Turn off the app lock to open Toxi; set a screen lock in Android\'s settings to use the app lock again.</string>
     <string name="app_lock_turn_off_and_open">Turn off app lock and open Toxi</string>
 </resources>

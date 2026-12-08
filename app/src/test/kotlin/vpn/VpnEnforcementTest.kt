@@ -307,6 +307,7 @@ class VpnEnforcementTest {
                 wakeUpStore,
                 AppLock(MemoryAppLockStore()) { 0L },
                 FakeDeviceAuthentication(),
+                notificationHelper,
             )
         }
 

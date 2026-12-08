@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_content_title">Benachrichtigungen zeigen</string>
+    <string name="notification_content_hint">Was Toxi in die Benachrichtigungen zu Nachrichten, Gruppennachrichten, Freundschaftsanfragen und Anrufen schreibt. Was weggelassen wird, steht gar nicht in der Benachrichtigung: Sperrbildschirm, Benachrichtigungsleiste und Apps oder Uhren, die Benachrichtigungen mitlesen, können es nicht zeigen.\n\nDas gilt für neue Benachrichtigungen. Wählst du weniger, schließt Toxi die Benachrichtigungen zu Nachrichten und Anfragen, die es gerade zeigt; Ungelesenes bleibt in Toxi ungelesen. Ein laufender Anruf behält seine Benachrichtigung.</string>
+    <string name="notification_content_name_and_message">Name und Nachricht</string>
+    <string name="notification_content_name_and_message_hint">Wer geschrieben hat und was, wie bisher.</string>
+    <string name="notification_content_name_only">Nur Name</string>
+    <string name="notification_content_name_only_hint">Der Name des Kontakts oder der Gruppe und wie viele neue Nachrichten da sind, nicht ihr Inhalt. Freundschaftsanfragen zeigen den öffentlichen Schlüssel dessen, der fragt, ohne seinen Text. Antworten aus der Benachrichtigung geht weiterhin.</string>
+    <string name="notification_content_nothing">Weder Name noch Nachricht</string>
+    <string name="notification_content_nothing_hint">Nur, dass etwas gekommen ist, und wie viele Nachrichten. Anrufe sagen nicht, wer anruft. Antippen öffnet den Chat; Antworten aus der Benachrichtigung gibt es nicht, weil sie nicht sagt, an wen die Antwort ginge.</string>
+
+    <plurals name="notification_new_messages">
+        <item quantity="one">%1$d neue Nachricht</item>
+        <item quantity="other">%1$d neue Nachrichten</item>
+    </plurals>
+    <string name="notification_new_friend_request">Neue Freundschaftsanfrage</string>
+</resources>

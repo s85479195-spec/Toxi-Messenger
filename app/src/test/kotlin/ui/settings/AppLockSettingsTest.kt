@@ -71,7 +71,7 @@ class AppLockSettingsTest {
             "App lock",
             "Before Toxi shows anything, it asks for your screen lock or biometrics",
             "This hides Toxi on an unlocked phone; it does not encrypt anything.",
-            "Tox keeps running in the background, and notifications keep showing what they show now.",
+            "Tox keeps running in the background, and notifications show what is set under “Notifications show”.",
         )) {
             lockRow().assertTextContains(part, substring = true)
         }
