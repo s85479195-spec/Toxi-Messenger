@@ -10,6 +10,10 @@
     <string name="chat_transfer_progress">%1$s von %2$s</string>
     <string name="chat_transfer_missing">Die Angaben zu dieser Übertragung sind nicht mehr vorhanden</string>
     <string name="chat_transfer_open">Öffnen</string>
+    <!-- Below "Reply" in the menu of a message: how the quote is sent. -->
+    <string name="chat_reply_supporting">Zitiert sie mit „>“ am Zeilenanfang</string>
+    <!-- Read out for the quote a message starts with; %1$s is the quoted text. -->
+    <string name="chat_quote_spoken">Zitat: %1$s</string>
     <string name="chat_jump_to_newest">Zur neuesten Nachricht springen</string>
 
     <string name="delivery_waiting">Wartet</string>

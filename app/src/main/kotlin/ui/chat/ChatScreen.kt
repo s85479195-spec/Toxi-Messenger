@@ -36,6 +36,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
@@ -56,6 +57,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -219,6 +221,8 @@ fun ChatScreen(
     elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
 ) {
     var overlay by remember { mutableStateOf<Overlay?>(null) }
+    // Counts the times something asked for the cursor in the field, such as a reply.
+    var focusRequests by remember { mutableIntStateOf(0) }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -283,7 +287,7 @@ fun ChatScreen(
                     modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.xs),
                 )
             }
-            InputBar(input, state.canAttach, focusInput, actions.onAttach) { text, type ->
+            InputBar(input, state.canAttach, focusInput, focusRequests, actions.onAttach) { text, type ->
                 actions.onSend(text, type)
                 // What the user sends is shown, also to someone who was reading far up in the history.
                 listState.requestScrollToItem(0)
@@ -341,6 +345,13 @@ fun ChatScreen(
                     onSave = { id, name ->
                         overlay = null
                         actions.onSaveTransfer(id, name)
+                    },
+                    onReply = {
+                        overlay = null
+                        if (item is TextItem) {
+                            input.setTextAndPlaceCursorAtEnd(withReply(input.text.toString(), replyQuote(item.text)))
+                            focusRequests++
+                        }
                     },
                 )
             }
@@ -707,6 +718,7 @@ private fun MessageMenu(
     onCopy: (String) -> Unit,
     onDelete: () -> Unit,
     onSave: (Int, String) -> Unit,
+    onReply: () -> Unit,
 ) {
     val title = when (item) {
         is TransferItem -> item.fileName.truncated(40)
@@ -724,6 +736,12 @@ private fun MessageMenu(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
         if (item is TextItem) {
+            ListRow(
+                stringResource(R.string.reply),
+                supporting = stringResource(R.string.chat_reply_supporting),
+                leading = { Icon(ToxiIcons.Reply, contentDescription = null) },
+                onClick = onReply,
+            )
             ListRow(
                 stringResource(R.string.action_copy),
                 leading = { Icon(ToxiIcons.Copy, contentDescription = null) },
@@ -792,11 +810,12 @@ private fun InputBar(
     input: TextFieldState,
     canAttach: Boolean,
     focus: Boolean,
+    focusRequests: Int,
     onAttach: () -> Unit,
     onSend: (String, MessageType) -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
-    if (focus) LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    LaunchedEffect(focusRequests) { if (focus || focusRequests > 0) focusRequester.requestFocus() }
 
     val canSend by remember(input) { derivedStateOf { input.text.isNotBlank() } }
     val send = { type: MessageType ->

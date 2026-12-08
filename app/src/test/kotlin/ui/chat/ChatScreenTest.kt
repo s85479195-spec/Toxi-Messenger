@@ -21,6 +21,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -524,6 +525,42 @@ class ChatScreenTest {
     }
 
     @Test
+    fun `reply puts a quote of the message in front of what is being written`() {
+        val input = TextFieldState("my answer")
+        show(state(items(listOf(message("Are you there?\nIt is late", Sender.Received, now)))), input = input)
+
+        rule.onNodeWithText("Are you there?\nIt is late").performTouchInput { longClick() }
+        rule.onNodeWithText("Quotes it with “>” at the start of the lines").assertIsDisplayed()
+        rule.onNodeWithText("Reply").performClick()
+
+        assertEquals("> Are you there?\n> It is late\n\nmy answer", input.text.toString())
+        rule.onNodeWithTag(ChatTags.INPUT).assertIsFocused()
+        rule.onNodeWithText("Reply").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a message that starts with a quote shows it set off and reads it out as a quote`() {
+        show(
+            state(
+                items(
+                    listOf(
+                        message("> Are you there?\nYes, here", Sender.Received, now),
+                        message(">.< no quote\nreally", Sender.Received, now),
+                    ),
+                ),
+            ),
+        )
+        rule.onNodeWithText("Yes, here").assertIsDisplayed()
+        rule.onNode(hasContentDescription("Quote: Are you there?")).assertExists()
+        rule.onNodeWithText("> Are you there?", substring = true).assertDoesNotExist()
+        // Only lines that start with "> " are a quote.
+        rule.onNodeWithText(">.< no quote\nreally").assertIsDisplayed()
+    }
+
+    private val bob = ForwardTarget.Friend("B0B".padEnd(64, '0'), "Bob", Presence.Offline)
+    private val cleo = ForwardTarget.Friend("C1E0".padEnd(64, '0'), "Cleo", Presence.Available)
+
+    @Test
     fun `delete asks first, quotes the shortened message and passes its id`() {
         val deleted = mutableListOf<Long>()
         val first = message("Keep", Sender.Received, now)
@@ -856,7 +893,7 @@ class ChatScreenTest {
             message("board-2-overview.png", Sender.Sent, now - 28 * MINUTE, MessageType.FileTransfer, 1),
             message("Got it, thanks.", Sender.Received, now - 20 * MINUTE),
             message("The mascot on the empty state is my favourite.", Sender.Received, now - 20 * MINUTE + 15_000),
-            message("Mine too.", Sender.Sent, now - 10 * MINUTE),
+            message("> The mascot on the empty state is my favourite.\nMine too.", Sender.Sent, now - 10 * MINUTE),
             message("I will be offline for a bit, write anyway.", Sender.Sent, 0),
         )
         val transfers = listOf(transfer(1, "board-2-overview.png", 1_843_200, outgoing = true, progress = 1_843_200))

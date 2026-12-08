@@ -20,6 +20,10 @@
     <string name="chat_transfer_missing">The details of this transfer are gone</string>
     <!-- Opens a received file in another app. -->
     <string name="chat_transfer_open">Open</string>
+    <!-- Below "Reply" in the menu of a message: how the quote is sent. -->
+    <string name="chat_reply_supporting">Quotes it with “>” at the start of the lines</string>
+    <!-- Read out for the quote a message starts with; %1$s is the quoted text. -->
+    <string name="chat_quote_spoken">Quote: %1$s</string>
     <string name="chat_jump_to_newest">Jump to the newest message</string>
 
     <!-- The state of a message the user wrote. Tox reports delivery only, never that a message was read. -->

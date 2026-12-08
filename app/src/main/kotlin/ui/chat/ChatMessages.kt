@@ -10,6 +10,7 @@ import android.text.style.URLSpan
 import android.text.util.Linkify
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,12 +18,16 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -213,8 +218,9 @@ fun TextMessage(
     modifier: Modifier = Modifier,
 ) {
     val open by rememberUpdatedState(onOpenLink)
+    val quoted = remember(item.text, item.action) { if (item.action) null else splitQuote(item.text) }
     val text = remember(item.text, item.action) {
-        linkified(if (item.action) "* ${item.text}" else item.text) { open(it) }
+        linkified(if (item.action) "* ${item.text}" else quoted?.body ?: item.text) { open(it) }
     }
     val own = if (item.outgoing) stringResource(R.string.chat_from_you) else null
     val joined = item.position == BubblePosition.Middle || item.position == BubblePosition.Last
@@ -247,6 +253,7 @@ fun TextMessage(
                 modifier = press,
             ) {
                 Column(Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s)) {
+                    if (quoted != null) QuoteBlock(quoted.quote, content)
                     Text(text, style = MaterialTheme.typography.bodyLarge)
                     if (item.showMeta) {
                         TextMeta(item, contactName, content, Modifier.align(Alignment.End).padding(top = Spacing.xxs))
@@ -256,6 +263,42 @@ fun TextMessage(
         }
     }
 }
+
+/** Lines of a quote shown in a bubble; the whole quote is in the message and in what is read out. */
+private const val QUOTE_LINES = 4
+
+/**
+ * The quote a message starts with (see [splitQuote]), set off by a line on its start side and read out as
+ * "Quote: …". It is only shown so: the message itself is plain text with "> " in front of the quoted lines.
+ */
+@Composable
+private fun QuoteBlock(quote: String, color: Color) {
+    val spoken = stringResource(R.string.chat_quote_spoken, quote)
+    Row(
+        Modifier
+            .padding(bottom = Spacing.xs)
+            .height(IntrinsicSize.Min)
+            .clearAndSetSemantics { contentDescription = spoken },
+    ) {
+        Box(
+            Modifier
+                .width(3.dp)
+                .fillMaxHeight()
+                .background(color.copy(alpha = QUOTE_BAR_ALPHA), RoundedCornerShape(2.dp)),
+        )
+        Text(
+            quote,
+            style = MaterialTheme.typography.bodyMedium,
+            color = color.copy(alpha = QUOTE_TEXT_ALPHA),
+            maxLines = QUOTE_LINES,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = Spacing.s),
+        )
+    }
+}
+
+private const val QUOTE_BAR_ALPHA = 0.6f
+private const val QUOTE_TEXT_ALPHA = 0.85f
 
 /** What the user can do with the transfers of the list. */
 class TransferActions(
