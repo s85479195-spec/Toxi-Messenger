@@ -12,6 +12,7 @@ import im.toxi.core.repository.MessageRepository
 import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.ContactUnread
 import im.toxi.core.vo.Message
+import im.toxi.core.vo.MessageText
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.PublicKey
 import im.toxi.core.vo.Sender
@@ -61,6 +62,16 @@ class ChatManager @Inject constructor(
 
     /** The message with this id, if it still exists. Reads the database: not on the main thread. */
     fun message(id: Long): Message? = messageRepository.find(id)
+
+    /**
+     * Up to [limit] text messages of the chat with [publicKey] older than the one with id [before], newest
+     * first, id and text only: a search goes through them a part at a time. Not on the main thread.
+     */
+    fun messageTexts(publicKey: PublicKey, before: Long, limit: Int): List<MessageText> =
+        messageRepository.texts(publicKey.string(), before, limit)
+
+    /** Where the message with [id] is in the chat with [publicKey]: 0 for the newest. Not on the main thread. */
+    fun positionOf(publicKey: PublicKey, id: Long): Int = messageRepository.positionOf(publicKey.string(), id)
 
     /** The newest message of each chat, for the chat list. */
     fun latestMessages(): Flow<List<Message>> = messageRepository.getLatest()

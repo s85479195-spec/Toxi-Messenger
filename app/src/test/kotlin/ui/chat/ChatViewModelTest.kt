@@ -287,4 +287,36 @@ class ChatViewModelTest {
         assertEquals(PUSH_URL, wakeCalls.single().first.toString())
         awaitUntil("the second message to be queued") { messages().size == 2 }
     }
+
+    @Test
+    fun `search finds the texts of this chat whatever the case and accents, newest first, and steps through them`() {
+        val dao = graph.db.messageDao()
+        val older = dao.save(Message(PK, "Café at eight?", Sender.Received, MessageType.Normal, 0, 1))
+        dao.save(Message(PK, "cafe.png", Sender.Received, MessageType.FileTransfer, 4711, 2))
+        dao.save(Message(PK, "Something else", Sender.Sent, MessageType.Normal, 0, 3))
+        val newer = dao.save(Message(PK, "> Café at eight?\nYES, the CAFE", Sender.Sent, MessageType.Normal, 0, 4))
+        dao.save(Message(OTHER, "cafe", Sender.Received, MessageType.Normal, 0, 5))
+
+        vm.search("")
+        assertEquals(ChatSearch("", hits = emptyList()), vm.search.value)
+
+        vm.search("cafe")
+        assertEquals(ChatSearch("cafe"), vm.search.value, "looking")
+        awaitUntil("the hits") { vm.search.value?.position != null }
+        // File names are not searched; the newest hit is at the end of the list.
+        assertEquals(ChatSearch("cafe", hits = listOf(newer, older), position = 0), vm.search.value)
+
+        vm.moveSearch(1)
+        awaitUntil("the place of the older hit") { vm.search.value?.position != null }
+        assertEquals(ChatSearch("cafe", listOf(newer, older), current = 1, position = 3), vm.search.value)
+        vm.moveSearch(1)
+        assertEquals(1, vm.search.value?.current, "there is nothing older")
+
+        vm.search("tea")
+        awaitUntil("the search to end") { vm.search.value?.hits != null }
+        assertEquals(ChatSearch("tea", hits = emptyList()), vm.search.value)
+
+        vm.search(null)
+        assertNull(vm.search.value)
+    }
 }

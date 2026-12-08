@@ -121,6 +121,7 @@ class ChatFragment : Fragment() {
             val cleaned by viewModel.cleanedTransfers.collectAsStateWithLifecycle()
             val awaiting by viewModel.awaitingReceipt.collectAsStateWithLifecycle()
             val forwardTargets by viewModel.forwardTargets.collectAsStateWithLifecycle()
+            val search by viewModel.search.collectAsStateWithLifecycle()
             val call by viewModel.callState.observeAsState(CallAvailability.Unavailable)
             val ongoing by viewModel.ongoingCall.observeAsState()
             val preparing by viewModel.preparing.collectAsStateWithLifecycle()
@@ -150,6 +151,7 @@ class ChatFragment : Fragment() {
                     uncleanable = uncleanable.map { it.displayName },
                     wakeOffer = contact?.pushUrlOffered != null,
                     forwardTargets = forwardTargets,
+                    search = search,
                 ),
                 history = history,
                 input = viewModel.input,
@@ -223,6 +225,8 @@ class ChatFragment : Fragment() {
         },
         onDelete = viewModel::delete,
         onForward = { id, target -> viewModel.forward(id, target) },
+        onSearch = viewModel::search,
+        onSearchStep = viewModel::moveSearch,
         onSaveTransfer = { id, fileName ->
             selectedFt = id
             exportFtLauncher.launch(fileName)

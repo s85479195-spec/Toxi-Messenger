@@ -12,6 +12,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import im.toxi.core.vo.ContactUnread
 import im.toxi.core.vo.Message
+import im.toxi.core.vo.MessageText
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.Sender
 import kotlinx.coroutines.flow.Flow
@@ -34,6 +35,25 @@ interface MessageDao {
 
     @Query("SELECT * FROM messages WHERE id == :id")
     fun find(id: Long): Message?
+
+    /**
+     * The id and text of up to [limit] text and action messages of [conversation] older than [before], newest
+     * first: what a search in the chat goes through, a part at a time, along the index on the conversation.
+     */
+    @Query(
+        "SELECT id, message FROM messages WHERE conversation == :conversation AND id < :before AND type != :file " +
+            "ORDER BY id DESC LIMIT :limit",
+    )
+    fun texts(
+        conversation: String,
+        before: Long,
+        limit: Int,
+        file: MessageType = MessageType.FileTransfer,
+    ): List<MessageText>
+
+    /** How many messages of [conversation] are newer than the one with [id]: its place in the chat, newest first. */
+    @Query("SELECT COUNT(*) FROM messages WHERE conversation == :conversation AND id > :id")
+    fun countNewer(conversation: String, id: Long): Int
 
     /**
      * The user's own text and action messages in [conversation] that the friend's client has not confirmed,

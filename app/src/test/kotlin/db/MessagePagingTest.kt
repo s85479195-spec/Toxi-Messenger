@@ -91,4 +91,43 @@ class MessagePagingTest {
             assertFalse(plan.any { "TEMP B-TREE" in it }, "$sql: $plan")
         }
     }
+
+    @Test
+    fun `search reads the texts newest first, part by part, without files and other chats`() {
+        val dao = db.messageDao()
+        val file = dao.save(Message(ADA, "Message 7.png", Sender.Received, MessageType.FileTransfer, 3, NEWEST + 1))
+
+        val first = dao.texts(ADA, Long.MAX_VALUE, 3)
+        assertEquals(listOf("Message $COUNT", "Message ${COUNT - 1}", "Message ${COUNT - 2}"), first.map { it.message })
+        val next = dao.texts(ADA, first.last().id, 2)
+        assertEquals(listOf("Message ${COUNT - 3}", "Message ${COUNT - 4}"), next.map { it.message })
+
+        val all = dao.texts(ADA, Long.MAX_VALUE, COUNT * 2)
+        assertEquals(COUNT, all.size)
+        assertFalse(all.any { it.id == file })
+    }
+
+    @Test
+    fun `the place of a message in its chat is the number of newer ones there`() {
+        val dao = db.messageDao()
+        val texts = dao.texts(ADA, Long.MAX_VALUE, COUNT)
+        assertEquals(0, dao.countNewer(ADA, texts.first().id))
+        assertEquals(COUNT / 2, dao.countNewer(ADA, texts[COUNT / 2].id))
+        // Bob's message is newer than all of Ada's: it does not count.
+        assertEquals(COUNT - 1, dao.countNewer(ADA, texts.last().id))
+    }
+
+    @Test
+    fun `search and the place of a hit walk the index on the conversation and sort nothing`() {
+        val file = MessageType.FileTransfer.ordinal
+        for (sql in listOf(
+            "SELECT id, message FROM messages WHERE conversation == ? AND id < 15000 AND type != $file " +
+                "ORDER BY id DESC LIMIT 2000",
+            "SELECT COUNT(*) FROM messages WHERE conversation == ? AND id > 15000",
+        )) {
+            val plan = plan(sql)
+            assertTrue(plan.any { "INDEX index_messages_conversation" in it }, "$sql: $plan")
+            assertFalse(plan.any { "TEMP B-TREE" in it || "SCAN" in it }, "$sql: $plan")
+        }
+    }
 }

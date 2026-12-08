@@ -9,6 +9,7 @@ import androidx.paging.PagingSource
 import im.toxi.core.db.MessageDao
 import im.toxi.core.vo.ContactUnread
 import im.toxi.core.vo.Message
+import im.toxi.core.vo.MessageText
 import java.util.Date
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -32,6 +33,13 @@ class MessageRepository @Inject internal constructor(
     fun pages(conversation: String): PagingSource<Int, Message> = messageDao.pages(conversation)
 
     fun find(id: Long): Message? = messageDao.find(id)
+
+    /** Text messages of [conversation] older than [before], newest first, [limit] at most; see MessageDao.texts. */
+    fun texts(conversation: String, before: Long, limit: Int): List<MessageText> =
+        messageDao.texts(conversation, before, limit)
+
+    /** The place of the message with [id] in [conversation], counted from the newest, which is 0. */
+    fun positionOf(conversation: String, id: Long): Int = messageDao.countNewer(conversation, id)
 
     /** The user's own text messages that the friend's client has not confirmed, oldest first. */
     fun getUndelivered(conversation: String): List<Message> = messageDao.loadUndelivered(conversation)

@@ -39,6 +39,19 @@
     <string name="chat_forward_failed">Could not forward to %1$s</string>
     <string name="chat_jump_to_newest">Jump to the newest message</string>
 
+    <!-- Searching the messages of one chat, on this device. -->
+    <string name="chat_search">Search in chat</string>
+    <string name="chat_search_hint">Search messages</string>
+    <string name="chat_search_close">Close search</string>
+    <string name="chat_search_older">Older match</string>
+    <string name="chat_search_newer">Newer match</string>
+    <!-- %1$d is the number of the match shown, counted from the newest; %2$d how many there are. -->
+    <string name="chat_search_count">%1$d of %2$d</string>
+    <!-- %1$s is what was searched for. -->
+    <string name="chat_search_none">No message contains “%1$s”</string>
+    <string name="chat_search_running">Searching…</string>
+    <string name="chat_search_scope">Searches the messages stored on this device, not file names.</string>
+
     <!-- The state of a message the user wrote. Tox reports delivery only, never that a message was read. -->
     <!-- Not handed to Tox yet: the contact is offline. -->
     <string name="delivery_waiting">Waiting</string>

@@ -4,6 +4,7 @@
 
 package im.toxi.app.ui.chat
 
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.input.TextFieldState
@@ -12,11 +13,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.viewModelScope
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
@@ -34,6 +37,7 @@ import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.PublicKey
 import im.toxi.core.vo.Sender
 import java.text.DateFormat
+import java.time.Duration
 import java.util.Date
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
@@ -45,6 +49,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -100,6 +105,7 @@ class LongHistoryTest {
                 if (showing) {
                     history = vm.history.collectAsLazyPagingItems()
                     val transfers by vm.transfers.collectAsState()
+                    val search by vm.search.collectAsState()
                     ChatScreen(
                         ChatState(
                             name = "Ada Lovelace",
@@ -108,10 +114,11 @@ class LongHistoryTest {
                             transfers = transfers,
                             call = CallAvailability.Available,
                             canAttach = true,
+                            search = search,
                         ),
                         history,
                         TextFieldState(),
-                        ChatActions(),
+                        ChatActions(onSearch = vm::search, onSearchStep = vm::moveSearch),
                         listState = listState,
                         now = { now },
                     )
@@ -121,6 +128,12 @@ class LongHistoryTest {
     }
 
     private fun awaitText(text: String) = rule.waitUntil(TIMEOUT_MS) {
+        rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    /** As [awaitText], with the clock of the main thread running: the search waits for a pause in the typing. */
+    private fun awaitTextRunning(text: String) = rule.waitUntil(TIMEOUT_MS) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10))
         rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     }
 
@@ -208,5 +221,38 @@ class LongHistoryTest {
 
         assertEquals(reading, firstVisibleKey())
         rule.onNodeWithText("Message ${COUNT - 5_000}").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a search finds messages far up and brings them into view one after the other`() {
+        show()
+        awaitText("Message $COUNT")
+        rule.onNodeWithContentDescription("More options").performClick()
+        rule.onNodeWithText("Search in chat").performClick()
+
+        val start = System.nanoTime()
+        rule.onNode(hasSetTextAction()).performTextInput("MESSAGE 7")
+        // 7, 70 to 79, 700 to 799 and 7000 to 7999; the newest of them is 22 000 messages up.
+        awaitTextRunning("1 of 1111")
+        awaitText("Message 7999")
+        println(
+            "LongHistoryTest: search through $COUNT messages done after ${(System.nanoTime() - start) / 1_000_000} ms",
+        )
+        rule.waitForIdle()
+        rule.onNodeWithText("Message 7999").assertIsDisplayed()
+        assertTrue("${loaded()} messages loaded", loaded() <= MAX_LOADED)
+        saveScreenshot(rule.activity.window.decorView, "chat-search-long-history")
+
+        rule.onNodeWithContentDescription("Older match").performClick()
+        awaitTextRunning("2 of 1111")
+        awaitText("Message 7998")
+        rule.waitForIdle()
+        rule.onNodeWithText("Message 7998").assertIsDisplayed()
+
+        rule.onNodeWithContentDescription("Close search").performClick()
+        rule.waitForIdle()
+        assertEquals(null, vm.search.value)
+        // The place stays where the search left it.
+        rule.onNodeWithText("Message 7998").assertIsDisplayed()
     }
 }

@@ -207,7 +207,7 @@ private fun Sided(outgoing: Boolean, joined: Boolean, modifier: Modifier = Modif
  * A text message as a bubble (outgoing in the fill colour, incoming on the
  * raised surface) or, for an action ("/me"), as slanted text without a
  * bubble behind a star. Screen readers hear "You" before the user's own
- * messages.
+ * messages. [marks] are those of a search in the chat.
  */
 @Composable
 fun TextMessage(
@@ -216,12 +216,15 @@ fun TextMessage(
     onLongClick: () -> Unit,
     onOpenLink: (String) -> Unit,
     modifier: Modifier = Modifier,
+    marks: SearchMarks? = null,
 ) {
     val open by rememberUpdatedState(onOpenLink)
     val quoted = remember(item.text, item.action) { if (item.action) null else splitQuote(item.text) }
-    val text = remember(item.text, item.action) {
+    val linked = remember(item.text, item.action) {
         linkified(if (item.action) "* ${item.text}" else quoted?.body ?: item.text) { open(it) }
     }
+    val current = marks?.currentId == item.key
+    val text = remember(linked, marks?.query, current) { marks?.let { linked.marked(it.query, current) } ?: linked }
     val own = if (item.outgoing) stringResource(R.string.chat_from_you) else null
     val joined = item.position == BubblePosition.Middle || item.position == BubblePosition.Last
     val press = Modifier
@@ -253,7 +256,7 @@ fun TextMessage(
                 modifier = press,
             ) {
                 Column(Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s)) {
-                    if (quoted != null) QuoteBlock(quoted.quote, content)
+                    if (quoted != null) QuoteBlock(quoted.quote, content, marks?.query, current)
                     Text(text, style = MaterialTheme.typography.bodyLarge)
                     if (item.showMeta) {
                         TextMeta(item, contactName, content, Modifier.align(Alignment.End).padding(top = Spacing.xxs))
@@ -270,10 +273,14 @@ private const val QUOTE_LINES = 4
 /**
  * The quote a message starts with (see [splitQuote]), set off by a line on its start side and read out as
  * "Quote: …". It is only shown so: the message itself is plain text with "> " in front of the quoted lines.
+ * A quote in which a search ([query]) finds something is shown whole, with what it found marked.
  */
 @Composable
-private fun QuoteBlock(quote: String, color: Color) {
+private fun QuoteBlock(quote: String, color: Color, query: Folded? = null, current: Boolean = false) {
     val spoken = stringResource(R.string.chat_quote_spoken, quote)
+    val text = remember(quote, query, current) {
+        AnnotatedString(quote).let { if (query == null) it else it.marked(query, current) }
+    }
     Row(
         Modifier
             .padding(bottom = Spacing.xs)
@@ -287,10 +294,10 @@ private fun QuoteBlock(quote: String, color: Color) {
                 .background(color.copy(alpha = QUOTE_BAR_ALPHA), RoundedCornerShape(2.dp)),
         )
         Text(
-            quote,
+            text,
             style = MaterialTheme.typography.bodyMedium,
             color = color.copy(alpha = QUOTE_TEXT_ALPHA),
-            maxLines = QUOTE_LINES,
+            maxLines = if (text.spanStyles.isEmpty()) QUOTE_LINES else Int.MAX_VALUE,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = Spacing.s),
         )

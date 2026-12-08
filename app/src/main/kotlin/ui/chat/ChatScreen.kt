@@ -6,6 +6,7 @@ package im.toxi.app.ui.chat
 
 import android.os.SystemClock
 import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,6 +38,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.foundation.verticalScroll
@@ -64,7 +66,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,12 +76,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -100,6 +107,7 @@ import im.toxi.app.ui.design.Mascot
 import im.toxi.app.ui.design.MascotArt
 import im.toxi.app.ui.design.PlainIconButton
 import im.toxi.app.ui.design.Presence
+import im.toxi.app.ui.design.SearchField
 import im.toxi.app.ui.design.ToxiBottomSheet
 import im.toxi.app.ui.design.ToxiDialog
 import im.toxi.app.ui.design.ToxiIcons
@@ -121,6 +129,7 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.TimeZone
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private const val MAX_CONFIRM_DELETE_STRING_LENGTH = 20
@@ -168,6 +177,8 @@ data class ChatState(
     val wakeOffer: Boolean = false,
     /** The other chats a message can be forwarded to. */
     val forwardTargets: List<ForwardTarget> = emptyList(),
+    /** The search in the chat; null while it is not open. */
+    val search: ChatSearch? = null,
 )
 
 /** What the user can do on the chat screen. */
@@ -195,6 +206,10 @@ class ChatActions(
     /** The message with this id goes to [ForwardTarget] as a new message of the user's. */
     val onForward: (messageId: Long, target: ForwardTarget) -> Unit = { _, _ -> },
     val onOpenLink: (uri: String) -> Unit = {},
+    /** The text in the search field: "" opens the search, null closes it. */
+    val onSearch: (query: String?) -> Unit = {},
+    /** To the next hit: 1 for the next older one, -1 for the next newer one. */
+    val onSearchStep: (step: Int) -> Unit = {},
     val transfers: TransferActions = TransferActions(),
 )
 
@@ -230,24 +245,50 @@ fun ChatScreen(
     var overlay by remember { mutableStateOf<Overlay?>(null) }
     // Counts the times something asked for the cursor in the field, such as a reply.
     var focusRequests by remember { mutableIntStateOf(0) }
+    val search = state.search
+    val searchInput = rememberTextFieldState()
+    val onSearch by rememberUpdatedState(actions.onSearch)
+    if (search != null) {
+        LaunchedEffect(searchInput) { snapshotFlow { searchInput.text.toString() }.collect { onSearch(it) } }
+        BackHandler { onSearch(null) }
+    }
+    // The hit shown is brought into view once it is known where it is; below the typing indicator if any.
+    val typing by rememberUpdatedState(state.typing)
+    LaunchedEffect(search?.currentId, search?.position) {
+        val position = search?.position ?: return@LaunchedEffect
+        val index = position + if (typing) 1 else 0
+        listState.scrollToItem(index)
+        // Rows not read yet stand in at one height. Near the oldest message the list is placed by them, and the
+        // hit could end up above the screen once the rows are read; then it is scrolled to again.
+        snapshotFlow { position < history.itemCount && history.peek(position) != null }.first { it }
+        listState.scrollToItem(index)
+    }
     Scaffold(
         modifier = modifier,
         topBar = {
-            ChatTopBar(
-                state = state,
-                onBack = actions.onBack,
-                onOpenProfile = actions.onOpenProfile,
-                onCall = {
-                    when {
-                        state.call == CallAvailability.Wake -> actions.onWake()
-                        state.confirmCall -> overlay = Overlay.ConfirmCall
-                        else -> actions.onCall()
-                    }
-                },
-                onExportHistory = actions.onExportHistory,
-                onClearHistory = { overlay = Overlay.ConfirmClear },
-                onDeliveryLegend = { overlay = Overlay.DeliveryLegend },
-            )
+            if (search != null) {
+                ChatSearchBar(searchInput) { actions.onSearch(null) }
+            } else {
+                ChatTopBar(
+                    state = state,
+                    onBack = actions.onBack,
+                    onOpenProfile = actions.onOpenProfile,
+                    onCall = {
+                        when {
+                            state.call == CallAvailability.Wake -> actions.onWake()
+                            state.confirmCall -> overlay = Overlay.ConfirmCall
+                            else -> actions.onCall()
+                        }
+                    },
+                    onSearch = {
+                        searchInput.clearText()
+                        actions.onSearch("")
+                    },
+                    onExportHistory = actions.onExportHistory,
+                    onClearHistory = { overlay = Overlay.ConfirmClear },
+                    onDeliveryLegend = { overlay = Overlay.DeliveryLegend },
+                )
+            }
         },
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -294,10 +335,14 @@ fun ChatScreen(
                     modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.xs),
                 )
             }
-            InputBar(input, state.canAttach, focusInput, focusRequests, actions.onAttach) { text, type ->
-                actions.onSend(text, type)
-                // What the user sends is shown, also to someone who was reading far up in the history.
-                listState.requestScrollToItem(0)
+            if (search != null) {
+                SearchSteps(search, actions.onSearchStep)
+            } else {
+                InputBar(input, state.canAttach, focusInput, focusRequests, actions.onAttach) { text, type ->
+                    actions.onSend(text, type)
+                    // What the user sends is shown, also to someone who was reading far up in the history.
+                    listState.requestScrollToItem(0)
+                }
             }
         }
     }
@@ -424,6 +469,7 @@ private fun ChatTopBar(
     onBack: () -> Unit,
     onOpenProfile: () -> Unit,
     onCall: () -> Unit,
+    onSearch: () -> Unit,
     onExportHistory: () -> Unit,
     onClearHistory: () -> Unit,
     onDeliveryLegend: () -> Unit,
@@ -497,6 +543,13 @@ private fun ChatTopBar(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
                     DropdownMenuItem(
+                        text = { Text(stringResource(R.string.chat_search)) },
+                        onClick = {
+                            open = false
+                            onSearch()
+                        },
+                    )
+                    DropdownMenuItem(
                         text = { Text(stringResource(R.string.delivery_legend_title)) },
                         onClick = {
                             open = false
@@ -520,6 +573,82 @@ private fun ChatTopBar(
                 }
             }
         }
+    }
+}
+
+/**
+ * The top bar while the chat is searched: back closes the search, the
+ * field has the cursor. The keyboard's search key hides the keyboard, so
+ * that the hits can be seen.
+ */
+@Composable
+private fun ChatSearchBar(input: TextFieldState, onClose: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(focus) { focus.requestFocus() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onSurface) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                )
+                .heightIn(min = 64.dp)
+                .padding(start = Spacing.xs, end = Spacing.m),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PlainIconButton(ToxiIcons.Back, stringResource(R.string.chat_search_close), onClose)
+            SearchField(
+                input,
+                stringResource(R.string.chat_search_hint),
+                Modifier.weight(1f).focusRequester(focus),
+                icon = ToxiIcons.Search,
+                onSearch = { keyboard?.hide() },
+            )
+        }
+    }
+}
+
+/**
+ * In place of the bar to write in while the chat is searched: which hit is
+ * shown of how many (read out when it changes), or that nothing was found,
+ * and the buttons to the next older and newer hit. Before anything is
+ * typed it says what is searched.
+ */
+@Composable
+private fun SearchSteps(search: ChatSearch, onStep: (Int) -> Unit) {
+    val query = search.query.trim()
+    val hits = search.hits
+    val status = when {
+        query.isEmpty() -> stringResource(R.string.chat_search_scope)
+        hits == null -> stringResource(R.string.chat_search_running)
+        hits.isEmpty() -> stringResource(R.string.chat_search_none, query)
+        else -> stringResource(R.string.chat_search_count, search.current + 1, hits.size)
+    }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = Spacing.l, end = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            status,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // Read out once there is a result, not for every letter typed.
+            modifier = Modifier.weight(1f).semantics { if (hits != null) liveRegion = LiveRegionMode.Polite },
+        )
+        val count = hits?.size ?: 0
+        PlainIconButton(
+            ToxiIcons.ChevronUp,
+            stringResource(R.string.chat_search_older),
+            { onStep(1) },
+            enabled = search.current < count - 1,
+        )
+        PlainIconButton(
+            ToxiIcons.ChevronDown,
+            stringResource(R.string.chat_search_newer),
+            { onStep(-1) },
+            enabled = count > 0 && search.current > 0,
+        )
     }
 }
 
@@ -666,6 +795,9 @@ private fun MessageList(
     val aspectRatios = remember { mutableStateMapOf<Long, Float>() }
     val today = now()
     val inputs = rowInputs(state, today)
+    val query = state.search?.query?.trim().orEmpty()
+    val folded = remember(query) { if (query.isEmpty()) null else fold(query) }
+    val marks = folded?.let { SearchMarks(it, state.search?.currentId) }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
@@ -690,7 +822,8 @@ private fun MessageList(
                 Column {
                     row.dayAbove?.let { DateSeparator(dayLabel(it, today)) }
                     when (val item = row.item) {
-                        is TextItem -> TextMessage(item, state.name, { onMenu(item) }, actions.onOpenLink)
+                        is TextItem ->
+                            TextMessage(item, state.name, { onMenu(item) }, actions.onOpenLink, marks = marks)
 
                         is TransferItem ->
                             TransferMessage(item, state.name, actions.transfers, aspectRatios, { onMenu(item) })
@@ -702,7 +835,8 @@ private fun MessageList(
         val away by remember(listState) { derivedStateOf { !listState.isAtEnd() } }
         // Outside the condition: the button leaves before the scroll it started has finished.
         val scope = rememberCoroutineScope()
-        if (away) {
+        // While searching, the arrows of the search go through the messages; a second arrow down would be confusing.
+        if (away && state.search == null) {
             val still = LocalReduceMotion.current
             // Floats over the messages, so it stands on a tile.
             PlainIconButton(

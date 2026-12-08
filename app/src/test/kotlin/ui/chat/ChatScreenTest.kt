@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -861,6 +863,116 @@ class ChatScreenTest {
         rule.onNodeWithText("lost.bin").assertIsDisplayed()
         rule.onNodeWithText("The details of this transfer are gone").assertIsDisplayed()
         for (action in listOf("Accept", "Reject", "Cancel", "Open")) rule.onNodeWithText(action).assertDoesNotExist()
+    }
+
+    // --- Search ---
+
+    private val searchField get() = rule.onNode(hasContentDescription("Search messages") and hasSetTextAction())
+
+    /** For each piece of text that is [text] (a message or a quote): the backgrounds of its marks, in order. */
+    private fun marksIn(text: String) = rule.onAllNodes(hasText(text), useUnmergedTree = true)
+        .fetchSemanticsNodes()
+        .map { node -> node.config[SemanticsProperties.Text].flatMap { it.spanStyles }.map { it.item.background } }
+
+    @Test
+    fun `search opens from the menu, says what it searches and hands on what is typed`() {
+        val queries = mutableListOf<String?>()
+        var state by mutableStateOf(state(items(listOf(message("See you at eight", Sender.Received, now)))))
+        val actions = ChatActions(onSearch = { queries += it })
+        val input = TextFieldState("half a draft")
+        rule.setContent { ToxiTheme { ChatScreen(state, history.collectAsLazyPagingItems(), input, actions) } }
+
+        rule.onNodeWithContentDescription("More options").performClick()
+        rule.onNodeWithText("Search in chat").performClick()
+        assertEquals(listOf<String?>(""), queries)
+
+        state = state.copy(search = ChatSearch("", hits = emptyList()))
+        searchField.assertIsFocused()
+        rule.onNodeWithText("Searches the messages stored on this device, not file names.").assertIsDisplayed()
+        // The bar to write in makes room; what was written is kept.
+        rule.onNodeWithTag(ChatTags.INPUT).assertDoesNotExist()
+        rule.onNodeWithContentDescription("Older match").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Newer match").assertIsNotEnabled()
+
+        searchField.performTextInput("eight")
+        rule.waitForIdle()
+        assertEquals("eight", queries.last())
+        state = state.copy(search = ChatSearch("eight"))
+        rule.onNodeWithText("Searching…").assertIsDisplayed()
+
+        rule.onNodeWithContentDescription("Close search").performClick()
+        assertEquals(null, queries.last())
+        state = state.copy(search = null)
+        rule.onNodeWithTag(ChatTags.INPUT).assert(hasText("half a draft"))
+    }
+
+    @Test
+    fun `back closes the search`() {
+        val queries = mutableListOf<String?>()
+        show(state().copy(search = ChatSearch("", hits = emptyList())), ChatActions(onSearch = { queries += it }))
+        rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        assertEquals(null, queries.last())
+    }
+
+    @Test
+    fun `hits are counted and marked, the shown one most, and the buttons go to older and newer ones`() {
+        val steps = mutableListOf<Int>()
+        val messages = listOf(
+            message("Café at eight?", Sender.Received, now - 3 * MINUTE),
+            message("Something else", Sender.Sent, now - 2 * MINUTE),
+            message("> Café at eight?\nYes, the CAFE", Sender.Sent, now - MINUTE),
+        )
+        val (older, _, newer) = messages.map { it.id }
+        var state by mutableStateOf(
+            state(items(messages)).copy(search = ChatSearch("cafe", hits = listOf(newer, older), position = 0)),
+        )
+        rule.setContent {
+            ToxiTheme {
+                ChatScreen(
+                    state,
+                    history.collectAsLazyPagingItems(),
+                    TextFieldState(),
+                    ChatActions(onSearchStep = { steps += it }),
+                    now = { now },
+                )
+            }
+        }
+
+        rule.onNodeWithText("1 of 2").assertIsDisplayed()
+        // The newest hit is the one shown, in its text and its quote; the other one is marked less.
+        val current = listOf(CurrentHitMark.background)
+        val other = listOf(HitMark.background)
+        assertEquals(listOf(current), marksIn("Yes, the CAFE"))
+        assertEquals(setOf(current, other), marksIn("Café at eight?").toSet())
+        assertEquals(listOf(emptyList<Any>()), marksIn("Something else"))
+        rule.onNodeWithContentDescription("Newer match").assertIsNotEnabled()
+        // For the picture, the field holds what was searched for; the state here is fixed, so nothing else changes.
+        searchField.performTextInput("cafe")
+        saveScreenshot(rule.activity.window.decorView, "chat-search")
+        rule.onNodeWithContentDescription("Older match").assertIsEnabled().performClick()
+        assertEquals(listOf(1), steps)
+
+        state = state.copy(search = ChatSearch("cafe", hits = listOf(newer, older), current = 1, position = 2))
+        rule.onNodeWithText("2 of 2").assertIsDisplayed()
+        assertEquals(listOf(other), marksIn("Yes, the CAFE"))
+        rule.onNodeWithContentDescription("Older match").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Newer match").assertIsEnabled().performClick()
+        assertEquals(listOf(1, -1), steps)
+
+        state = state.copy(search = ChatSearch("tea", hits = emptyList()))
+        rule.onNodeWithText("No message contains “tea”").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Older match").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Newer match").assertIsNotEnabled()
+        assertEquals(listOf(emptyList<Any>()), marksIn("Yes, the CAFE"))
+    }
+
+    @Test
+    fun `the hit shown is brought into view`() {
+        val messages = generated(400)
+        val hit = messages.single { it.message == "Message 37" }
+        show(state(items(messages)).copy(search = ChatSearch("message 37", hits = listOf(hit.id), position = 400 - 37)))
+        rule.onNodeWithText("Message 37").assertIsDisplayed()
+        rule.onNodeWithText("Message 400").assertDoesNotExist()
     }
 
     // --- The list ---

@@ -60,6 +60,9 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -78,6 +81,10 @@ import kotlinx.coroutines.withContext
 
 private const val TAG = "ChatViewModel"
 private const val STOP_TIMEOUT_MS = 5_000L
+
+// A search starts when the typing has paused this long, and reads this many messages at a time.
+private const val SEARCH_PAUSE_MS = 250L
+private const val SEARCH_PART = 2_000
 private const val BYTES_PER_PIXEL = 4
 
 // The share of the app's memory that decoded previews may take.
@@ -169,6 +176,62 @@ class ChatViewModel @Inject constructor(
     }
 
     fun callingNeedsConfirmation(): Boolean = settings.confirmCalling
+
+    private val searchState = MutableStateFlow<ChatSearch?>(null)
+
+    /** The search in this chat; null while there is none. See [search]. */
+    val search: StateFlow<ChatSearch?> = searchState
+    private var searching: Job? = null
+
+    /**
+     * Looks for [query] in the texts of this chat on this device, ignoring case and accents, and goes to the
+     * newest message that has it. Each call replaces the one before; the search starts once the typing has
+     * paused. A blank query finds nothing; null ends the search.
+     */
+    fun search(query: String?) {
+        searching?.cancel()
+        if (query == null || query.isBlank()) {
+            searchState.value = query?.let { ChatSearch(it, hits = emptyList()) }
+            return
+        }
+        searchState.value = ChatSearch(query)
+        val pk = publicKey
+        searching = viewModelScope.launch {
+            delay(SEARCH_PAUSE_MS)
+            val found = withContext(Dispatchers.Default) {
+                val hits = findMessages(pk, foldText(query.trim()))
+                ChatSearch(query, hits, position = hits.firstOrNull()?.let { chatManager.positionOf(pk, it) })
+            }
+            searchState.value = found
+        }
+    }
+
+    /** Goes [step] hits on: 1 to the next older one, -1 to the next newer one. */
+    fun moveSearch(step: Int) {
+        val shown = searchState.value ?: return
+        val hits = shown.hits ?: return
+        val next = shown.current + step
+        if (next !in hits.indices) return
+        searchState.value = shown.copy(current = next, position = null)
+        val pk = publicKey
+        searching = viewModelScope.launch {
+            val position = withContext(Dispatchers.Default) { chatManager.positionOf(pk, hits[next]) }
+            searchState.update { if (it?.hits === hits && it.current == next) it.copy(position = position) else it }
+        }
+    }
+
+    /** The ids of the text messages of the chat with [pk] whose folded text contains [needle], newest first. */
+    private suspend fun findMessages(pk: PublicKey, needle: String): List<Long> {
+        val hits = mutableListOf<Long>()
+        var before = Long.MAX_VALUE
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val part = chatManager.messageTexts(pk, before, SEARCH_PART)
+            for (text in part) if (foldText(text.message).contains(needle)) hits += text.id
+            if (part.size < SEARCH_PART) return hits
+            before = part.last().id
+        }
+    }
 
     /** The other chats a message can be forwarded to; see [forward]. */
     val forwardTargets: StateFlow<List<ForwardTarget>> by lazy {
