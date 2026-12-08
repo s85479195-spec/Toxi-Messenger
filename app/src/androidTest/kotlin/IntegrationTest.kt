@@ -35,6 +35,8 @@ import im.toxi.core.db.Database
 import im.toxi.core.vo.PublicKey
 import im.toxi.domain.tox.BootstrapNodeRegistry
 import im.toxi.domain.tox.SaveManager
+import im.toxi.domain.tox.Tox
+import im.toxi.domain.tox.ToxGroups
 import im.toxi.domain.vpn.VpnGuard
 import javax.inject.Singleton
 import kotlin.test.AfterTest
@@ -87,6 +89,9 @@ class TestModule {
 
     @Provides
     fun provideOpenVpnController(controller: OpenVpnForAndroid): OpenVpnController = controller
+
+    @Provides
+    fun provideToxGroups(tox: Tox): ToxGroups = tox
 
     @Provides
     fun provideCoroutineScope(): CoroutineScope = CoroutineScope(Dispatchers.Default)
