@@ -390,7 +390,8 @@ open class Tox @Inject constructor(
         save()
     }
 
-    fun sendMessage(publicKey: PublicKey, message: String, type: MessageType) =
+    /** Hands a message to toxcore; returns toxcore's id for it, which its receipt names. */
+    open fun sendMessage(publicKey: PublicKey, message: String, type: MessageType): Int =
         tox.sendMessage(publicKey, message, type)
 
     /**

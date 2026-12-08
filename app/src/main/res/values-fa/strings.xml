@@ -38,7 +38,6 @@
     <string name="status_message">پیام وضعیت</string>
     <string name="settings">تنظیمات</string>
     <string name="send">ارسال</string>
-    <string name="sending">درحال ارسال شدن…</string>
     <string name="reject">رد کردن</string>
     <string name="navigation_drawer_open">باز کردن کشوی کناری</string>
     <string name="no_contacts_call_to_action">منتظر چی هستی؟ برای شروع یک مخاطب اضافه کن!</string>

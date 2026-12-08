@@ -43,7 +43,6 @@
     <string name="status_message_default">Elérhető vagyok az Toxi -nak köszönhetően</string>
     <string name="status_message">Állapotüzenet</string>
     <string name="settings">Beállítások</string>
-    <string name="sending">Küldés…</string>
     <string name="send">Küldés</string>
     <string name="reject">Elutasítás</string>
     <string name="navigation_drawer_open">Navigációs fiók megnyitása</string>

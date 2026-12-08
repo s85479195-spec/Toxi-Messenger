@@ -10,5 +10,45 @@
     <string name="chat_transfer_progress">%1$s von %2$s</string>
     <string name="chat_transfer_missing">Die Angaben zu dieser Übertragung sind nicht mehr vorhanden</string>
     <string name="chat_transfer_open">Öffnen</string>
+    <!-- Below "Reply" in the menu of a message: how the quote is sent. -->
+    <string name="chat_reply_supporting">Zitiert sie mit „>“ am Zeilenanfang</string>
+    <!-- Read out for the quote a message starts with; %1$s is the quoted text. -->
+    <string name="chat_quote_spoken">Zitat: %1$s</string>
+    <!-- Forwarding a message: the entry in its menu, the sheet with the chats, and what happened. -->
+    <string name="chat_forward">Weiterleiten</string>
+    <string name="chat_forward_title">Weiterleiten an</string>
+    <string name="chat_forward_note">Sie kommt als neue Nachricht von dir an. Dass sie weitergeleitet wurde, sieht der Empfänger nicht.</string>
+    <string name="chat_forward_none">Es gibt keinen anderen Chat zum Weiterleiten.</string>
+    <!-- Below "Forward" for a file this device does not keep (one the user sent, or one not received completely). -->
+    <string name="chat_forward_file_gone">Weiterleiten lassen sich nur empfangene Dateien, die noch auf diesem Gerät sind.</string>
+    <string name="chat_forward_offline">Offline – wird gesendet, sobald der Kontakt online ist</string>
+    <string name="chat_forward_file_offline">Offline – Dateien gehen nur an Kontakte, die online sind</string>
+    <string name="chat_forward_file_group">Gruppen können keine Dateien empfangen</string>
+    <!-- %1$s is the name of the chat. -->
+    <string name="chat_forwarded">An %1$s weitergeleitet</string>
+    <string name="chat_forward_failed">Weiterleiten an %1$s ging nicht</string>
     <string name="chat_jump_to_newest">Zur neuesten Nachricht springen</string>
+    <string name="chat_search">Im Chat suchen</string>
+    <string name="chat_search_hint">Nachrichten durchsuchen</string>
+    <string name="chat_search_close">Suche schließen</string>
+    <string name="chat_search_older">Älterer Treffer</string>
+    <string name="chat_search_newer">Neuerer Treffer</string>
+    <string name="chat_search_count">%1$d von %2$d</string>
+    <string name="chat_search_none">Keine Nachricht enthält „%1$s“</string>
+    <string name="chat_search_running">Suche läuft…</string>
+    <string name="chat_search_scope">Durchsucht die auf diesem Gerät gespeicherten Nachrichten, keine Dateinamen.</string>
+
+    <string name="delivery_waiting">Wartet</string>
+    <string name="delivery_sent">Gesendet</string>
+    <string name="delivery_request">Mit der Kontaktanfrage gesendet</string>
+    <string name="delivery_waiting_spoken">Wartet, geht raus, sobald %1$s online ist</string>
+    <string name="delivery_sent_spoken">Gesendet, von %1$s noch nicht bestätigt</string>
+    <string name="delivery_delivered_spoken">Zugestellt um %1$s</string>
+    <string name="delivery_request_spoken">Mit der Kontaktanfrage gesendet um %1$s</string>
+    <string name="delivery_waiting_explained">Toxi behält die Nachricht auf diesem Gerät und sendet sie, sobald %1$s online ist.</string>
+    <string name="delivery_sent_explained">Toxi hat die Nachricht an Tox übergeben, während %1$s online war. Die App von %1$s hat sie noch nicht bestätigt. Bricht die Verbindung vorher ab, sendet Toxi sie erneut; sie kann dann doppelt ankommen.</string>
+    <string name="delivery_delivered_explained">Die App von %1$s hat bestätigt, dass sie die Nachricht erhalten hat.</string>
+    <string name="delivery_request_explained">Sie ging mit deiner Kontaktanfrage raus. Tox bestätigt Anfragen nicht.</string>
+    <string name="delivery_no_read">Tox meldet nicht, ob eine Nachricht gelesen wurde. Diese Angaben sind das, was dieses Gerät weiß.</string>
+    <string name="delivery_legend_title">Nachrichtenstatus</string>
 </resources>

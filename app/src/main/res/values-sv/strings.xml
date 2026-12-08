@@ -37,7 +37,6 @@
     <string name="export_tox_save">Exportera Tox-profil</string>
     <string name="confirm">Acceptera</string>
     <string name="no_contacts_call_to_action">Vad väntar du på\? Lägg till en kontakt för att komma igång!</string>
-    <string name="sending">Skickar…</string>
     <string name="tox_id_error_checksum">Ogiltig checksumma</string>
     <string name="tox_id_error_hex">Endast hexadecimal tillåtet</string>
     <string name="quit">Avsluta</string>

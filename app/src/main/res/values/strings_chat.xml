@@ -20,5 +20,58 @@
     <string name="chat_transfer_missing">The details of this transfer are gone</string>
     <!-- Opens a received file in another app. -->
     <string name="chat_transfer_open">Open</string>
+    <!-- Below "Reply" in the menu of a message: how the quote is sent. -->
+    <string name="chat_reply_supporting">Quotes it with “>” at the start of the lines</string>
+    <!-- Read out for the quote a message starts with; %1$s is the quoted text. -->
+    <string name="chat_quote_spoken">Quote: %1$s</string>
+    <!-- Forwarding a message: the entry in its menu, the sheet with the chats, and what happened. -->
+    <string name="chat_forward">Forward</string>
+    <string name="chat_forward_title">Forward to</string>
+    <string name="chat_forward_note">It arrives as a new message from you. Nothing tells the receiver that it was forwarded.</string>
+    <string name="chat_forward_none">There is no other chat to forward to.</string>
+    <!-- Below "Forward" for a file this device does not keep (one the user sent, or one not received completely). -->
+    <string name="chat_forward_file_gone">Only received files that are still on this device can be forwarded.</string>
+    <string name="chat_forward_offline">Offline – it is sent once they are online</string>
+    <string name="chat_forward_file_offline">Offline – files go only to contacts who are online</string>
+    <string name="chat_forward_file_group">Groups cannot receive files</string>
+    <!-- %1$s is the name of the chat. -->
+    <string name="chat_forwarded">Forwarded to %1$s</string>
+    <string name="chat_forward_failed">Could not forward to %1$s</string>
     <string name="chat_jump_to_newest">Jump to the newest message</string>
+
+    <!-- Searching the messages of one chat, on this device. -->
+    <string name="chat_search">Search in chat</string>
+    <string name="chat_search_hint">Search messages</string>
+    <string name="chat_search_close">Close search</string>
+    <string name="chat_search_older">Older match</string>
+    <string name="chat_search_newer">Newer match</string>
+    <!-- %1$d is the number of the match shown, counted from the newest; %2$d how many there are. -->
+    <string name="chat_search_count">%1$d of %2$d</string>
+    <!-- %1$s is what was searched for. -->
+    <string name="chat_search_none">No message contains “%1$s”</string>
+    <string name="chat_search_running">Searching…</string>
+    <string name="chat_search_scope">Searches the messages stored on this device, not file names.</string>
+
+    <!-- The state of a message the user wrote. Tox reports delivery only, never that a message was read. -->
+    <!-- Not handed to Tox yet: the contact is offline. -->
+    <string name="delivery_waiting">Waiting</string>
+    <!-- Handed to Tox while the contact was online; their app has not confirmed it yet. -->
+    <string name="delivery_sent">Sent</string>
+    <!-- The text that went out with the user's contact request; Tox does not confirm requests. -->
+    <string name="delivery_request">Sent with the contact request</string>
+    <!-- Spoken for the state line of a message; %1$s is the contact's name. -->
+    <string name="delivery_waiting_spoken">Waiting, goes out when %1$s is online</string>
+    <string name="delivery_sent_spoken">Sent, not confirmed by %1$s yet</string>
+    <!-- %1$s is the time the contact's app confirmed the message. -->
+    <string name="delivery_delivered_spoken">Delivered at %1$s</string>
+    <!-- %1$s is the time the request was made. -->
+    <string name="delivery_request_spoken">Sent with the contact request at %1$s</string>
+    <!-- What each state means, in the sheet of a message and in the explanation of all states. %1$s is the contact's name. -->
+    <string name="delivery_waiting_explained">Toxi keeps the message on this device and sends it when %1$s is online.</string>
+    <string name="delivery_sent_explained">Toxi handed the message to Tox while %1$s was online. The app of %1$s has not confirmed it yet. If the connection drops before that, Toxi sends it again, so it may arrive twice.</string>
+    <string name="delivery_delivered_explained">The app of %1$s confirmed that it received the message.</string>
+    <string name="delivery_request_explained">It went out with your contact request. Tox does not confirm requests.</string>
+    <string name="delivery_no_read">Tox does not report whether a message was read. These states are what this device knows.</string>
+    <!-- Title of the sheet that explains the states, and the menu entry that opens it. -->
+    <string name="delivery_legend_title">Message status</string>
 </resources>

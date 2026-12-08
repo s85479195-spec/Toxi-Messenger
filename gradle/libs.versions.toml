@@ -18,6 +18,8 @@ coroutines = "1.11.0"
 dagger = "2.55"
 lifecycle = "2.11.1"
 navigation = "2.10.2"
+# Paging: the chat loads long histories page by page (Room's PagingSource, LazyPagingItems in Compose).
+paging = "3.5.3"
 room = "2.8.5"
 # protobuf-javalite runtime and the protoc that generates the matching Java code.
 # Same protobuf release (36.2) as the native side in scripts/native/versions.env.
@@ -61,8 +63,12 @@ androidx-lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtim
 androidx-lifecycle-service = { module = "androidx.lifecycle:lifecycle-service", version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel-ktx = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
 
+androidx-paging-common = { module = "androidx.paging:paging-common", version.ref = "paging" }
+androidx-paging-compose = { module = "androidx.paging:paging-compose", version.ref = "paging" }
+
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
+androidx-room-paging = { module = "androidx.room:room-paging", version.ref = "room" }
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
 

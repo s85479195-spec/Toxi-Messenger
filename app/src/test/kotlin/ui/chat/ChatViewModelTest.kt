@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.app.ui.TestGraph
 import im.toxi.app.ui.awaitUntil
+import im.toxi.app.ui.design.Presence
 import im.toxi.app.ui.ensurePicasso
 import im.toxi.app.wake.WakeDecision
 import im.toxi.app.wake.WakeSkipped
@@ -32,18 +33,16 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
 
 private const val PK = "76518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
 private const val PUSH_URL = "https://push.example/up/ROBIN"
+private const val OTHER = "B0B00000F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
 
 /**
  * The view model of the chat over the real managers and a database in memory: what the screen asks for
@@ -54,7 +53,7 @@ private const val PUSH_URL = "https://push.example/up/ROBIN"
 class ChatViewModelTest {
     private lateinit var graph: TestGraph
     private lateinit var vm: ChatViewModel
-    private lateinit var collecting: Job
+    private lateinit var shown: ShownChat
     private var now = 1_000_000L
     private val wakeCalls get() = graph.wakeTransport.calls
 
@@ -63,31 +62,17 @@ class ChatViewModelTest {
         graph = TestGraph()
         graph.friendWaker.clock = { now }
         graph.db.contactDao().save(Contact(PK, name = "Robin"))
-        vm = graph.run {
-            ChatViewModel(
-                callManager,
-                chatManager,
-                exportManager,
-                contactManager,
-                fileTransferManager,
-                notificationHelper,
-                context.contentResolver,
-                context,
-                scope,
-                settings,
-                metadataScrubber,
-                friendWaker,
-            )
-        }
+        vm = graph.chatViewModel()
         vm.setActiveChat(PublicKey(PK))
-        // The rows are only put together while the screen collects them.
-        collecting = CoroutineScope(Dispatchers.Default).launch { vm.items.collect {} }
+        // The rows are only read while the screen collects them.
+        shown = ShownChat(vm)
     }
 
     @AfterTest
     fun tearDown() {
-        // The rows are put together by flows that live in the view model's scope, not in the collector's.
-        graph.close(collecting, vm.viewModelScope.coroutineContext.job)
+        shown.close()
+        // The history and the transfers are read by flows that live in the view model's scope.
+        graph.close(vm.viewModelScope.coroutineContext.job)
     }
 
     private fun messages() = runBlocking { graph.db.messageDao().load(PK).first() }
@@ -98,8 +83,8 @@ class ChatViewModelTest {
         graph.db.messageDao().save(Message(PK, "holiday.png", Sender.Received, MessageType.FileTransfer, transferId, 1))
 
     private fun transferRow(): TransferItem {
-        awaitUntil("the transfer row") { vm.items.value.orEmpty().any { it is TransferItem } }
-        return vm.items.value.orEmpty().filterIsInstance<TransferItem>().single()
+        awaitUntil("the transfer row") { shown.items().any { it is TransferItem } }
+        return shown.items().filterIsInstance<TransferItem>().single()
     }
 
     @Test
@@ -115,7 +100,7 @@ class ChatViewModelTest {
         }
         assertEquals(emptyList(), graph.failures.toList())
         assertEquals(emptyList(), messages())
-        awaitUntil("the row to leave the list") { vm.items.value?.isEmpty() == true }
+        awaitUntil("the row to leave the list") { shown.items().isEmpty() }
     }
 
     @Test
@@ -129,7 +114,7 @@ class ChatViewModelTest {
         ).toInt()
         transferMessage(id)
         awaitUntil("the row with its record") {
-            vm.items.value.orEmpty().filterIsInstance<TransferItem>().singleOrNull()?.state == TransferState.Completed
+            shown.items().filterIsInstance<TransferItem>().singleOrNull()?.state == TransferState.Completed
         }
 
         vm.delete(transferRow().key)
@@ -139,12 +124,42 @@ class ChatViewModelTest {
         assertTrue(!received.exists(), "the received file is deleted with its transfer")
     }
 
+    private fun messagesOf(key: String) = runBlocking { graph.db.messageDao().load(key).first() }
+
+    @Test
+    fun `a forwarded text goes to the other contact as a new message of the user's`() {
+        graph.db.contactDao().save(Contact(OTHER, name = "Bob"))
+        val id = graph.db.messageDao().save(Message(PK, "See you at eight", Sender.Received, MessageType.Normal, 0, 1))
+
+        vm.forward(id, ForwardTarget.Friend(OTHER, "Bob", Presence.Offline))
+
+        awaitUntil("the forwarded message") { messagesOf(OTHER).isNotEmpty() || graph.failures.isNotEmpty() }
+        assertEquals(emptyList(), graph.failures.toList())
+        val forwarded = messagesOf(OTHER).single()
+        assertEquals("See you at eight", forwarded.message)
+        assertEquals(Sender.Sent, forwarded.sender)
+        // Bob is offline: it waits on this device, as a message written to him would.
+        assertEquals(0L, forwarded.timestamp)
+        awaitUntil("the toast") { ShadowToast.getTextOfLatestToast() == "Forwarded to Bob" }
+        assertEquals(listOf("See you at eight"), messages().map { it.message })
+    }
+
+    @Test
+    fun `a message that is gone is not forwarded, and the user is told`() {
+        graph.db.contactDao().save(Contact(OTHER, name = "Bob"))
+
+        vm.forward(4711, ForwardTarget.Friend(OTHER, "Bob", Presence.Offline))
+
+        awaitUntil("the toast") { ShadowToast.getTextOfLatestToast() == "Could not forward to Bob" }
+        assertEquals(emptyList(), messagesOf(OTHER))
+    }
+
     @Test
     fun `deleting a text message leaves the others`() {
         graph.db.messageDao().save(Message(PK, "one", Sender.Received, MessageType.Normal, 0, 1))
         graph.db.messageDao().save(Message(PK, "two", Sender.Received, MessageType.Normal, 0, 2))
-        awaitUntil("both rows") { vm.items.value.orEmpty().count { it is TextItem } == 2 }
-        val first = vm.items.value.orEmpty().filterIsInstance<TextItem>().first { it.text == "one" }
+        awaitUntil("both rows") { shown.items().count { it is TextItem } == 2 }
+        val first = shown.items().filterIsInstance<TextItem>().first { it.text == "one" }
 
         vm.delete(first.key)
 
@@ -271,5 +286,37 @@ class ChatViewModelTest {
         awaitUntil("the call to the push URL") { wakeCalls.isNotEmpty() }
         assertEquals(PUSH_URL, wakeCalls.single().first.toString())
         awaitUntil("the second message to be queued") { messages().size == 2 }
+    }
+
+    @Test
+    fun `search finds the texts of this chat whatever the case and accents, newest first, and steps through them`() {
+        val dao = graph.db.messageDao()
+        val older = dao.save(Message(PK, "Café at eight?", Sender.Received, MessageType.Normal, 0, 1))
+        dao.save(Message(PK, "cafe.png", Sender.Received, MessageType.FileTransfer, 4711, 2))
+        dao.save(Message(PK, "Something else", Sender.Sent, MessageType.Normal, 0, 3))
+        val newer = dao.save(Message(PK, "> Café at eight?\nYES, the CAFE", Sender.Sent, MessageType.Normal, 0, 4))
+        dao.save(Message(OTHER, "cafe", Sender.Received, MessageType.Normal, 0, 5))
+
+        vm.search("")
+        assertEquals(ChatSearch("", hits = emptyList()), vm.search.value)
+
+        vm.search("cafe")
+        assertEquals(ChatSearch("cafe"), vm.search.value, "looking")
+        awaitUntil("the hits") { vm.search.value?.position != null }
+        // File names are not searched; the newest hit is at the end of the list.
+        assertEquals(ChatSearch("cafe", hits = listOf(newer, older), position = 0), vm.search.value)
+
+        vm.moveSearch(1)
+        awaitUntil("the place of the older hit") { vm.search.value?.position != null }
+        assertEquals(ChatSearch("cafe", listOf(newer, older), current = 1, position = 3), vm.search.value)
+        vm.moveSearch(1)
+        assertEquals(1, vm.search.value?.current, "there is nothing older")
+
+        vm.search("tea")
+        awaitUntil("the search to end") { vm.search.value?.hits != null }
+        assertEquals(ChatSearch("tea", hits = emptyList()), vm.search.value)
+
+        vm.search(null)
+        assertNull(vm.search.value)
     }
 }

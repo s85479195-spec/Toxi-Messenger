@@ -72,6 +72,7 @@ private val icons = listOf(
     IconCase("check_double") { ToxiIcons.CheckDouble },
     IconCase("chevron_down") { ToxiIcons.ChevronDown },
     IconCase("chevron_right", mirrored = true) { ToxiIcons.ChevronRight },
+    IconCase("chevron_up") { ToxiIcons.ChevronUp },
     IconCase("circle_check") { ToxiIcons.CircleCheck },
     IconCase("circle_minus") { ToxiIcons.CircleMinus },
     IconCase("circle_x") { ToxiIcons.CircleX },
@@ -84,6 +85,7 @@ private val icons = listOf(
     IconCase("eye_off") { ToxiIcons.EyeOff },
     IconCase("file", mirrored = true) { ToxiIcons.File },
     IconCase("folder") { ToxiIcons.Folder },
+    IconCase("forward", mirrored = true) { ToxiIcons.Forward },
     IconCase("globe") { ToxiIcons.Globe },
     IconCase("home") { ToxiIcons.Home },
     IconCase("image") { ToxiIcons.Image },
@@ -253,7 +255,10 @@ class IconsTest {
     @Test
     fun `only icons that point in the reading direction are mirrored`() {
         assertEquals(
-            listOf("back", "chat", "chevron_right", "file", "log_out", "reply", "send", "speaker", "speaker_off"),
+            listOf(
+                "back", "chat", "chevron_right", "file", "forward", "log_out", "reply", "send", "speaker",
+                "speaker_off",
+            ),
             icons.filter { it.mirrored }.map { it.name },
         )
         val painters = painters()

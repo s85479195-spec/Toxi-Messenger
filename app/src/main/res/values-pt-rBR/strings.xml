@@ -22,7 +22,6 @@
     <string name="navigation_drawer_open">Abrir o menu de navegação</string>
     <string name="reject">Recusar</string>
     <string name="send">Enviar</string>
-    <string name="sending">Enviando…</string>
     <string name="settings">Configurações</string>
     <string name="status_message">Mensagem de status</string>
     <string name="status_message_default">Produzido pela equipe de Toxi</string>

@@ -6,6 +6,7 @@ package im.toxi.app.ui.chat
 
 import android.os.SystemClock
 import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -28,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,6 +38,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
@@ -55,12 +60,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,44 +76,60 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.itemContentType
+import androidx.paging.compose.itemKey
 import im.toxi.app.R
 import im.toxi.app.truncated
 import im.toxi.app.ui.design.Avatar
 import im.toxi.app.ui.design.Banner
 import im.toxi.app.ui.design.DateSeparator
+import im.toxi.app.ui.design.Delivery
 import im.toxi.app.ui.design.EmptyState
 import im.toxi.app.ui.design.ListRow
 import im.toxi.app.ui.design.Mascot
 import im.toxi.app.ui.design.MascotArt
 import im.toxi.app.ui.design.PlainIconButton
 import im.toxi.app.ui.design.Presence
+import im.toxi.app.ui.design.SearchField
 import im.toxi.app.ui.design.ToxiBottomSheet
 import im.toxi.app.ui.design.ToxiDialog
 import im.toxi.app.ui.design.ToxiIcons
 import im.toxi.app.ui.design.TypingIndicator
+import im.toxi.app.ui.design.deliveryLabel
+import im.toxi.app.ui.design.icon
 import im.toxi.app.ui.design.presenceLabel
 import im.toxi.app.ui.design.rememberHaptics
+import im.toxi.app.ui.group.sendBlockText
 import im.toxi.app.ui.theme.LocalReduceMotion
 import im.toxi.app.ui.theme.Radius
 import im.toxi.app.ui.theme.Spacing
 import im.toxi.app.ui.theme.toxiColors
+import im.toxi.core.vo.FileTransfer
+import im.toxi.core.vo.Message
 import im.toxi.core.vo.MessageType
+import im.toxi.core.vo.Sender
 import java.text.DateFormat
 import java.util.Date
 import java.util.TimeZone
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private const val MAX_CONFIRM_DELETE_STRING_LENGTH = 20
@@ -129,8 +153,12 @@ data class ChatState(
     /** The friend's client says they are typing (`Contact.typing`). */
     val typing: Boolean = false,
     val avatar: ImageBitmap? = null,
-    /** The conversation, oldest first; `null` until it is loaded. */
-    val items: List<ChatItem>? = null,
+    /** The file transfers of the conversation by id; null until they are loaded. */
+    val transfers: Map<Int, FileTransfer>? = emptyMap(),
+    /** The transfers that send a copy without metadata. */
+    val cleaned: Set<Int> = emptySet(),
+    /** Own messages toxcore took and the contact's client has not confirmed; see [deliveryOf]. */
+    val awaitingReceipt: Set<Long> = emptySet(),
     val call: CallAvailability = CallAvailability.Unavailable,
     /** Start of the call with this contact on the clock of `SystemClock.elapsedRealtime`; `null` without one. */
     val callStartedAt: Long? = null,
@@ -147,6 +175,10 @@ data class ChatState(
      * to the contact profile, where the address and what agreeing means are shown; it decides nothing.
      */
     val wakeOffer: Boolean = false,
+    /** The other chats a message can be forwarded to. */
+    val forwardTargets: List<ForwardTarget> = emptyList(),
+    /** The search in the chat; null while it is not open. */
+    val search: ChatSearch? = null,
 )
 
 /** What the user can do on the chat screen. */
@@ -171,20 +203,29 @@ class ChatActions(
     /** After the confirmation; the id of the message. */
     val onDelete: (messageId: Long) -> Unit = {},
     val onSaveTransfer: (transferId: Int, fileName: String) -> Unit = { _, _ -> },
+    /** The message with this id goes to [ForwardTarget] as a new message of the user's. */
+    val onForward: (messageId: Long, target: ForwardTarget) -> Unit = { _, _ -> },
     val onOpenLink: (uri: String) -> Unit = {},
+    /** The text in the search field: "" opens the search, null closes it. */
+    val onSearch: (query: String?) -> Unit = {},
+    /** To the next hit: 1 for the next older one, -1 for the next newer one. */
+    val onSearchStep: (step: Int) -> Unit = {},
     val transfers: TransferActions = TransferActions(),
 )
 
 private sealed interface Overlay {
     data object ConfirmCall : Overlay
     data object ConfirmClear : Overlay
+    data object DeliveryLegend : Overlay
     data class Menu(val key: Long) : Overlay
     data class ConfirmDelete(val key: Long) : Overlay
+    data class Forward(val key: Long) : Overlay
 }
 
 /**
  * The conversation with one contact: who it is and whether they can be
  * reached, the messages and file transfers, and the bar to write in.
+ * [history] is the conversation newest first, loaded page by page.
  * [input] holds the text being written; the caller keeps it (for the draft
  * and the typing notification). [focusInput] puts the cursor into it at
  * once. [now] and [elapsedRealtime] are the clocks, replaced in tests.
@@ -192,6 +233,7 @@ private sealed interface Overlay {
 @Composable
 fun ChatScreen(
     state: ChatState,
+    history: LazyPagingItems<Message>,
     input: TextFieldState,
     actions: ChatActions,
     modifier: Modifier = Modifier,
@@ -201,23 +243,52 @@ fun ChatScreen(
     elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
 ) {
     var overlay by remember { mutableStateOf<Overlay?>(null) }
+    // Counts the times something asked for the cursor in the field, such as a reply.
+    var focusRequests by remember { mutableIntStateOf(0) }
+    val search = state.search
+    val searchInput = rememberTextFieldState()
+    val onSearch by rememberUpdatedState(actions.onSearch)
+    if (search != null) {
+        LaunchedEffect(searchInput) { snapshotFlow { searchInput.text.toString() }.collect { onSearch(it) } }
+        BackHandler { onSearch(null) }
+    }
+    // The hit shown is brought into view once it is known where it is; below the typing indicator if any.
+    val typing by rememberUpdatedState(state.typing)
+    LaunchedEffect(search?.currentId, search?.position) {
+        val position = search?.position ?: return@LaunchedEffect
+        val index = position + if (typing) 1 else 0
+        listState.scrollToItem(index)
+        // Rows not read yet stand in at one height. Near the oldest message the list is placed by them, and the
+        // hit could end up above the screen once the rows are read; then it is scrolled to again.
+        snapshotFlow { position < history.itemCount && history.peek(position) != null }.first { it }
+        listState.scrollToItem(index)
+    }
     Scaffold(
         modifier = modifier,
         topBar = {
-            ChatTopBar(
-                state = state,
-                onBack = actions.onBack,
-                onOpenProfile = actions.onOpenProfile,
-                onCall = {
-                    when {
-                        state.call == CallAvailability.Wake -> actions.onWake()
-                        state.confirmCall -> overlay = Overlay.ConfirmCall
-                        else -> actions.onCall()
-                    }
-                },
-                onExportHistory = actions.onExportHistory,
-                onClearHistory = { overlay = Overlay.ConfirmClear },
-            )
+            if (search != null) {
+                ChatSearchBar(searchInput) { actions.onSearch(null) }
+            } else {
+                ChatTopBar(
+                    state = state,
+                    onBack = actions.onBack,
+                    onOpenProfile = actions.onOpenProfile,
+                    onCall = {
+                        when {
+                            state.call == CallAvailability.Wake -> actions.onWake()
+                            state.confirmCall -> overlay = Overlay.ConfirmCall
+                            else -> actions.onCall()
+                        }
+                    },
+                    onSearch = {
+                        searchInput.clearText()
+                        actions.onSearch("")
+                    },
+                    onExportHistory = actions.onExportHistory,
+                    onClearHistory = { overlay = Overlay.ConfirmClear },
+                    onDeliveryLegend = { overlay = Overlay.DeliveryLegend },
+                )
+            }
         },
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -234,11 +305,12 @@ fun ChatScreen(
                 )
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                val items = state.items
+                val loading = state.transfers == null ||
+                    (history.itemCount == 0 && history.loadState.refresh !is LoadState.NotLoading)
                 when {
-                    items == null -> {}
+                    loading -> {}
 
-                    items.isEmpty() && !state.typing -> EmptyState(
+                    history.itemCount == 0 && !state.typing -> EmptyState(
                         title = stringResource(R.string.chat_empty_title),
                         body = stringResource(R.string.chat_empty_body, state.name),
                         art = { Mascot(MascotArt.Chat) },
@@ -246,12 +318,12 @@ fun ChatScreen(
                     )
 
                     else -> MessageList(
-                        items = items,
+                        history = history,
                         state = state,
                         listState = listState,
                         actions = actions,
                         now = now,
-                        onMenu = { overlay = Overlay.Menu(it) },
+                        onMenu = { overlay = Overlay.Menu(it.key) },
                     )
                 }
             }
@@ -263,7 +335,15 @@ fun ChatScreen(
                     modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.xs),
                 )
             }
-            InputBar(input, state.canAttach, focusInput, actions.onAttach, actions.onSend)
+            if (search != null) {
+                SearchSteps(search, actions.onSearchStep)
+            } else {
+                InputBar(input, state.canAttach, focusInput, focusRequests, actions.onAttach) { text, type ->
+                    actions.onSend(text, type)
+                    // What the user sends is shown, also to someone who was reading far up in the history.
+                    listState.requestScrollToItem(0)
+                }
+            }
         }
     }
 
@@ -286,6 +366,8 @@ fun ChatScreen(
             onDismiss = { overlay = null },
         ) { Text(state.name) }
 
+        Overlay.DeliveryLegend -> DeliveryLegend(state.name) { overlay = null }
+
         Overlay.ConfirmClear -> ToxiDialog(
             title = stringResource(R.string.clear_history),
             confirmText = stringResource(R.string.clear_history),
@@ -299,12 +381,13 @@ fun ChatScreen(
 
         is Overlay.Menu -> {
             // The message may have been deleted meanwhile (history cleared from a notification, say).
-            val item = state.items?.find { it.key == shown.key }
+            val item = history.itemOf(shown.key, rowInputs(state, now()))
             if (item == null) {
                 SideEffect { overlay = null }
             } else {
                 MessageMenu(
                     item = item,
+                    contactName = state.name,
                     onDismiss = { overlay = null },
                     onCopy = {
                         overlay = null
@@ -315,16 +398,40 @@ fun ChatScreen(
                         overlay = null
                         actions.onSaveTransfer(id, name)
                     },
+                    onForward = { overlay = Overlay.Forward(shown.key) },
+                    onReply = {
+                        overlay = null
+                        if (item is TextItem) {
+                            input.setTextAndPlaceCursorAtEnd(withReply(input.text.toString(), replyQuote(item.text)))
+                            focusRequests++
+                        }
+                    },
+                )
+            }
+        }
+
+        is Overlay.Forward -> {
+            val item = history.itemOf(shown.key, rowInputs(state, now()))
+            if (item == null) {
+                SideEffect { overlay = null }
+            } else {
+                ForwardSheet(
+                    file = item is TransferItem,
+                    targets = state.forwardTargets,
+                    onDismiss = { overlay = null },
+                    onPick = {
+                        overlay = null
+                        actions.onForward(shown.key, it)
+                    },
                 )
             }
         }
 
         is Overlay.ConfirmDelete -> {
-            val item = state.items?.find { it.key == shown.key }
-            val text = when (item) {
+            val text = when (val item = history.itemOf(shown.key, rowInputs(state, now()))) {
                 is TextItem -> item.text
                 is TransferItem -> item.fileName
-                else -> null
+                null -> null
             }
             if (text == null) {
                 SideEffect { overlay = null }
@@ -362,8 +469,10 @@ private fun ChatTopBar(
     onBack: () -> Unit,
     onOpenProfile: () -> Unit,
     onCall: () -> Unit,
+    onSearch: () -> Unit,
     onExportHistory: () -> Unit,
     onClearHistory: () -> Unit,
+    onDeliveryLegend: () -> Unit,
 ) {
     val status = if (state.typing) stringResource(R.string.contact_typing) else presenceLabel(state.presence)
     val openProfile = stringResource(R.string.chat_open_profile)
@@ -434,6 +543,20 @@ private fun ChatTopBar(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
                     DropdownMenuItem(
+                        text = { Text(stringResource(R.string.chat_search)) },
+                        onClick = {
+                            open = false
+                            onSearch()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.delivery_legend_title)) },
+                        onClick = {
+                            open = false
+                            onDeliveryLegend()
+                        },
+                    )
+                    DropdownMenuItem(
                         text = { Text(stringResource(R.string.export_history)) },
                         onClick = {
                             open = false
@@ -450,6 +573,82 @@ private fun ChatTopBar(
                 }
             }
         }
+    }
+}
+
+/**
+ * The top bar while the chat is searched: back closes the search, the
+ * field has the cursor. The keyboard's search key hides the keyboard, so
+ * that the hits can be seen.
+ */
+@Composable
+private fun ChatSearchBar(input: TextFieldState, onClose: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(focus) { focus.requestFocus() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onSurface) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                )
+                .heightIn(min = 64.dp)
+                .padding(start = Spacing.xs, end = Spacing.m),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PlainIconButton(ToxiIcons.Back, stringResource(R.string.chat_search_close), onClose)
+            SearchField(
+                input,
+                stringResource(R.string.chat_search_hint),
+                Modifier.weight(1f).focusRequester(focus),
+                icon = ToxiIcons.Search,
+                onSearch = { keyboard?.hide() },
+            )
+        }
+    }
+}
+
+/**
+ * In place of the bar to write in while the chat is searched: which hit is
+ * shown of how many (read out when it changes), or that nothing was found,
+ * and the buttons to the next older and newer hit. Before anything is
+ * typed it says what is searched.
+ */
+@Composable
+private fun SearchSteps(search: ChatSearch, onStep: (Int) -> Unit) {
+    val query = search.query.trim()
+    val hits = search.hits
+    val status = when {
+        query.isEmpty() -> stringResource(R.string.chat_search_scope)
+        hits == null -> stringResource(R.string.chat_search_running)
+        hits.isEmpty() -> stringResource(R.string.chat_search_none, query)
+        else -> stringResource(R.string.chat_search_count, search.current + 1, hits.size)
+    }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = Spacing.l, end = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            status,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // Read out once there is a result, not for every letter typed.
+            modifier = Modifier.weight(1f).semantics { if (hits != null) liveRegion = LiveRegionMode.Polite },
+        )
+        val count = hits?.size ?: 0
+        PlainIconButton(
+            ToxiIcons.ChevronUp,
+            stringResource(R.string.chat_search_older),
+            { onStep(1) },
+            enabled = search.current < count - 1,
+        )
+        PlainIconButton(
+            ToxiIcons.ChevronDown,
+            stringResource(R.string.chat_search_newer),
+            { onStep(-1) },
+            enabled = count > 0 && search.current > 0,
+        )
     }
 }
 
@@ -538,33 +737,54 @@ private class Followed {
     var started = false
 }
 
+/** The message with this id as the list shows it; null if it is not among the loaded ones. */
+private fun LazyPagingItems<Message>.itemOf(key: Long, inputs: RowInputs): ChatItem? {
+    val snapshot = itemSnapshotList
+    val loaded = snapshot.items.indexOfFirst { it.id == key }
+    if (loaded < 0) return null
+    return messageRow(snapshot.placeholdersBefore + loaded, itemCount, ::peek, inputs)?.item
+}
+
+private fun rowInputs(state: ChatState, now: Long) = RowInputs(
+    transfers = state.transfers.orEmpty(),
+    cleaned = state.cleaned,
+    awaiting = state.awaitingReceipt,
+    contactOnline = state.presence != Presence.Offline,
+    now = now,
+)
+
+/** The height a message takes until it is loaded: a guess that keeps a screen from filling with them. */
+private val PLACEHOLDER_HEIGHT = 56.dp
+
 /**
  * The messages, newest at the bottom. The list is laid out from the
  * bottom, so it opens at the newest message without measuring the ones
- * above it and stays there when the keyboard opens. Rows have stable keys:
- * while the user reads older messages, new ones do not move what is on
- * the screen. The list follows a new message only if its end was in view,
- * or if the user sent it.
+ * above it and stays there when the keyboard opens. Only the messages near
+ * what is on the screen are loaded; the others hold their place until they
+ * are. Rows have stable keys: while the user reads older messages, new ones
+ * do not move what is on the screen. The list follows a new message only if
+ * its end was in view, or if the user sent it.
  */
 @Composable
 private fun MessageList(
-    items: List<ChatItem>,
+    history: LazyPagingItems<Message>,
     state: ChatState,
     listState: LazyListState,
     actions: ChatActions,
     now: () -> Long,
-    onMenu: (Long) -> Unit,
+    onMenu: (ChatItem) -> Unit,
 ) {
-    val newest = items.lastOrNull()
-    val bottomKey = if (state.typing) TYPING_KEY else newest?.key
+    val newest = if (history.itemCount > 0) history.peek(0) else null
+    // Far up in a long history the newest messages are not loaded: there is no end to follow then.
+    val endLoaded = history.itemCount == 0 || newest != null
+    val bottomKey = if (state.typing) TYPING_KEY else newest?.id
     val followed = remember { Followed() }
     SideEffect {
-        if (followed.bottomKey != bottomKey) {
+        if (endLoaded && followed.bottomKey != bottomKey) {
             // Still the layout from before the change: the next measure pass applies the new rows.
             val atEnd = Snapshot.withoutReadObservation { listState.isAtEnd() }
-            val newestKey = newest?.key ?: Long.MIN_VALUE
-            val ownNew = newestKey > followed.newestKey &&
-                ((newest as? TextItem)?.outgoing == true || (newest as? TransferItem)?.outgoing == true)
+            val newestKey = newest?.id ?: Long.MIN_VALUE
+            val ownNew = newestKey > followed.newestKey && newest?.sender == Sender.Sent
             if (followed.started && (atEnd || ownNew)) listState.requestScrollToItem(0)
             followed.bottomKey = bottomKey
             followed.newestKey = newestKey
@@ -574,6 +794,10 @@ private fun MessageList(
 
     val aspectRatios = remember { mutableStateMapOf<Long, Float>() }
     val today = now()
+    val inputs = rowInputs(state, today)
+    val query = state.search?.query?.trim().orEmpty()
+    val folded = remember(query) { if (query.isEmpty()) null else fold(query) }
+    val marks = folded?.let { SearchMarks(it, state.search?.currentId) }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
@@ -585,17 +809,25 @@ private fun MessageList(
                 item(key = TYPING_KEY, contentType = "typing") { TypingIndicator() }
             }
             items(
-                count = items.size,
-                key = { items[items.lastIndex - it].key },
-                contentType = { items[items.lastIndex - it]::class },
+                count = history.itemCount,
+                key = history.itemKey { it.id },
+                contentType = history.itemContentType { it.type },
             ) { index ->
-                when (val item = items[items.lastIndex - index]) {
-                    is DayItem -> DateSeparator(dayLabel(item.time, today))
+                // Asking for it loads it and what is around it; the neighbours are only looked at.
+                if (history[index] == null) {
+                    Box(Modifier.fillMaxWidth().height(PLACEHOLDER_HEIGHT))
+                    return@items
+                }
+                val row = messageRow(index, history.itemCount, history::peek, inputs) ?: return@items
+                Column {
+                    row.dayAbove?.let { DateSeparator(dayLabel(it, today)) }
+                    when (val item = row.item) {
+                        is TextItem ->
+                            TextMessage(item, state.name, { onMenu(item) }, actions.onOpenLink, marks = marks)
 
-                    is TextItem -> TextMessage(item, { onMenu(item.key) }, actions.onOpenLink)
-
-                    is TransferItem ->
-                        TransferMessage(item, state.name, actions.transfers, aspectRatios, { onMenu(item.key) })
+                        is TransferItem ->
+                            TransferMessage(item, state.name, actions.transfers, aspectRatios, { onMenu(item) })
+                    }
                 }
             }
         }
@@ -603,14 +835,19 @@ private fun MessageList(
         val away by remember(listState) { derivedStateOf { !listState.isAtEnd() } }
         // Outside the condition: the button leaves before the scroll it started has finished.
         val scope = rememberCoroutineScope()
-        if (away) {
+        // While searching, the arrows of the search go through the messages; a second arrow down would be confusing.
+        if (away && state.search == null) {
             val still = LocalReduceMotion.current
             // Floats over the messages, so it stands on a tile.
             PlainIconButton(
                 icon = ToxiIcons.ChevronDown,
                 contentDescription = stringResource(R.string.chat_jump_to_newest),
                 onClick = {
-                    scope.launch { if (still) listState.scrollToItem(0) else listState.animateScrollToItem(0) }
+                    scope.launch {
+                        // From far up, the messages in between are not loaded first: jump, then glide the last bit.
+                        if (still || listState.firstVisibleItemIndex > JUMP_ITEMS) listState.scrollToItem(0)
+                        if (!still) listState.animateScrollToItem(0)
+                    }
                 },
                 tile = true,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.m),
@@ -619,33 +856,67 @@ private fun MessageList(
     }
 }
 
+/** Further from the end than this many rows, "jump to the newest" jumps instead of scrolling all the way. */
+private const val JUMP_ITEMS = 30
+
 /** The end of the conversation (index 0 of the reversed list) is in view. */
 private fun LazyListState.isAtEnd(): Boolean = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset < END_SLOP_PX
 
 private const val END_SLOP_PX = 48
 
-/** What can be done with a message, as a sheet: copy and delete a text, delete and save a file. */
+/**
+ * What can be done with a message, as a sheet: copy and delete a text, delete and save a file. Above that,
+ * for an own text message, what is known about its delivery and what that means.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MessageMenu(
     item: ChatItem,
+    contactName: String,
     onDismiss: () -> Unit,
     onCopy: (String) -> Unit,
     onDelete: () -> Unit,
     onSave: (Int, String) -> Unit,
+    onForward: () -> Unit,
+    onReply: () -> Unit,
 ) {
     val title = when (item) {
         is TransferItem -> item.fileName.truncated(40)
         else -> stringResource(R.string.message)
     }
     ToxiBottomSheet(onDismiss = onDismiss, title = title) {
+        val delivery = (item as? TextItem)?.delivery
+        if (item is TextItem && delivery != null) {
+            val time = timeOrEmpty(item)
+            DeliveryRow(
+                delivery,
+                contactName,
+                label = listOf(time, deliveryLabel(delivery)).filter { it.isNotEmpty() }.joinToString(" · "),
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
         if (item is TextItem) {
+            ListRow(
+                stringResource(R.string.reply),
+                supporting = stringResource(R.string.chat_reply_supporting),
+                leading = { Icon(ToxiIcons.Reply, contentDescription = null) },
+                onClick = onReply,
+            )
             ListRow(
                 stringResource(R.string.action_copy),
                 leading = { Icon(ToxiIcons.Copy, contentDescription = null) },
                 onClick = { onCopy(item.text) },
             )
         }
+        // Only a file this device still has can go on; an offered or sent one is read where the user picked it.
+        val canForward = item is TextItem || (item is TransferItem && item.stored)
+        ListRow(
+            stringResource(R.string.chat_forward),
+            supporting = if (canForward) null else stringResource(R.string.chat_forward_file_gone),
+            leading = { Icon(ToxiIcons.Forward, contentDescription = null) },
+            onClick = onForward,
+            enabled = canForward,
+        )
         ListRow(
             stringResource(R.string.delete),
             leading = { Icon(ToxiIcons.Trash, contentDescription = null) },
@@ -656,6 +927,101 @@ private fun MessageMenu(
                 stringResource(R.string.save_as),
                 leading = { Icon(ToxiIcons.Download, contentDescription = null) },
                 onClick = { onSave(item.transferId, item.fileName) },
+            )
+        }
+    }
+}
+
+/** A state with its icon, [label] (the state, or the time and the state) and what it means. */
+@Composable
+private fun DeliveryRow(delivery: Delivery, contactName: String, label: String = deliveryLabel(delivery)) {
+    ListRow(
+        label,
+        supporting = when (delivery) {
+            Delivery.Waiting -> stringResource(R.string.delivery_waiting_explained, contactName)
+            Delivery.Sent -> stringResource(R.string.delivery_sent_explained, contactName)
+            Delivery.Delivered -> stringResource(R.string.delivery_delivered_explained, contactName)
+            Delivery.Request -> stringResource(R.string.delivery_request_explained)
+        },
+        leading = { Icon(delivery.icon, contentDescription = null) },
+        modifier = Modifier.semantics(mergeDescendants = true) {},
+    )
+}
+
+/**
+ * The chats a message can go to, with what forwarding means: the receiver gets a new message from the user,
+ * with nothing that says it was forwarded. Chats that cannot take it now say why and cannot be picked.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ForwardSheet(
+    file: Boolean,
+    targets: List<ForwardTarget>,
+    onDismiss: () -> Unit,
+    onPick: (ForwardTarget) -> Unit,
+) {
+    ToxiBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.chat_forward_title)) {
+        Text(
+            stringResource(R.string.chat_forward_note),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Spacing.l).padding(bottom = Spacing.s),
+        )
+        if (targets.isEmpty()) {
+            Text(
+                stringResource(R.string.chat_forward_none),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.m),
+            )
+        }
+        LazyColumn {
+            items(targets, key = { it.key }) { target ->
+                val refusal = target.refusal(file)
+                ListRow(
+                    target.name,
+                    supporting = when (refusal) {
+                        ForwardRefusal.FileToOffline -> stringResource(R.string.chat_forward_file_offline)
+                        ForwardRefusal.FileToGroup -> stringResource(R.string.chat_forward_file_group)
+                        is ForwardRefusal.Group -> sendBlockText(refusal.block, "")
+                        null -> if (target is ForwardTarget.Friend && target.presence == Presence.Offline) {
+                            stringResource(R.string.chat_forward_offline)
+                        } else {
+                            null
+                        }
+                    },
+                    leading = {
+                        when (target) {
+                            is ForwardTarget.Friend -> Avatar(
+                                target.name,
+                                target.key,
+                                size = 40.dp,
+                                presence = target.presence,
+                            )
+                            is ForwardTarget.Group -> Icon(ToxiIcons.Users, contentDescription = null)
+                        }
+                    },
+                    onClick = { onPick(target) },
+                    enabled = refusal == null,
+                )
+            }
+        }
+    }
+}
+
+/** What the states of own messages mean, all of them; and that Tox has no "read". */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DeliveryLegend(contactName: String, onDismiss: () -> Unit) {
+    ToxiBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.delivery_legend_title)) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            for (delivery in listOf(Delivery.Waiting, Delivery.Sent, Delivery.Delivered, Delivery.Request)) {
+                DeliveryRow(delivery, contactName)
+            }
+            Text(
+                stringResource(R.string.delivery_no_read),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.m),
             )
         }
     }
@@ -673,11 +1039,12 @@ private fun InputBar(
     input: TextFieldState,
     canAttach: Boolean,
     focus: Boolean,
+    focusRequests: Int,
     onAttach: () -> Unit,
     onSend: (String, MessageType) -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
-    if (focus) LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    LaunchedEffect(focusRequests) { if (focus || focusRequests > 0) focusRequester.requestFocus() }
 
     val canSend by remember(input) { derivedStateOf { input.text.isNotBlank() } }
     val send = { type: MessageType ->

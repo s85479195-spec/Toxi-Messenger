@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
 import im.toxi.app.tox.ToxStarter
 import im.toxi.core.repository.MessageRepository
+import im.toxi.core.vo.CONTACT_REQUEST_CORRELATION
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.Message
 import im.toxi.core.vo.MessageType
@@ -80,7 +81,16 @@ class AddContactViewModel @Inject constructor(
             _addState.value = when (val result = contactManager.add(toxId, message)) {
                 AddContactResult.Added -> {
                     val publicKey = toxId.toPublicKey().string()
-                    messageRepository.add(Message(publicKey, message, Sender.Sent, MessageType.Normal, 0, Date().time))
+                    messageRepository.add(
+                        Message(
+                            publicKey,
+                            message,
+                            Sender.Sent,
+                            MessageType.Normal,
+                            CONTACT_REQUEST_CORRELATION,
+                            Date().time,
+                        ),
+                    )
                     AddState.Added(publicKey)
                 }
 

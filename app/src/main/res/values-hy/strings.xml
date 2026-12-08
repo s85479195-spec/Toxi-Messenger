@@ -71,7 +71,6 @@
     <string name="clear_history">Ջնջել նամակները</string>
     <string name="friend_request_from">Ընկերության առաջարկ %1$s-իղ</string>
     <string name="send">Ուղարկել</string>
-    <string name="sending">Ուղարկվում է…</string>
     <string name="quit">Լքել</string>
     <string name="quit_confirm">Ցանկանում ե՞ք լքել</string>
     <string name="friend_requests">Ընկերության առաջարկ</string>

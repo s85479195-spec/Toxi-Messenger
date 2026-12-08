@@ -39,6 +39,9 @@ dependencies {
     api(libs.kotlinx.coroutines.core)
     api(libs.androidx.room.runtime)
     api(libs.androidx.room.ktx)
+    // The chat's history as a PagingSource; Paging itself at the version the app uses.
+    api(libs.androidx.room.paging)
+    api(libs.androidx.paging.common)
     ksp(libs.androidx.room.compiler)
     implementation(libs.zetetic.sqlcipher.android)
 

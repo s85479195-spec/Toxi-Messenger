@@ -112,7 +112,6 @@
     <string name="status_message_default">Toxi tarafından sizin için canlı olarak sağlanmıştır</string>
     <string name="status_message">Durum iletisi</string>
     <string name="settings">Ayarlar</string>
-    <string name="sending">Gönderiyor…</string>
     <string name="send">Gönder</string>
     <string name="reject">Reddet</string>
     <string name="navigation_drawer_open">Gexinti Çekmecesini Aç</string>

@@ -13,14 +13,22 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
+import androidx.core.net.toUri
 import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.app.ui.RecordingTox
 import im.toxi.app.ui.TestGraph
 import im.toxi.app.ui.awaitUntil
+import im.toxi.app.ui.design.Presence
 import im.toxi.app.ui.ensurePicasso
+import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.Contact
+import im.toxi.core.vo.FileKind
+import im.toxi.core.vo.FileTransfer
+import im.toxi.core.vo.Message
+import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.PublicKey
+import im.toxi.core.vo.Sender
 import im.toxi.domain.metadata.MetadataScrubber
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -33,21 +41,19 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
 
 private const val PK = "76518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
 private const val AUTHORITY = "im.toxi.test.files"
 private const val SECRET = "SECRET-GPS-52.5200N-13.4050E"
 private const val CHUNK = 1371
+private const val OTHER = "B0B00000F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
 
 /** Serves the files of one directory under their names, the way a document provider does. */
 class TestFiles : ContentProvider() {
@@ -93,7 +99,7 @@ class TestFiles : ContentProvider() {
 class OutgoingFilesTest {
     private lateinit var graph: TestGraph
     private lateinit var vm: ChatViewModel
-    private lateinit var collecting: Job
+    private lateinit var shown: ShownChat
     private val tox: RecordingTox get() = graph.tox
     private val work: File get() = MetadataScrubber.workDir(graph.context)
 
@@ -106,30 +112,16 @@ class OutgoingFilesTest {
         graph.db.contactDao().save(Contact(PK, name = "Robin"))
         TestFiles.root = File(graph.context.filesDir, "picked").apply { mkdirs() }
         Robolectric.setupContentProvider(TestFiles::class.java, AUTHORITY)
-        vm = graph.run {
-            ChatViewModel(
-                callManager,
-                chatManager,
-                exportManager,
-                contactManager,
-                fileTransferManager,
-                notificationHelper,
-                context.contentResolver,
-                context,
-                scope,
-                settings,
-                metadataScrubber,
-                friendWaker,
-            )
-        }
+        vm = graph.chatViewModel()
         vm.setActiveChat(PublicKey(PK))
-        collecting = CoroutineScope(Dispatchers.Default).launch { vm.items.collect {} }
+        shown = ShownChat(vm)
     }
 
     @AfterTest
     fun tearDown() {
-        // The rows are put together by flows that live in the view model's scope, not in the collector's.
-        graph.close(collecting, vm.viewModelScope.coroutineContext.job)
+        shown.close()
+        // The history and the transfers are read by flows that live in the view model's scope.
+        graph.close(vm.viewModelScope.coroutineContext.job)
     }
 
     // --- Files ---
@@ -277,15 +269,15 @@ class OutgoingFilesTest {
     private fun contains(bytes: ByteArray, text: String) = String(bytes, Charsets.ISO_8859_1).contains(text)
 
     /** Plays the contact's client: accepts nothing, just asks for the whole file chunk by chunk. */
-    private fun download(fileNumber: Int): ByteArray {
+    private fun download(fileNumber: Int, contact: String = PK): ByteArray {
         val file = tox.files[fileNumber]
         var position = 0L
         while (position < file.size) {
             val length = minOf(CHUNK.toLong(), file.size - position).toInt()
-            graph.fileTransferManager.sendChunk(PK, fileNumber, position, length)
+            graph.fileTransferManager.sendChunk(contact, fileNumber, position, length)
             position += length
         }
-        graph.fileTransferManager.sendChunk(PK, fileNumber, position, 0)
+        graph.fileTransferManager.sendChunk(contact, fileNumber, position, 0)
         return file.bytes()
     }
 
@@ -293,11 +285,11 @@ class OutgoingFilesTest {
         awaitUntil("$count offered file(s) or a failure") { tox.files.size >= count || graph.failures.isNotEmpty() }
         assertEquals(emptyList(), graph.failures.toList())
         // The record and the message are written after the offer.
-        awaitUntil("the transfer rows") { vm.items.value.orEmpty().count { it is TransferItem } >= count }
+        awaitUntil("the transfer rows") { shown.items().count { it is TransferItem } >= count }
     }
 
     private fun transfers() = runBlocking { graph.db.fileTransferDao().load(PK).first() }
-    private fun rows() = vm.items.value.orEmpty().filterIsInstance<TransferItem>()
+    private fun rows() = shown.items().filterIsInstance<TransferItem>()
     private fun settle() = runBlocking { graph.scope.coroutineContext.job.children.forEach { it.join() } }
 
     private fun assertSamePicture(expected: ByteArray, actual: ByteArray) {
@@ -308,6 +300,58 @@ class OutgoingFilesTest {
     }
 
     // --- Tests ---
+
+    @Test
+    fun `a received picture is forwarded under the name it came with, without its metadata`() {
+        graph.db.contactDao().save(Contact(OTHER, name = "Bob", connectionStatus = ConnectionStatus.UDP))
+        val original = jpegWithMetadata()
+        // Where the app keeps a received file: under a name of its own.
+        val stored = File(File(graph.context.filesDir, "ft"), "4711").apply {
+            parentFile?.mkdirs()
+            writeBytes(original)
+        }
+        val size = original.size.toLong()
+        val transfer =
+            FileTransfer(PK, 0, FileKind.Data.ordinal, size, "beach.jpg", false, size, stored.toUri().toString())
+        val transferId = graph.db.fileTransferDao().save(transfer).toInt()
+        val messageId = graph.db.messageDao().save(
+            Message(PK, "beach.jpg", Sender.Received, MessageType.FileTransfer, transferId, 1),
+        )
+
+        val forwarding = vm.forward(messageId, ForwardTarget.Friend(OTHER, "Bob", Presence.Available))
+
+        // Until then the offer may be out before the transfer is ready to send.
+        awaitUntil("the forward to end") { forwarding.isCompleted }
+        assertEquals(emptyList(), graph.failures.toList())
+        val offer = tox.files.single()
+        assertEquals("beach.jpg", offer.name)
+        assertEquals(PublicKey(OTHER), offer.contact)
+        val sent = download(0, OTHER)
+        assertFalse(contains(sent, SECRET), "the secret is not sent")
+        assertSamePicture(original, sent)
+        assertContentEquals(original, stored.readBytes(), "the received file is as it was")
+        awaitUntil("the toast") { ShadowToast.getTextOfLatestToast() == "Forwarded to Bob" }
+    }
+
+    @Test
+    fun `a file is not forwarded to a contact who went offline, and the user is told`() {
+        graph.db.contactDao().save(Contact(OTHER, name = "Bob"))
+        val stored = File(File(graph.context.filesDir, "ft"), "4712").apply {
+            parentFile?.mkdirs()
+            writeText("notes")
+        }
+        val transfer = FileTransfer(PK, 0, FileKind.Data.ordinal, 5, "notes.txt", false, 5, stored.toUri().toString())
+        val transferId = graph.db.fileTransferDao().save(transfer).toInt()
+        val messageId = graph.db.messageDao().save(
+            Message(PK, "notes.txt", Sender.Received, MessageType.FileTransfer, transferId, 1),
+        )
+
+        // The list still said online.
+        vm.forward(messageId, ForwardTarget.Friend(OTHER, "Bob", Presence.Available))
+
+        awaitUntil("the toast") { ShadowToast.getTextOfLatestToast() == "Could not forward to Bob" }
+        assertEquals(emptyList(), tox.files.toList())
+    }
 
     @Test
     fun `a picture is sent as a copy without metadata, with the size of the copy`() {

@@ -2785,6 +2785,160 @@ kommen mit den App-Daten mit. Kein Dialog, der den Start blockiert: Der Hinweis 
   (`writeAndCheck` nach erfolgreicher Prüfung), ist aber wie der ganze Weg über das Storage Access Framework nicht
   getestet.
 
+## 31. C4: Chat – ehrlicher Status, Paging, Zitat, Weiterleiten, Suche im Chat
+
+**Was.** Der 1:1-Chat aus §16 bekommt, was ROADMAP C4 offen ließ. Keine Protokolländerung, keine
+Datenbankmigration (Version bleibt 10; Paging und Suche laufen über den Index `index_messages_conversation` aus §29).
+- **Ehrlicher Status eigener Nachrichten**, nur aus dem, was Toxi weiß:
+  - *Wartet*: noch nicht an toxcore übergeben (Kontakt offline, oder toxcore hat sie abgelehnt). Sie bleibt auf dem
+    Gerät und geht raus, sobald der Kontakt online ist, in der Reihenfolge, in der sie geschrieben wurde.
+  - *Gesendet*: toxcore hat sie übernommen, während der Kontakt online war; noch keine Bestätigung.
+  - *Zugestellt*: der Client des Kontakts hat den Empfang bestätigt. Der toxcore-Rückruf heißt zwar
+    `friend_read_receipt`, meldet aber nur den Empfang durch die App, nicht das Lesen. „Gelesen“ zeigt Toxi nie. Eine
+    lange Nachricht, die in mehreren Teilen rausgeht, gilt mit der Bestätigung ihres letzten Teils als zugestellt.
+  - Der Text einer Kontaktanfrage steht als „Mit der Kontaktanfrage gesendet“ da: Tox bestätigt Anfragen nicht.
+  - Bestätigungen werden im Speicher je Kontakt und toxcore-Nachrichtennummer zugeordnet und vergessen, wenn der
+    Kontakt offline oder wieder online geht: toxcore verwirft dann seine offenen Bestätigungen und zählt in jeder
+    Instanz neu, eine späte oder alte Nummer kann so keine falsche Zeile markieren. Nachrichten werden gespeichert,
+    bevor sie übergeben werden. Was beim Abbruch der Verbindung noch unbestätigt war, sendet Toxi erneut; die
+    Erklärung sagt, dass es dann doppelt ankommen kann.
+  - Das Blatt einer eigenen Nachricht erklärt ihren Zustand, „Nachrichtenstatus“ im Menü alle Zustände und dass Tox
+    kein Lesen meldet. Bildschirmleser hören je Zustand einen Satz („Wartet, geht raus, sobald Robin online ist“).
+    Das alte „Sending…“ aus aTox (samt Übersetzungen) entfällt.
+- **Paging** (androidx.paging 3.5.3, room-paging 2.8.5): Room liest die Unterhaltung neueste zuerst über den Index,
+  in Seiten zu 50, höchstens 400 Nachrichten im Speicher, Platzhalter für den Rest. Wer weit springt (über 200
+  Zeilen), lädt die Zielseite direkt statt alles dazwischen. Die Zeilen (Datumstrenner, Gruppierung, Blasenform)
+  entstehen in der Liste aus der Nachricht und ihren geladenen Nachbarn. Das View-Model behält die Seiten
+  (`cachedIn`), eine zurückkehrende Liste findet ihre Stelle wieder. Die Liste folgt neuen Nachrichten nur, wenn ihr
+  Ende geladen und zu sehen ist; Senden bringt sie von überall ans Ende. „Zur neuesten Nachricht“ springt aus großer
+  Entfernung und gleitet das letzte Stück.
+- **Antworten als `>`-Zitat:** „Antworten“ im Blatt einer Textnachricht setzt sie mit „> “ vor jeder Zeile vor das,
+  was gerade geschrieben wird, und setzt den Cursor ins Feld; höchstens vier Zeilen oder 280 Zeichen, mit „…“ an
+  einer ganzen Zeichengrenze gekürzt. Ein Zitat, mit dem die Nachricht selbst beginnt, wird nicht mitzitiert; erneutes
+  Antworten ersetzt das Zitat. Es bleibt reiner Text, den jeder Tox-Client so zeigt. Lokal wird eine Nachricht, die
+  mit solchen Zeilen beginnt, mit Balken, kleiner und auf vier Zeilen begrenzt dargestellt; Bildschirmleser hören
+  „Zitat:“ davor.
+- **Weiterleiten:** „Weiterleiten“ im Blatt einer Nachricht öffnet die anderen Kontakte und die Gruppen, in denen
+  man ist, und sagt: „Sie kommt als neue Nachricht von dir an. Dass sie weitergeleitet wurde, sieht der Empfänger
+  nicht.“ Text geht wie im Zielchat geschrieben (an Offline-Kontakte wartend, an Gruppen nur, wenn die Gruppe gerade
+  Nachrichten annimmt; sonst steht dort, warum nicht). Dateien nur, wenn sie empfangen wurden und noch auf dem Gerät
+  sind, nur an Kontakte, die online sind, unter ihrem Namen und durch dieselbe Metadaten-Entfernung und
+  Dateinamen-Einstellung wie eine ausgewählte Datei (T6). Gruppen können keine Dateien empfangen (NGC hat keine
+  Dateiübertragung). Eine Meldung sagt, ob es ging.
+- **Suche im Chat:** „Im Chat suchen“ im Menü ersetzt die Kopfzeile durch ein Suchfeld und die Schreibleiste durch
+  „3 von 12“ mit Pfeilen zum älteren und neueren Treffer. Gesucht wird nach 250 ms Tipppause, ohne Rücksicht auf
+  Groß-/Kleinschreibung und Akzente, in den Texten dieses Chats auf diesem Gerät, neueste zuerst. Treffer sind in
+  den Nachrichten und Zitaten markiert, der gezeigte stärker; die Liste springt zu ihm, ohne das Dazwischen zu laden.
+  Vor der Eingabe steht dort, was durchsucht wird: „Durchsucht die auf diesem Gerät gespeicherten Nachrichten, keine
+  Dateinamen.“ Ohne Treffer: „Keine Nachricht enthält „…““. Die Anzahl wird vorgelesen, wenn sie sich ändert;
+  „Zurück“ schließt die Suche. Solange gesucht wird, ist „Zur neuesten Nachricht“ ausgeblendet, die Pfeile der Suche
+  stehen an seiner Stelle.
+- Zwei Symbole von Lucide („forward“, „chevron-up“, unverändert, mit Prüfsummen); „forward“ wird von rechts nach links
+  gespiegelt.
+
+**Entscheidungen.**
+- **Status ohne neue Spalte.** Die Nummer, unter der toxcore eine Nachricht führt, gilt nur in einer Instanz und
+  bis zum nächsten Verbindungswechsel; sie in die Datenbank zu schreiben, hätte nach einem Neustart falsche Zeilen
+  bestätigen können. „Zugestellt“ steht weiter in der vorhandenen Spalte `timestamp`.
+- **Reihenfolge der Seiten nach `id`,** nicht nach Zeitstempel: Die IDs vergibt SQLite aufsteigend in der Reihenfolge
+  des Speicherns, der Index auf `conversation` liefert sie damit ohne Sortierung (`EXPLAIN QUERY PLAN` im Test: Index,
+  kein `TEMP B-TREE`, kein `SCAN`).
+- **Platzhalter fester Höhe** (56 dp) statt Messen: Eine Liste von 30 000 Nachrichten öffnet so ohne die Zeilen
+  darüber. Am ältesten Ende stellt die Liste sich nach den Platzhaltern ein; ein Sprung zu einem Suchtreffer scrollt
+  deshalb ein zweites Mal, sobald die Zeile gelesen ist.
+- **Zitat als Schreibweise, nicht als Verweis.** Ein Verweis auf die zitierte Nachricht ginge nur mit einer
+  Protokollerweiterung (E12). Dass andere Clients „>“ sehen, ist gewollt.
+- **Weiterleiten ohne Kennzeichnung im Protokoll;** die Oberfläche sagt das, statt ein Etikett vorzutäuschen, das
+  beim Empfänger nicht ankommt. Dateien an Offline-Kontakte würden eine eigene Warteschlange brauchen (offen).
+- **Suche ohne Volltextindex.** In §29 wurde die Suche in Nachrichten für die Chatliste verworfen, weil sie dort
+  über alle Unterhaltungen ginge. Im Chat ist sie auf eine Unterhaltung begrenzt: Toxi liest deren Texte in Teilen zu
+  2000 über den Index (`id < letzte` absteigend, nur `id` und Text, Dateien ausgenommen) und vergleicht in Kotlin
+  (Kleinschreibung, Unicode-Zerlegung ohne Akzentzeichen). Die Stelle eines Treffers ist die Anzahl neuerer
+  Nachrichten (`COUNT(*)` über den Index). Keine Migration, keine Kopie des Verlaufs im Speicher, eine neue Eingabe
+  bricht die laufende Suche ab.
+- **Markierungsfarben fest** (Gelb `#FFE58A`, Orange `#FFA726` für den gezeigten Treffer, Text `#1A1A1A`), in hell und
+  dunkel gleich, damit der Kontrast in eigenen und fremden Blasen hält.
+- **Kein Anhang-Blatt** (Punkt 6, optional). Die Büroklammer öffnet weiterhin die Dateiauswahl des Systems, die auch
+  Fotos enthält. Ein Blatt mit eigenem Eintrag „Foto“ hätte die Fotoauswahl gebraucht; ob deren Adressen eine
+  dauerhafte Leseberechtigung erlauben (Toxi braucht sie, weil eine Datei erst geht, wenn der Kontakt online ist), auch
+  im Ersatz für ältere Android-Versionen, lässt sich ohne Gerät nicht prüfen. Eine Kamera bräuchte eine neue
+  Berechtigung oder eigenen Speicher für die Aufnahme. Sprachnachrichten sind eine eigene Aufgabe.
+
+**Tests (neu oder geändert):**
+- app (Robolectric): `MessageDeliveryTest` (neu, 10; wartet bei Offline-Kontakt ohne toxcore, gesendet und mit der
+  Bestätigung zugestellt, Bestätigung nur für Kontakt und Nachricht, die sie nennt, lange Nachricht mit ihrem letzten
+  Teil, offline vor der Bestätigung wartet wieder und geht erneut, Reihenfolge, abgelehnte Nachricht wartet samt
+  allem danach, neue Instanz zeigt nichts Altes als gesendet, Kontaktanfrage nie zugestellt), `DeliveryFlowTest`
+  (neu, 1; **zwei echte toxcore-Instanzen über 127.0.0.1**: online zugestellt durch die Bestätigung von Bobs Client,
+  offline wartend, ohne dass toxcore sie sieht, nach Bobs Rückkehr mit neuer Instanz genau einmal zugestellt),
+  `MessagePagingTest` (neu, 6;
+  Seiten neueste zuerst, von überall bis zur ältesten lesbar, Suche in Teilen ohne Dateien und andere Chats, Stelle
+  eines Treffers, Abfragepläne von Seite, Zählung, Suche und Stelle: Index, keine Sortierung), `LongHistoryTest`
+  (neu, 5; **30 000 Nachrichten** in Room, echtes View-Model und echter Bildschirm: öffnet an der neuesten mit
+  höchstens 400 geladenen, erreicht die älteste mit ihrem Datum und springt zurück, eine neue Nachricht verschiebt
+  nicht, was jemand in der Mitte liest, die Stelle überdauert die Liste, die Suche findet 1111 Treffer und bringt den
+  22 000 Nachrichten entfernten ersten und den nächsten ins Bild), `QuoteTest` (neu, 6; was ein Zitat ist und was
+  nicht, Antwort auf eine Antwort, Kürzen, erneutes Antworten), `ForwardTest` (neu, 2; Reihenfolge der Ziele, was
+  wohin gehen kann), `ChatSearchTest` (neu, 5; Groß-/Kleinschreibung und Akzente, Fundstellen im Originaltext,
+  Markierung), `ChatScreenTest` (53 → 64; Blatt und Erklärung der Zustände ohne „gelesen“, Zitat setzen und zeigen,
+  Weiterleiten-Blatt mit Hinweis, Dateien nur an Online-Kontakte, nicht mehr vorhandene Datei, Suche öffnen und
+  schließen, Treffer zählen und markieren, Treffer ins Bild), `ChatViewModelTest` (10 → 13; Text an einen anderen
+  Kontakt weitergeleitet, gelöschte Nachricht nicht, Suche), `OutgoingFilesTest` (13 → 15; empfangenes Bild unter
+  seinem Namen ohne Metadaten weitergeleitet, nicht an einen Kontakt, der offline ging), `ChatModelTest` (13 → 16;
+  Zeilen aus geladenen Nachbarn, Status), `IconsTest` (Spiegelung von „forward“).
+- Test-Hilfen und -Korrekturen:
+  - Paging-Listen zeigen ihre Seiten über Composes `AndroidUiDispatcher`. Der schickt einen Auftrag an die
+    Hauptschleife und wartet, bis er läuft, bevor er den nächsten schickt; Robolectric wirft die Aufträge nach jedem
+    Test weg. Ein so verlorener Auftrag ließ den Dispatcher für alle späteren Tests desselben Prozesses stehen. Im
+    vollständigen Lauf hatte das schon ein vorher getesteter Bildschirm getan (am Zustand des Dispatchers abgelesen:
+    Auftrag als ausstehend markiert, Warteschlange wächst mit jedem Test), und sieben Chat-Tests bekamen keine neuen
+    Seiten. Einzeln liefen sie durch, weil Gradle fehlgeschlagene Testklassen zuerst ausführt. `DrainMainLooper`
+    führt deshalb vor jedem Test den Rückruf des Dispatchers aus (per Reflexion, Compose bietet dafür nichts) und
+    lässt nach dem Test den Rest der Hauptschleife laufen.
+  - `DeliveryFlowTest` läuft wie die anderen Tests mit echtem toxcore in Robolectrics NATIVE-Sandbox: libtox4j-c
+    lässt sich je Prozess nur in einen Klassenlader laden.
+  - Wartende Tests bringen den Bildschirm zwischen ihren Prüfungen auf Stand (sonst kam eine Liste, die erst mit dem
+    nächsten Bild weiterlädt, nie an). Die View-Model-Tests öffnen den Chat, bevor sie schreiben (siehe Grenzen).
+
+**Belege:** `docs/modernization/evidence/c4/` – `status-and-quote.jpg` (Chat hell und dunkel, englisch:
+„Waiting“ und „Delivered“ mit Symbol, eine Antwort mit Zitat; Erklärung aller Zustände), `forward-and-search.jpg`
+(Weiterleiten-Blatt mit dem Hinweis, einem Offline-Kontakt, für den die Nachricht wartet, und einer Gruppe, die gerade
+nichts annimmt; Suche nach „cafe“ mit zwei Treffern, der gezeigte stärker markiert, auch im Zitat),
+`long-history.jpg` (älteste von 30 000 Nachrichten mit Datum; Suche „MESSAGE 7“, Treffer 1 von 1111, 22 000
+Nachrichten weiter oben), aus den Robolectric-Screenshots (`app/build/outputs/screenshots`).
+
+| Schritt (Stand dieses Abschnitts) | Ergebnis |
+|---|---|
+| `./gradlew build assembleDebugAndroidTest` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | **gebaut + getestet**: BUILD SUCCESSFUL (12 min 15 s); 1020 Unit-Tests (app 783, core 89, domain 148), 0 übersprungen, 0 fehlgeschlagen. Neu in diesem Abschnitt: 54, alle in app (`MessageDeliveryTest` 10, `DeliveryFlowTest` 1, `MessagePagingTest` 6, `LongHistoryTest` 5, `QuoteTest` 6, `ForwardTest` 2, `ChatSearchTest` 5, `ChatScreenTest` +11, `ChatViewModelTest` +3, `OutgoingFilesTest` +2, `ChatModelTest` +3). core und domain unverändert seit ihrem letzten Lauf in diesem Arbeitsbereich (Gradle: UP-TO-DATE) |
+| Instrumentierte Tests | **nur gebaut** (Test-APK app 1 181 333 Bytes, core 11 048 605 Bytes), nicht ausgeführt (kein Emulator); keine neue Dagger-Bindung (`GroupManager` im `ChatViewModel` hat einen `@Inject`-Konstruktor) |
+| Lint | 0 Fehler; 14 Warnungen (app 13, domain 1), so viele wie auf `main` (Nachtrag zu §29) |
+| ktlint | sauber |
+| `reuse lint` | konform (1118 Dateien mit Urheber- und Lizenzangabe) |
+| Release-APK (unsigniert) | 16 869 305 Bytes (`main` nach §29: 16 792 828; der Zuwachs ist vor allem Paging) |
+| Neue Abhängigkeiten | `androidx.paging:paging-common` und `paging-compose` 3.5.3, `androidx.room:room-paging` 2.8.5, alle Apache-2.0, in NOTICE.md und `components.json`; Symbole „forward“ und „chevron-up“ von Lucide (ISC; „chevron-up“ aus Feather, MIT) |
+
+**Grenzen / nicht verifiziert:**
+- **Kein Lauf auf Gerät oder Emulator.** Alles ist nur unter Robolectric gelaufen (411 × 891 dp), TalkBack selbst ist
+  nicht geprüft, nur die Semantik, die die Tests lesen.
+- **Andere Clients als Gegenseite** (qTox, uTox, Toxic, aTox) sind nicht geprüft: ob und wann sie Empfangsbestätigungen
+  schicken, wie sie „>“-Zitate und weitergeleitete Dateien zeigen. Geprüft ist toxcore gegen toxcore mit Toxis eigener
+  Verdrahtung (`DeliveryFlowTest`).
+- **Zeiten nur auf dieser JVM** mit Room im Speicher ohne SQLCipher: in den Läufen dieses Abschnitts die neueste von
+  30 000 Nachrichten nach 52 bis 107 ms sichtbar, die Suche durch 30 000 nach 234 bis 543 ms fertig. Am Telefon und
+  mit SQLCipher nicht gemessen.
+- **room-paging 2.8.5** gibt eine Änderung an eine Seite erst weiter, wenn deren erstes Laden fertig ist (im Bytecode:
+  `refreshComplete`). In `OutgoingFilesTest` warteten drei Tests gelegentlich vergeblich auf eine neue Zeile;
+  vermutete Ursache ist das, denn sie schrieben, bevor die Liste offen war. Seit die Tests zuerst öffnen, liefen sie
+  in allen neun späteren Läufen durch. Ob am Gerät eine Nachricht, die genau während des ersten Ladens eintrifft,
+  bis zur nächsten Änderung fehlt, ist nicht geprüft.
+- Das zweite Scrollen zu einem Suchtreffer am ältesten Ende ist nur über denselben Weg in `LongHistoryTest` (Scrollen
+  zur ältesten Nachricht) abgedeckt, nicht mit einem Treffer dort.
+- Die Suche setzt wie in §29 Zeichen ohne Unicode-Zerlegung nicht gleich („ß“ gegen „ss“), und sie gilt nur für
+  1:1-Chats, nicht für Gruppenchats.
+- Die Zwischenstände (ein Commit je Punkt) sind nicht einzeln gebaut; gebaut und getestet ist der Stand am Ende.
+
+**Offene Punkte:** Sprachnachrichten (eigene Aufgabe); Anhang-Blatt (siehe Entscheidungen); „Markieren“ aus der
+ROADMAP-Zeile; Suche und Zitat im Gruppenchat; Weiterleiten von Dateien an Kontakte, die offline sind.
 
 ## 32. C5: Kontaktverifizierung und App-Sperre
 

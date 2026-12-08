@@ -39,6 +39,7 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
+import androidx.paging.compose.collectAsLazyPagingItems
 import im.toxi.app.BuildConfig
 import im.toxi.app.R
 import im.toxi.app.requireStringArg
@@ -115,7 +116,12 @@ class ChatFragment : Fragment() {
         return composeScreen {
             // Null until loaded, and again if the contact is deleted (onViewCreated leaves the chat then).
             val contact: Contact? by viewModel.contact.observeAsState()
-            val items by viewModel.items.collectAsStateWithLifecycle()
+            val history = viewModel.history.collectAsLazyPagingItems()
+            val transfers by viewModel.transfers.collectAsStateWithLifecycle()
+            val cleaned by viewModel.cleanedTransfers.collectAsStateWithLifecycle()
+            val awaiting by viewModel.awaitingReceipt.collectAsStateWithLifecycle()
+            val forwardTargets by viewModel.forwardTargets.collectAsStateWithLifecycle()
+            val search by viewModel.search.collectAsStateWithLifecycle()
             val call by viewModel.callState.observeAsState(CallAvailability.Unavailable)
             val ongoing by viewModel.ongoingCall.observeAsState()
             val preparing by viewModel.preparing.collectAsStateWithLifecycle()
@@ -134,7 +140,9 @@ class ChatFragment : Fragment() {
                     presence = contact?.let(::presenceOf) ?: Presence.Offline,
                     typing = contact?.typing == true,
                     avatar = avatarOf(contact?.avatarUri.orEmpty()),
-                    items = items,
+                    transfers = transfers,
+                    cleaned = cleaned,
+                    awaitingReceipt = awaiting,
                     call = call,
                     callStartedAt = callWithContact?.startTime,
                     confirmCall = remember { viewModel.callingNeedsConfirmation() },
@@ -142,7 +150,10 @@ class ChatFragment : Fragment() {
                     preparingFiles = preparing,
                     uncleanable = uncleanable.map { it.displayName },
                     wakeOffer = contact?.pushUrlOffered != null,
+                    forwardTargets = forwardTargets,
+                    search = search,
                 ),
+                history = history,
                 input = viewModel.input,
                 actions = actions,
                 focusInput = focusInput,
@@ -213,6 +224,9 @@ class ChatFragment : Fragment() {
             Toast.makeText(requireContext(), getText(R.string.copied), Toast.LENGTH_SHORT).show()
         },
         onDelete = viewModel::delete,
+        onForward = { id, target -> viewModel.forward(id, target) },
+        onSearch = viewModel::search,
+        onSearchStep = viewModel::moveSearch,
         onSaveTransfer = { id, fileName ->
             selectedFt = id
             exportFtLauncher.launch(fileName)

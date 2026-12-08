@@ -17,28 +17,39 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.viewModelScope
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
 import com.squareup.picasso.Picasso
 import im.toxi.app.R
 import im.toxi.app.settings.Settings
 import im.toxi.app.ui.NotificationHelper
+import im.toxi.app.ui.group.displayNameOf
 import im.toxi.app.wake.FriendWaker
 import im.toxi.app.wake.WakeDecision
+import im.toxi.core.vo.ChatId
 import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.FileTransfer
+import im.toxi.core.vo.Message
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.PublicKey
+import im.toxi.core.vo.isComplete
 import im.toxi.domain.feature.CallManager
 import im.toxi.domain.feature.CallState
 import im.toxi.domain.feature.ChatManager
 import im.toxi.domain.feature.ContactManager
 import im.toxi.domain.feature.ExportManager
 import im.toxi.domain.feature.FileTransferManager
+import im.toxi.domain.feature.GroupManager
+import im.toxi.domain.feature.GroupResult
 import im.toxi.domain.metadata.FileNames
 import im.toxi.domain.metadata.MetadataScrubber
 import im.toxi.domain.metadata.ScrubResult
@@ -49,11 +60,14 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOn
@@ -67,6 +81,10 @@ import kotlinx.coroutines.withContext
 
 private const val TAG = "ChatViewModel"
 private const val STOP_TIMEOUT_MS = 5_000L
+
+// A search starts when the typing has paused this long, and reads this many messages at a time.
+private const val SEARCH_PAUSE_MS = 250L
+private const val SEARCH_PART = 2_000
 private const val BYTES_PER_PIXEL = 4
 
 // The share of the app's memory that decoded previews may take.
@@ -77,6 +95,20 @@ private const val PREVIEW_CACHE_FRACTION = 8
  * [announcedName] is the random name to send it under, if file names are anonymised.
  */
 data class UncleanFile(val contact: PublicKey, val file: Uri, val displayName: String, val announcedName: String?)
+
+/**
+ * How the history is read: pages of 50 messages, a screen or two of them at a time, at most 400 in memory.
+ * The messages not loaded hold their place, so the scroll bar and a jump across the history are honest;
+ * a jump further than 200 messages starts loading where it lands instead of everything on the way.
+ */
+private val HISTORY_PAGING = PagingConfig(
+    pageSize = 50,
+    prefetchDistance = 50,
+    enablePlaceholders = true,
+    initialLoadSize = 100,
+    maxSize = 400,
+    jumpThreshold = 200,
+)
 
 enum class CallAvailability {
     Unavailable,
@@ -103,6 +135,7 @@ class ChatViewModel @Inject constructor(
     private val settings: Settings,
     private val metadataScrubber: MetadataScrubber,
     private val friendWaker: FriendWaker,
+    private val groupManager: GroupManager,
 ) : ViewModel() {
     private var publicKey = PublicKey("")
     private var sentTyping = false
@@ -116,24 +149,147 @@ class ChatViewModel @Inject constructor(
     val contact: LiveData<Contact?> by lazy { contactManager.get(publicKey).asLiveData() }
 
     /**
-     * The rows of the conversation, `null` until the first load. As before, the whole conversation is read
-     * from the database at once and again after every change; the rows are put together off the main thread,
-     * and only for the latest state when changes come faster than that (file transfer progress).
+     * The conversation newest first, read a page at a time around what the list shows: a history of tens of
+     * thousands of messages opens as fast as a short one. The pages are kept here, so a list that comes back
+     * (rotation, the way back from a profile) finds them and its place in them.
      */
-    val items: StateFlow<List<ChatItem>?> by lazy {
-        combine(
-            chatManager.messagesFor(publicKey).distinctUntilChanged(),
-            fileTransferManager.transfersFor(publicKey),
-            fileTransferManager.cleanedTransfers,
-            ::Triple,
-        )
-            .conflate()
-            .map { (messages, transfers, cleaned) -> buildChatItems(messages, transfers, cleaned = cleaned) }
+    val history: Flow<PagingData<Message>> by lazy {
+        val pk = publicKey
+        Pager(HISTORY_PAGING) { chatManager.messagePages(pk) }.flow.cachedIn(viewModelScope)
+    }
+
+    /** The file transfers of the conversation by id; null until they are loaded. */
+    val transfers: StateFlow<Map<Int, FileTransfer>?> by lazy {
+        fileTransferManager.transfersFor(publicKey)
+            .map { list -> list.associateBy { it.id } }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
     }
 
+    /** The transfers that send a copy without metadata. */
+    val cleanedTransfers: StateFlow<Set<Int>> get() = fileTransferManager.cleanedTransfers
+
+    /** Own messages toxcore took that the contact's client has not confirmed yet. */
+    val awaitingReceipt: StateFlow<Set<Long>> by lazy {
+        chatManager.awaitingReceipt(publicKey)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptySet())
+    }
+
     fun callingNeedsConfirmation(): Boolean = settings.confirmCalling
+
+    private val searchState = MutableStateFlow<ChatSearch?>(null)
+
+    /** The search in this chat; null while there is none. See [search]. */
+    val search: StateFlow<ChatSearch?> = searchState
+    private var searching: Job? = null
+
+    /**
+     * Looks for [query] in the texts of this chat on this device, ignoring case and accents, and goes to the
+     * newest message that has it. Each call replaces the one before; the search starts once the typing has
+     * paused. A blank query finds nothing; null ends the search.
+     */
+    fun search(query: String?) {
+        searching?.cancel()
+        if (query == null || query.isBlank()) {
+            searchState.value = query?.let { ChatSearch(it, hits = emptyList()) }
+            return
+        }
+        searchState.value = ChatSearch(query)
+        val pk = publicKey
+        searching = viewModelScope.launch {
+            delay(SEARCH_PAUSE_MS)
+            val found = withContext(Dispatchers.Default) {
+                val hits = findMessages(pk, foldText(query.trim()))
+                ChatSearch(query, hits, position = hits.firstOrNull()?.let { chatManager.positionOf(pk, it) })
+            }
+            searchState.value = found
+        }
+    }
+
+    /** Goes [step] hits on: 1 to the next older one, -1 to the next newer one. */
+    fun moveSearch(step: Int) {
+        val shown = searchState.value ?: return
+        val hits = shown.hits ?: return
+        val next = shown.current + step
+        if (next !in hits.indices) return
+        searchState.value = shown.copy(current = next, position = null)
+        val pk = publicKey
+        searching = viewModelScope.launch {
+            val position = withContext(Dispatchers.Default) { chatManager.positionOf(pk, hits[next]) }
+            searchState.update { if (it?.hits === hits && it.current == next) it.copy(position = position) else it }
+        }
+    }
+
+    /** The ids of the text messages of the chat with [pk] whose folded text contains [needle], newest first. */
+    private suspend fun findMessages(pk: PublicKey, needle: String): List<Long> {
+        val hits = mutableListOf<Long>()
+        var before = Long.MAX_VALUE
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val part = chatManager.messageTexts(pk, before, SEARCH_PART)
+            for (text in part) if (foldText(text.message).contains(needle)) hits += text.id
+            if (part.size < SEARCH_PART) return hits
+            before = part.last().id
+        }
+    }
+
+    /** The other chats a message can be forwarded to; see [forward]. */
+    val forwardTargets: StateFlow<List<ForwardTarget>> by lazy {
+        val current = publicKey.string()
+        combine(contactManager.getAll(), groupManager.getAll()) { contacts, groups ->
+            forwardTargets(
+                contacts,
+                groups,
+                current,
+                contactName = { it.name.ifEmpty { context.getString(R.string.contact_default_name) } },
+                groupName = { group -> displayNameOf(group) { context.getString(R.string.group_unnamed, it) } },
+            )
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+    }
+
+    /**
+     * Sends the message with [messageId] to [target] as a new message of the user's, and says in a toast
+     * whether it went. A text goes like one written there: to a contact who is offline it waits on this
+     * device. A received file the app keeps is offered as a picked one would be, metadata settings and all.
+     */
+    fun forward(messageId: Long, target: ForwardTarget): Job = scope.launch {
+        val message = chatManager.message(messageId)
+        val sent = when {
+            message == null -> false
+            message.type == MessageType.FileTransfer -> forwardFile(message, target)
+            target is ForwardTarget.Friend -> {
+                val contact = PublicKey(target.key)
+                chatManager.sendMessage(contact, message.message, message.type)
+                friendWaker.wakeIfOffline(contact)
+                true
+            }
+            target is ForwardTarget.Group ->
+                groupManager.sendMessage(ChatId(target.key), message.message, message.type) is GroupResult.Done
+            else -> false
+        }
+        val text = context.getString(if (sent) R.string.chat_forwarded else R.string.chat_forward_failed, target.name)
+        withContext(Dispatchers.Main) { Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
+    }
+
+    private suspend fun forwardFile(message: Message, target: ForwardTarget): Boolean {
+        if (target !is ForwardTarget.Friend) return false
+        val contact = PublicKey(target.key)
+        // Asked again: the list may be older than the contact's connection.
+        if (contactManager.get(contact).firstOrNull()?.connectionStatus in listOf(null, ConnectionStatus.None)) {
+            return false
+        }
+        val ft = fileTransferManager.get(message.correlationId).firstOrNull() ?: return false
+        if (ft.outgoing || !ft.isComplete() || !ft.destination.startsWith("file://")) return false
+        val file = File(ft.destination.toUri().path ?: return false)
+        if (!file.isFile) return false
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        // The stored file has a name of the app's; the contact is told the name it came with.
+        offer(contact, uri, ft.fileName, announceName = true)
+        return true
+    }
+
     val ongoingCall = callManager.inCall.asLiveData()
 
     val callState: LiveData<CallAvailability> by lazy {
@@ -237,32 +393,42 @@ class ChatViewModel @Inject constructor(
             previews.snapshot().keys.filter { it.first == location }.forEach { previews.remove(it) }
             Picasso.get().invalidate(file)
 
-            val clean = settings.removeMetadata
-            val anonymise = settings.anonymiseFileNames
-            val displayName = if (clean || anonymise) displayNameOf(file) else null
-            if (displayName == null) {
-                fileTransferManager.create(contact, file)
-                return@launch
-            }
-            if (!clean) {
-                fileTransferManager.create(contact, file, announcedName = FileNames.anonymous(displayName))
-                return@launch
-            }
+            val displayName = if (settings.removeMetadata || settings.anonymiseFileNames) displayNameOf(file) else null
+            offer(contact, file, displayName, announceName = false)
+        }
+    }
 
-            filesInPreparation.update { it + 1 }
-            val result = try {
-                metadataScrubber.scrub(file, displayName, anonymise)
-            } finally {
-                filesInPreparation.update { it - 1 }
-            }
-            val announcedName = result.name.takeIf { anonymise }
-            when (result) {
-                is ScrubResult.Cleaned -> fileTransferManager.create(contact, file, announcedName, result.file)
-                is ScrubResult.Unchanged -> fileTransferManager.create(contact, file, announcedName)
-                is ScrubResult.CannotClean -> {
-                    Log.i(TAG, "Cannot remove metadata (${result.reason}), asking")
-                    uncleanFiles.update { it + UncleanFile(contact, file, displayName, announcedName) }
-                }
+    /**
+     * Offers [file] to [contact] as the settings say; see [createFt]. [displayName] is the file's name, null
+     * if it is not needed. With [announceName] the contact is told that name, or a random one, never the name
+     * the file has where it is read from.
+     */
+    private suspend fun offer(contact: PublicKey, file: Uri, displayName: String?, announceName: Boolean) {
+        val clean = settings.removeMetadata
+        val anonymise = settings.anonymiseFileNames
+        if (displayName == null) {
+            fileTransferManager.create(contact, file)
+            return
+        }
+        if (!clean) {
+            val name = if (anonymise) FileNames.anonymous(displayName) else displayName.takeIf { announceName }
+            fileTransferManager.create(contact, file, announcedName = name)
+            return
+        }
+
+        filesInPreparation.update { it + 1 }
+        val result = try {
+            metadataScrubber.scrub(file, displayName, anonymise)
+        } finally {
+            filesInPreparation.update { it - 1 }
+        }
+        val announcedName = result.name.takeIf { anonymise || announceName }
+        when (result) {
+            is ScrubResult.Cleaned -> fileTransferManager.create(contact, file, announcedName, result.file)
+            is ScrubResult.Unchanged -> fileTransferManager.create(contact, file, announcedName)
+            is ScrubResult.CannotClean -> {
+                Log.i(TAG, "Cannot remove metadata (${result.reason}), asking")
+                uncleanFiles.update { it + UncleanFile(contact, file, displayName, announcedName) }
             }
         }
     }
@@ -327,16 +493,16 @@ class ChatViewModel @Inject constructor(
     }
 
     /** Deletes the message with this id and, if it stands for a file transfer, the transfer with its file. */
-    fun delete(messageId: Long) {
-        val item = items.value?.find { it.key == messageId } ?: return
-        scope.launch {
-            // Without its record there is no transfer to stop and no file to delete, and asking for the
-            // record fails: only the message is left to remove.
-            if (item is TransferItem && item.state != TransferState.Missing) {
-                fileTransferManager.delete(item.transferId)
-            }
-            chatManager.deleteMessage(messageId)
+    fun delete(messageId: Long) = scope.launch {
+        val message = chatManager.message(messageId) ?: return@launch
+        // Without its record there is no transfer to stop and no file to delete, and asking for the
+        // record fails: only the message is left to remove.
+        if (message.type == MessageType.FileTransfer &&
+            fileTransferManager.get(message.correlationId).firstOrNull() != null
+        ) {
+            fileTransferManager.delete(message.correlationId)
         }
+        chatManager.deleteMessage(messageId)
     }
 
     /** The record of a transfer as it is now, or null if it is gone. */

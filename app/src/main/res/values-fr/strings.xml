@@ -73,7 +73,6 @@
     <string name="status_message_default">Ceci vous est présenté par Toxi</string>
     <string name="status_message">Message de statut</string>
     <string name="settings">Paramètres</string>
-    <string name="sending">Envoi en cours…</string>
     <string name="send">Envoyer</string>
     <string name="reject">Rejeter</string>
     <string name="navigation_drawer_open">Ouvrir la barre de navigation</string>

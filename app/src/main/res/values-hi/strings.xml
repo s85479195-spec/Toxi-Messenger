@@ -148,6 +148,5 @@
     <string name="file_not_found">फ़ाइल प्राप्त नहीं हुई</string>
     <string name="export_history">निर्यात इतिहास</string>
     <string name="export_history_failure">संदेश इतिहास निर्यात विफल: %1$s</string>
-    <string name="sending">भेजा जा रहा है…</string>
     <string name="error_simultaneous_calls">एक ही समय में कई कॉल में भाग लेना समर्थित नहीं है</string>
 </resources>

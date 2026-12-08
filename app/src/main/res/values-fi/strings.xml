@@ -38,7 +38,6 @@
     <string name="no_contacts_call_to_action">Mitä sinä odotat\? Lisää yhteyshenkilö aloittaaksesi!</string>
     <string name="reject">Hylkää</string>
     <string name="send">Lähetä</string>
-    <string name="sending">Lähetetään…</string>
     <string name="quit_confirm">Oletko varma, että haluat lopettaa\?</string>
     <string name="friend_requests">Ystävyyspyynnöt</string>
     <string name="clear_history_confirm">Oletko varma, että haluat tyhjentää keskusteluhistoriasi %1$s:n kanssa\?</string>

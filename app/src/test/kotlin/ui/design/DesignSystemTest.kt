@@ -130,15 +130,18 @@ class DesignSystemTest {
         rule.setContent {
             ToxiTheme {
                 Column {
-                    MessageBubble("Hi", outgoing = true, meta = "09:42", delivery = Delivery.Received)
-                    MessageBubble("Later", outgoing = true, meta = "09:43", delivery = Delivery.Pending)
-                    MessageBubble("Hello", outgoing = false, meta = "09:44", delivery = Delivery.Received)
+                    MessageBubble("Hi", outgoing = true, meta = "09:42", delivery = Delivery.Delivered)
+                    MessageBubble("Later", outgoing = true, meta = "09:43", delivery = Delivery.Waiting)
+                    MessageBubble("Now", outgoing = true, meta = "", delivery = Delivery.Sent)
+                    MessageBubble("Hello", outgoing = false, meta = "09:44", delivery = Delivery.Delivered)
                     Avatar("Ada Lovelace", "A1", presence = Presence.Away, presenceLabel = "Away")
                 }
             }
         }
         rule.onNodeWithText("09:42 · Delivered").assertExists()
-        rule.onNodeWithText("09:43 · Sending…").assertExists()
+        rule.onNodeWithText("09:43 · Waiting").assertExists()
+        rule.onNodeWithText("Sent").assertExists()
+        rule.onNodeWithText("Read", substring = true, ignoreCase = true).assertDoesNotExist()
         // Incoming messages carry no delivery state: Tox only reports it for our own messages.
         rule.onNodeWithText("09:44").assertExists()
         rule.onNodeWithContentDescription("Ada Lovelace, Away").assertExists()
