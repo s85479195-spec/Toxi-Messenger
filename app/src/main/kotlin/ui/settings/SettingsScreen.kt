@@ -3,6 +3,7 @@
 
 package im.toxi.app.ui.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -57,10 +58,13 @@ import im.toxi.app.ui.design.RadioRow
 import im.toxi.app.ui.design.Section
 import im.toxi.app.ui.design.SwitchRow
 import im.toxi.app.ui.design.ToxiBottomSheet
+import im.toxi.app.ui.design.ToxiDialog
 import im.toxi.app.ui.design.ToxiIcons
 import im.toxi.app.ui.design.ToxiScaffold
 import im.toxi.app.ui.design.ToxiTextField
 import im.toxi.app.ui.theme.Spacing
+import im.toxi.app.wake.PushRegistration
+import im.toxi.app.wake.Reachability
 import im.toxi.domain.tox.ProxyType
 import kotlinx.coroutines.flow.drop
 
@@ -78,6 +82,21 @@ enum class BatteryOptimization {
     /** Android did not answer. */
     Unknown,
 }
+
+/** What the background section shows about wake-up via UnifiedPush (T5 part 2). */
+@Immutable
+data class WakeUpState(
+    val reachability: Reachability = Reachability.AlwaysOnline,
+    /** Whether a UnifiedPush distributor app is installed; without one wake-up is not offered. */
+    val distributorAvailable: Boolean = false,
+    /** The name of the distributor app Toxi registered with, if Android names it. */
+    val distributor: String? = null,
+    val registration: PushRegistration = PushRegistration.None,
+    /** The host of the push address, when there is one Toxi shares. */
+    val pushServer: String? = null,
+    /** The distributor's reason with [PushRegistration.Failed] (a `FailedReason` name). */
+    val failure: String? = null,
+)
 
 data class SettingsState(
     /** 0 follows the system, 1 is light, 2 is dark. */
@@ -101,6 +120,7 @@ data class SettingsState(
     val confirmQuitting: Boolean = true,
     /** Read when the screen is shown and each time the user comes back to it, e.g. from Android's settings. */
     val batteryOptimization: BatteryOptimization = BatteryOptimization.Unknown,
+    val wakeUp: WakeUpState = WakeUpState(),
     val udpEnabled: Boolean = false,
     val proxyType: ProxyType = ProxyType.None,
     val proxyAddress: String = "",
@@ -150,9 +170,11 @@ data class SettingsActions(
     val onVpn: () -> Unit = {},
     /** Open Android's list of apps and their battery optimisation. */
     val onBatterySettings: () -> Unit = {},
+    /** Wake-up via UnifiedPush only after the user confirmed what it means. */
+    val onReachability: (Reachability) -> Unit = {},
 )
 
-private enum class Overlay { None, Password, Nospam, FtAutoAccept, ProxyType }
+private enum class Overlay { None, Password, Nospam, FtAutoAccept, ProxyType, WakeUp }
 
 private const val MAX_PORT = 65535
 private const val MAX_PORT_DIGITS = 5
@@ -233,7 +255,7 @@ fun SettingsScreen(
                             leading = { RowIcon(ToxiIcons.LogOut) },
                         )
                     }
-                    BackgroundSection(state, actions)
+                    BackgroundSection(state, actions) { overlay = Overlay.WakeUp }
                     NetworkSection(state, actions) { overlay = Overlay.ProxyType }
                     Section(stringResource(R.string.settings_section_about)) {
                         ListRow(
@@ -297,6 +319,11 @@ fun SettingsScreen(
             }
         }
 
+        Overlay.WakeUp -> WakeUpDialog(hasPassword = state.hasPassword, onDismiss = close) {
+            close()
+            actions.onReachability(Reachability.UnifiedPush)
+        }
+
         Overlay.ProxyType -> ToxiBottomSheet(close, title = stringResource(R.string.pref_heading_proxy)) {
             Column(Modifier.selectableGroup()) {
                 for (option in ProxyType.entries) {
@@ -316,10 +343,12 @@ fun SettingsScreen(
 
 /**
  * Whether Android's battery optimisation applies to Toxi, and the way to Android's settings for it. Toxi does
- * not ask for the exemption itself (no REQUEST_IGNORE_BATTERY_OPTIMIZATIONS): the user decides there.
+ * not ask for the exemption itself (no REQUEST_IGNORE_BATTERY_OPTIMIZATIONS): the user decides there. Below,
+ * how Toxi is reachable: always online (the default) or woken through UnifiedPush ([onWakeUp] asks first).
  */
 @Composable
-private fun BackgroundSection(state: SettingsState, actions: SettingsActions) {
+private fun BackgroundSection(state: SettingsState, actions: SettingsActions, onWakeUp: () -> Unit) {
+    val wakeUp = state.wakeUp.reachability == Reachability.UnifiedPush
     Section(stringResource(R.string.background_section)) {
         ListRow(
             stringResource(
@@ -331,9 +360,21 @@ private fun BackgroundSection(state: SettingsState, actions: SettingsActions) {
             ),
             supporting = stringResource(
                 when (state.batteryOptimization) {
-                    BatteryOptimization.Off -> R.string.background_optimisation_off_hint
-                    BatteryOptimization.On -> R.string.background_optimisation_on_hint
-                    BatteryOptimization.Unknown -> R.string.background_optimisation_unknown_hint
+                    BatteryOptimization.Off -> if (wakeUp) {
+                        R.string.background_optimisation_off_wake_hint
+                    } else {
+                        R.string.background_optimisation_off_hint
+                    }
+                    BatteryOptimization.On -> if (wakeUp) {
+                        R.string.background_optimisation_on_wake_hint
+                    } else {
+                        R.string.background_optimisation_on_hint
+                    }
+                    BatteryOptimization.Unknown -> if (wakeUp) {
+                        R.string.background_optimisation_unknown_wake_hint
+                    } else {
+                        R.string.background_optimisation_unknown_hint
+                    }
                 },
             ),
             leading = {
@@ -354,7 +395,116 @@ private fun BackgroundSection(state: SettingsState, actions: SettingsActions) {
             trailing = { RowIcon(ToxiIcons.ChevronRight) },
             onClick = actions.onBatterySettings,
         )
+        RowDivider()
+        ReachabilityChoice(state.wakeUp, actions, onWakeUp)
     }
+}
+
+/**
+ * Always online or wake-up via UnifiedPush. Wake-up is offered only with a distributor app installed (otherwise
+ * the text says what it would need); while it is chosen, where the registration stands.
+ */
+@Composable
+private fun ReachabilityChoice(wakeUp: WakeUpState, actions: SettingsActions, onWakeUp: () -> Unit) {
+    val pushChosen = wakeUp.reachability == Reachability.UnifiedPush
+    ListRow(stringResource(R.string.reach_heading), leading = { RowIcon(ToxiIcons.Bell) })
+    Column(Modifier.selectableGroup()) {
+        RadioRow(
+            stringResource(R.string.reach_always),
+            selected = !pushChosen,
+            onClick = { if (pushChosen) actions.onReachability(Reachability.AlwaysOnline) },
+            supporting = stringResource(R.string.reach_always_hint),
+        )
+        RadioRow(
+            stringResource(R.string.reach_push),
+            selected = pushChosen,
+            onClick = { if (!pushChosen) onWakeUp() },
+            supporting = stringResource(R.string.reach_push_hint),
+            enabled = pushChosen || wakeUp.distributorAvailable,
+        )
+    }
+    if (!pushChosen && !wakeUp.distributorAvailable) {
+        Note(stringResource(R.string.reach_no_distributor), modifier = Modifier.testTag(REACH_NOTE_TAG))
+    }
+    if (pushChosen) {
+        Note(wakeUpStatus(wakeUp), modifier = Modifier.testTag(REACH_STATUS_TAG))
+        if (wakeUp.registration in RETRYABLE) {
+            // Already confirmed once: no dialog again. The distributor may ask, if none is saved any more.
+            ListRow(
+                stringResource(R.string.reach_register_again),
+                leading = { RowIcon(ToxiIcons.Refresh) },
+                onClick = { actions.onReachability(Reachability.UnifiedPush) },
+            )
+        }
+    }
+}
+
+/** Registrations that ended without an address Toxi shares; the user can ask for one again. */
+private val RETRYABLE = setOf(PushRegistration.Failed, PushRegistration.NotHttps, PushRegistration.Unregistered)
+
+@Composable
+private fun wakeUpStatus(wakeUp: WakeUpState): String {
+    val status = when (wakeUp.registration) {
+        PushRegistration.None, PushRegistration.Pending -> stringResource(R.string.reach_status_pending)
+        PushRegistration.Registered -> stringResource(R.string.reach_status_registered, wakeUp.pushServer.orEmpty())
+        PushRegistration.Failed -> stringResource(
+            R.string.reach_status_failed,
+            stringResource(
+                when (wakeUp.failure) {
+                    "NETWORK" -> R.string.reach_failed_network
+                    "ACTION_REQUIRED" -> R.string.reach_failed_action
+                    "VAPID_REQUIRED" -> R.string.reach_failed_vapid
+                    else -> R.string.reach_failed_internal
+                },
+            ),
+        )
+        PushRegistration.NotHttps -> stringResource(R.string.reach_status_not_https)
+        PushRegistration.Unregistered -> stringResource(R.string.reach_status_unregistered)
+        PushRegistration.TempUnavailable -> stringResource(R.string.reach_status_unavailable)
+    }
+    val distributor = wakeUp.distributor?.let { stringResource(R.string.reach_distributor_name, it) }
+    return listOfNotNull(distributor, status).joinToString(" ")
+}
+
+/** What wake-up via UnifiedPush means, before it is turned on. Nothing changes unless the user confirms. */
+@Composable
+private fun WakeUpDialog(hasPassword: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    ToxiDialog(
+        title = stringResource(R.string.reach_dialog_title),
+        confirmText = stringResource(R.string.reach_dialog_confirm),
+        onConfirm = onConfirm,
+        dismissText = stringResource(android.R.string.cancel),
+        onDismiss = onDismiss,
+    ) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).testTag(REACH_DIALOG_TAG),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s),
+        ) {
+            val points = listOfNotNull(
+                R.string.reach_dialog_running,
+                R.string.reach_dialog_address,
+                R.string.reach_dialog_anyone,
+                R.string.reach_dialog_server,
+                R.string.reach_dialog_others,
+                R.string.reach_dialog_no_server,
+                R.string.reach_dialog_refused,
+                if (hasPassword) R.string.reach_dialog_password else null,
+                R.string.reach_dialog_chooser,
+            )
+            for (point in points) Text(stringResource(point), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** A paragraph inside a section, in the colour of supporting text. */
+@Composable
+private fun Note(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(horizontal = Spacing.l, vertical = Spacing.m),
+    )
 }
 
 @Composable
@@ -691,5 +841,8 @@ internal fun nospamText(nospam: Int) = "%08X".format(nospam)
 
 /** Test tags of the swatches: the prefix followed by [ToxiVariant.key]. */
 const val DATABASE_NOTE_TAG = "database-note"
+const val REACH_NOTE_TAG = "reach-note"
+const val REACH_STATUS_TAG = "reach-status"
+const val REACH_DIALOG_TAG = "reach-dialog"
 const val ACCENT_TAG = "accent-"
 const val APP_ICON_TAG = "app-icon-"
