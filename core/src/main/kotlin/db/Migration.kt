@@ -103,6 +103,16 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
     }
 }
 
+// Whom the user ignores in a group, on this device only (D4): a new table, empty. Ignoring was kept only in memory
+// before, so there is nothing to carry over. The statement is the one Room exported for version 9.
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) = db.execSQL(
+        "CREATE TABLE IF NOT EXISTS `group_ignored_peers` (`chat_id` TEXT NOT NULL, `public_key` TEXT NOT NULL, " +
+            "PRIMARY KEY(`chat_id`, `public_key`), " +
+            "FOREIGN KEY(`chat_id`) REFERENCES `group_chats`(`chat_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+    )
+}
+
 val ALL_MIGRATIONS = arrayOf(
     MIGRATION_1_2,
     MIGRATION_2_3,
@@ -111,4 +121,5 @@ val ALL_MIGRATIONS = arrayOf(
     MIGRATION_5_6,
     MIGRATION_6_7,
     MIGRATION_7_8,
+    MIGRATION_8_9,
 )

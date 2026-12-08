@@ -187,6 +187,32 @@ data class GroupPeer(
     val online: Boolean = false,
 )
 
+/**
+ * A peer of a group whom the user ignores, on this device only: toxcore drops their messages and private
+ * messages once Toxi tells it, which Toxi does again whenever toxcore reports the peer. Nobody else learns of it.
+ * The peer is named by their key in the group, which they keep until they leave the group; one who leaves and
+ * joins again has a new key and is not ignored. Since version 9.
+ */
+@Entity(
+    tableName = "group_ignored_peers",
+    primaryKeys = ["chat_id", "public_key"],
+    foreignKeys = [
+        ForeignKey(
+            entity = GroupChat::class,
+            parentColumns = ["chat_id"],
+            childColumns = ["chat_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class GroupIgnoredPeer(
+    @ColumnInfo(name = "chat_id")
+    val chatId: String,
+
+    @ColumnInfo(name = "public_key")
+    val publicKey: String,
+)
+
 @Entity(
     tableName = "group_messages",
     foreignKeys = [

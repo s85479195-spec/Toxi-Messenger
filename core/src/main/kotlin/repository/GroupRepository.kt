@@ -7,6 +7,7 @@ import im.toxi.core.db.GroupDao
 import im.toxi.core.vo.GroupChat
 import im.toxi.core.vo.GroupConnection
 import im.toxi.core.vo.GroupDisconnectReason
+import im.toxi.core.vo.GroupIgnoredPeer
 import im.toxi.core.vo.GroupMembership
 import im.toxi.core.vo.GroupPeer
 import im.toxi.core.vo.GroupPrivacy
@@ -54,4 +55,13 @@ class GroupRepository @Inject constructor(private val dao: GroupDao) {
     fun setPeerOnline(chatId: String, publicKey: String, online: Boolean) = dao.setPeerOnline(chatId, publicKey, online)
 
     fun setAllPeersOffline(chatId: String) = dao.setAllPeersOffline(chatId)
+
+    /** Whom the user ignores in the group, by their group keys; only on this device. */
+    fun getIgnoredPeers(chatId: String): Flow<List<String>> = dao.loadIgnored(chatId)
+    fun findAllIgnoredPeers(): List<GroupIgnoredPeer> = dao.getAllIgnored()
+    fun setPeerIgnored(chatId: String, publicKey: String, ignored: Boolean) = if (ignored) {
+        dao.insertIgnored(chatId, publicKey)
+    } else {
+        dao.deleteIgnored(chatId, publicKey)
+    }
 }

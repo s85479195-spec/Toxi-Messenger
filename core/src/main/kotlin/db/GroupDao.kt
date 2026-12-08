@@ -12,6 +12,7 @@ import androidx.room.Upsert
 import im.toxi.core.vo.GroupChat
 import im.toxi.core.vo.GroupConnection
 import im.toxi.core.vo.GroupDisconnectReason
+import im.toxi.core.vo.GroupIgnoredPeer
 import im.toxi.core.vo.GroupMembership
 import im.toxi.core.vo.GroupPeer
 import im.toxi.core.vo.GroupPrivacy
@@ -176,4 +177,21 @@ abstract class GroupDao {
 
     @Query("UPDATE group_peers SET online = 0 WHERE chat_id = :chatId")
     abstract fun setAllPeersOffline(chatId: String)
+
+    /** The group keys of the peers of the group whom the user ignores. */
+    @Query("SELECT public_key FROM group_ignored_peers WHERE chat_id = :chatId")
+    abstract fun loadIgnored(chatId: String): Flow<List<String>>
+
+    @Query("SELECT * FROM group_ignored_peers")
+    abstract fun getAllIgnored(): List<GroupIgnoredPeer>
+
+    /** Only for a group that is stored: there is nothing to ignore in one that was deleted. */
+    @Query(
+        "INSERT OR IGNORE INTO group_ignored_peers (chat_id, public_key) " +
+            "SELECT :chatId, :publicKey WHERE EXISTS (SELECT 1 FROM group_chats WHERE chat_id = :chatId)",
+    )
+    abstract fun insertIgnored(chatId: String, publicKey: String)
+
+    @Query("DELETE FROM group_ignored_peers WHERE chat_id = :chatId AND public_key = :publicKey")
+    abstract fun deleteIgnored(chatId: String, publicKey: String)
 }

@@ -12,6 +12,7 @@ import im.toxi.core.vo.Contact
 import im.toxi.core.vo.FileTransfer
 import im.toxi.core.vo.FriendRequest
 import im.toxi.core.vo.GroupChat
+import im.toxi.core.vo.GroupIgnoredPeer
 import im.toxi.core.vo.GroupInvite
 import im.toxi.core.vo.GroupMessage
 import im.toxi.core.vo.GroupPeer
@@ -29,8 +30,9 @@ import im.toxi.core.vo.User
         GroupPeer::class,
         GroupMessage::class,
         GroupInvite::class,
+        GroupIgnoredPeer::class,
     ],
-    version = 8,
+    version = 9,
 )
 @TypeConverters(Converters::class)
 abstract class Database : RoomDatabase() {
