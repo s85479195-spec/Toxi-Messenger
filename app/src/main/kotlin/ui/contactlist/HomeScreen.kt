@@ -128,6 +128,8 @@ class HomeActions(
     val onAddContact: () -> Unit = {},
     val onSettings: () -> Unit = {},
     val onExport: () -> Unit = {},
+    /** Puts away the note that recommends exporting the profile; it does not come back. */
+    val onDismissExportReminder: () -> Unit = {},
     val onQuit: () -> Unit = {},
     /** Asks OpenVPN for Android to connect the chosen profile. */
     val onVpnConnect: () -> Unit = {},
@@ -225,6 +227,15 @@ fun HomeScreen(state: HomeState, actions: HomeActions, confirmQuit: Boolean = tr
                         stringResource(R.string.home_not_connected),
                         tone = BannerTone.Warning,
                         icon = ToxiIcons.WifiOff,
+                    )
+                }
+                if (state.exportReminder) {
+                    Banner(
+                        stringResource(R.string.home_export_reminder),
+                        icon = ToxiIcons.Key,
+                        action = stringResource(R.string.home_export_reminder_export) to actions.onExport,
+                        dismiss = stringResource(R.string.home_export_reminder_dismiss) to
+                            actions.onDismissExportReminder,
                     )
                 }
                 when {

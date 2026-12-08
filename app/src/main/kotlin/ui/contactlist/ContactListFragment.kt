@@ -256,6 +256,7 @@ class ContactListFragment : Fragment() {
         val chats by viewModel.chats.observeAsState()
         val requests by viewModel.friendRequests.observeAsState()
         val vpnPause by viewModel.vpnPause.observeAsState()
+        val exportReminder by viewModel.exportReminder.observeAsState()
         val groups by viewModel.groups.observeAsState()
         val groupInvites by viewModel.groupInvites.observeAsState()
         val requestRows = remember(requests) { requests.orEmpty().map { it.toRow() } }
@@ -270,6 +271,7 @@ class ContactListFragment : Fragment() {
                 groupInvites = groupInvites.orEmpty(),
                 share = share,
                 vpnPause = vpnPause,
+                exportReminder = exportReminder == true,
             ),
             actions = remember { homeActions() },
             confirmQuit = viewModel.quittingNeedsConfirmation(),
@@ -304,6 +306,7 @@ class ContactListFragment : Fragment() {
         onAddContact = { findNavController().navigate(R.id.action_contactListFragment_to_addContactFragment) },
         onSettings = { findNavController().navigate(R.id.action_contactListFragment_to_settingsFragment) },
         onExport = { exportDialog = true },
+        onDismissExportReminder = viewModel::dismissExportReminder,
         onQuit = {
             viewModel.quitTox()
             activity?.finishAffinity()

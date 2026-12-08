@@ -27,11 +27,14 @@ import im.toxi.core.vo.PublicKey
 import im.toxi.core.vo.Sender
 import im.toxi.domain.feature.FriendRequestManager
 import im.toxi.domain.feature.UserManager
+import im.toxi.domain.tox.Tox
 import im.toxi.domain.tox.ToxEventListener
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
@@ -131,6 +134,30 @@ class ContactListViewModelTest {
         assertEquals(ChatLine.Message(own = false, kind = PreviewKind.File, text = "holiday.png"), row()?.line)
         graph.messageRepository.deleteMessage(file)
         awaitUntil("the count to drop") { row()?.unread == 0 && (row()?.line as? ChatLine.Message)?.own == true }
+    }
+
+    @Test
+    fun `the export note shows while only this device opens the profile, until put away`() {
+        val reminder = watch(vm.exportReminder)
+        assertEquals(false, reminder())
+
+        // A new profile without a password is protected by this device from its first write.
+        graph.startTox()
+        awaitUntil("the note") { reminder() == true }
+
+        vm.dismissExportReminder()
+        awaitUntil("the note to go") { reminder() == false }
+        assertTrue(graph.settings.profileExportReminded)
+    }
+
+    @Test
+    fun `a profile with a password needs no export note`() {
+        val reminder = watch(vm.exportReminder)
+        graph.startTox()
+        awaitUntil("the note") { reminder() == true }
+        assertEquals(Tox.PasswordChange.Done, runBlocking { graph.tox.changePassword("secret").await() })
+        awaitUntil("the note to go") { reminder() == false }
+        assertFalse(graph.settings.profileExportReminded)
     }
 
     @Test
