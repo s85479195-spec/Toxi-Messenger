@@ -2160,3 +2160,54 @@ die `free`-Kästen.
 
 **Kosten:** Das Video liegt während der Bereinigung einmal ganz im App-Cache (so groß wie das Original); reicht
 der Platz nicht, schlägt das Kopieren fehl und es kommt die Rückfrage wie bei jedem anderen Fehler.
+
+### Nachtrag zu §25 und §27: geprüfter Stand auf `main` nach dem Zusammenführen
+
+D2/D3 (§25) und T6 Teil 2 (§27) sind auf `main` zusammengeführt und gemeinsam mit einem Build ohne Cache geprüft.
+
+**Beim Zusammenführen von D2/D3 mit D4 geändert** (was §25 unter „Beim Zusammenführen mit D4“ verlangt):
+- `failureRes` in `ui/group/GroupFailures.kt` kennt `SameRole` und `BadPeerLimit` (Texte EN/DE).
+- „Neu verbinden“ im Gruppenchat ruft `GroupManager.reconnect` aus D4 statt `join`: unter dem Namen, den toxcore
+  für uns in der Gruppe hat, nicht unter dem aus der Datenbank.
+- Das Passwort beim Anlegen bleibt in `ToxWrapper.createGroup` (setzen gleich nach `tox_group_new`, bei Ablehnung
+  die neue Gruppe wieder verlassen); es auf `changeGroupPassword` umzustellen, brächte nichts außer einem zweiten
+  Weg zum selben Aufruf. Der D4-Test `ToxWrapperGroupModerationTest` legt seine Gruppe mit dem neuen Parameter an.
+
+**Behoben, von D2/D3 gemeldet:** Scheiterte bei einer langen Gruppennachricht ein späterer Teil, kam der ganze Text
+zurück ins Feld, obwohl die ersten Teile angekommen und gespeichert waren; erneutes Senden hätte sie wiederholt.
+`GroupResult.Failed` trägt jetzt den Rest (`unsent`), der nicht hinausging, und nur der kommt zurück ins Feld
+(Test in `GroupManagerTest`).
+
+**Ein unzuverlässiger Test aus T5 (§23), nicht gelöst.** Der erste vollständige Build nach D2/D3 scheiterte an
+einem einzigen Test, `HttpsWakeTransportTest` „a proxy that does not answer …“: Statt abgewiesen zu werden, bekam
+der Aufruf über einen eben geschlossenen SOCKS-Port eine Antwort (`Answered`). Drei Einzelläufe der Klasse danach:
+einer hing über 14 Minuten in `testDebugUnitTest` und wurde abgebrochen (keine Ergebnisse), zwei liefen grün
+(19/19, je rund 10 s).
+- **Kein Fehler der App, soweit geprüft:** Ein Socket mit ausdrücklich angegebenem SOCKS-Proxy fällt im JDK nie auf
+  eine direkte Verbindung zurück (Quelltext von `SocksSocketImpl`); ein Versuch mit Java 21 auf dieser Maschine,
+  20 000 Verbindungen über einen geschlossenen Proxy-Port, wurde jedes Mal abgewiesen, keine erreichte das Ziel
+  direkt. Auf Android ist das nicht geprüft.
+- **Geändert:** Die beiden Tests, die einen Port schließen und dann Abweisung erwarten, halten ihn jetzt mit einem
+  gebundenen, nicht lauschenden Socket (abgewiesen und für andere belegt, auf dieser Maschine geprüft).
+- **Offen:** woher die Antwort kam und warum der eine Lauf hing. Meine erste Vermutung im Commit (Debug- und
+  Release-Tests liefen gleichzeitig) war falsch: `build` führt nur `testDebugUnitTest` aus. Die Ursache wird
+  gesondert untersucht.
+
+**Bekannte Grenze aus D1, nicht behoben:** Nach dem Start meldet Tox seine Gruppen aus einer Koroutine; eine
+Gruppe, die in diesen Millisekunden angelegt wird, steht nicht in der Liste und würde als „nicht im Profil“
+markiert. In der App liegen zwischen Start und Anlegen Sekunden; die Tests warten auf die Meldung. Eine saubere
+Lösung müsste toxcore beim Abgleich erneut fragen, und der läuft im Schreib-Thread der Datenbank.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Build | `./gradlew build assembleDebugAndroidTest --no-build-cache --rerun-tasks`, **BUILD SUCCESSFUL** in 20 min 3 s |
+| Unit-Tests | **919 von 919 bestanden** (app 682, core 89, domain 148), 0 übersprungen |
+| Lint | 0 Fehler; 14 Warnungen (app 13, domain 1), alle schon vorher vorhanden |
+| ktlint | sauber |
+| `reuse lint` | konform (1083 Dateien) |
+| Release-APK (unsigniert) | 16 716 608 Bytes |
+| Test-APK | 1 181 329 Bytes, kompiliert; nicht ausgeführt (kein Emulator) |
+
+Danach nur noch ein Kommentar im Wake-Test korrigiert (die falsche Vermutung oben); die Klasse lief danach erneut
+grün (19/19). Nicht geprüft bleibt, was §25 und §27 aufzählen: Gerät, andere Tox-Clients als Gegenstelle,
+Migration 7 → 8 auf SQLCipher am Gerät, echte Kamera-Videos, Wiedergabe außerhalb von FFmpeg.
