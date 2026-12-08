@@ -124,9 +124,16 @@ class LongHistoryTest {
         rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     }
 
+    /** Waits for [condition], with the screen brought up to date in between (as finding a text does). */
+    private fun awaitIdle(condition: () -> Boolean) = rule.waitUntil(TIMEOUT_MS) { rule.runOnIdle(condition) }
+
     private fun loaded() = rule.runOnIdle { history.itemSnapshotList.items.size }
 
     private fun scrollTo(index: Int) {
+        rule.runOnIdle { runBlocking { listState.scrollToItem(index) } }
+        // Rows not read yet stand in at one height. Near the oldest end the list is placed by them; once the
+        // row is read, scroll there again, as someone still pulling the list would.
+        awaitIdle { history.peek(index) != null }
         rule.runOnIdle { runBlocking { listState.scrollToItem(index) } }
         awaitText("Message ${COUNT - index}")
         rule.waitForIdle()
@@ -177,7 +184,7 @@ class LongHistoryTest {
         val reading = firstVisibleKey()
 
         graph.db.messageDao().save(Message(PK, "Fresh from Ada", Sender.Received, MessageType.Normal, 1, now))
-        rule.waitUntil(TIMEOUT_MS) { history.itemCount == COUNT + 1 }
+        awaitIdle { history.itemCount == COUNT + 1 }
         rule.waitForIdle()
 
         assertEquals(reading, firstVisibleKey())

@@ -8,6 +8,7 @@ import androidx.paging.LoadState
 import androidx.paging.PagingData
 import androidx.paging.PagingDataEvent
 import androidx.paging.PagingDataPresenter
+import im.toxi.app.ui.awaitUntil
 import im.toxi.core.vo.Message
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
@@ -65,6 +66,12 @@ internal class ShownChat(private val vm: ChatViewModel) : AutoCloseable {
     private val collecting = CoroutineScope(Dispatchers.Default).launch {
         launch { vm.transfers.collect {} }
         launch { vm.awaitingReceipt.collect {} }
+    }
+
+    init {
+        // Open as the screen opens before anything is written: Room tells a page of what changes only once it
+        // has been read.
+        awaitUntil("the chat to open") { history.loaded && vm.transfers.value != null }
     }
 
     fun items(): List<ChatItem> {
