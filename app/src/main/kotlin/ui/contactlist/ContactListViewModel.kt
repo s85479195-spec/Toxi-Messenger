@@ -17,10 +17,17 @@ import im.toxi.app.R
 import im.toxi.app.settings.Settings
 import im.toxi.app.tox.ToxStarter
 import im.toxi.app.ui.NotificationHelper
+import im.toxi.app.ui.group.GroupInviteRow
+import im.toxi.app.ui.group.GroupRow
+import im.toxi.app.ui.group.groupRows
+import im.toxi.app.ui.group.inviteRows
 import im.toxi.app.vpn.OpenVpnController
 import im.toxi.app.vpn.OpenVpnResult
 import im.toxi.app.vpn.VpnPolicy
 import im.toxi.core.repository.FriendRequestRepository
+import im.toxi.core.repository.GroupMessageRepository
+import im.toxi.core.repository.GroupRepository
+import im.toxi.core.vo.ChatId
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.FriendRequest
 import im.toxi.core.vo.PublicKey
@@ -30,6 +37,8 @@ import im.toxi.domain.feature.ChatManager
 import im.toxi.domain.feature.ContactManager
 import im.toxi.domain.feature.FileTransferManager
 import im.toxi.domain.feature.FriendRequestManager
+import im.toxi.domain.feature.GroupManager
+import im.toxi.domain.feature.GroupResult
 import im.toxi.domain.feature.UserManager
 import im.toxi.domain.tox.ProxyType
 import im.toxi.domain.tox.SaveOptions
@@ -45,6 +54,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -65,6 +75,9 @@ class ContactListViewModel @Inject constructor(
     private val settings: Settings,
     private val vpnPolicy: VpnPolicy,
     private val openVpn: OpenVpnController,
+    private val groupManager: GroupManager,
+    private val groupRepository: GroupRepository,
+    groupMessageRepository: GroupMessageRepository,
     userManager: UserManager,
 ) : ViewModel() {
     val publicKey by lazy { tox.publicKey }
@@ -72,6 +85,24 @@ class ContactListViewModel @Inject constructor(
     val user: LiveData<User?> by lazy { userManager.get(publicKey).asLiveData() }
     val contacts: LiveData<List<Contact>> = contactManager.getAll().asLiveData()
     val friendRequests: LiveData<List<FriendRequest>> = friendRequestManager.getAll().asLiveData()
+
+    /** The group chats with their last message and unread count. */
+    val groups: LiveData<List<GroupRow>> = combine(
+        groupManager.getAll(),
+        groupMessageRepository.getLatest(),
+        groupMessageRepository.getUnread(),
+    ) { groups, latest, unread ->
+        groupRows(groups, latest, unread) { context.getString(R.string.group_unnamed, it) }
+    }.flowOn(Dispatchers.Default).asLiveData()
+
+    /** Friends' invites to groups, with the friend's name where the contact has one. */
+    val groupInvites: LiveData<List<GroupInviteRow>> = combine(
+        groupManager.invites(),
+        contactManager.getAll(),
+    ) { invites, contacts ->
+        val names = contacts.associate { it.publicKey to it.name }
+        inviteRows(invites) { key -> names[key]?.takeIf { it.isNotBlank() } ?: fingerprintOf(key) }
+    }.asLiveData()
 
     fun isToxRunning() = tox.started
 
@@ -169,4 +200,15 @@ class ContactListViewModel @Inject constructor(
     }
 
     fun onShareText(what: String, to: PublicKey) = chatManager.sendMessage(to, what)
+
+    /** Joins the group of the invite; the invite is gone once it worked. */
+    suspend fun acceptGroupInvite(inviteId: Long, selfName: String, password: String): GroupResult<ChatId> =
+        groupManager.acceptInvite(inviteId, selfName, password.ifEmpty { null })
+
+    fun declineGroupInvite(inviteId: Long) = scope.launch { groupManager.declineInvite(inviteId) }
+
+    /** Only on this device: no notifications for the group. */
+    fun muteGroup(chatId: String, muted: Boolean) = scope.launch(Dispatchers.IO) {
+        groupRepository.setMuted(chatId, muted)
+    }
 }

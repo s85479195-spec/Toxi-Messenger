@@ -28,10 +28,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.app.ui.design.Presence
+import im.toxi.app.ui.group.GroupInviteRow
+import im.toxi.app.ui.group.GroupLine
+import im.toxi.app.ui.group.GroupRow
+import im.toxi.app.ui.group.GroupStatus
 import im.toxi.app.ui.saveScreenshot
 import im.toxi.app.ui.theme.ToxiTheme
 import im.toxi.domain.tox.ToxSaveStatus
@@ -48,6 +53,8 @@ private const val KEY_A = "76518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A2
 private const val KEY_B = "A6518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A31"
 private const val KEY_C = "C0518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A32"
 private const val KEY_D = "D1518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A33"
+private const val GROUP_A = "10C00EB250C3233E343E2AEBA07115A5C28920E9C8D29492F6D00B29049EDC7E"
+private const val GROUP_B = "20C00EB250C3233E343E2AEBA07115A5C28920E9C8D29492F6D00B29049EDC7E"
 private const val KEY_R = "F00DBABEF6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A34"
 
 @RunWith(AndroidJUnit4::class)
@@ -70,6 +77,29 @@ class HomeScreenTest {
 
     private val populated = HomeState(loaded = true, self = self, chats = chats)
     private val withRequest = populated.copy(requests = listOf(request))
+
+    private val groups = listOf(
+        GroupRow(
+            GROUP_A,
+            "Birdwatchers",
+            GroupStatus.Connected,
+            GroupLine.Message("Grace", "the herons are back", private = false, action = false),
+            unread = 3,
+            muted = false,
+            lastActivity = System.currentTimeMillis() - 60_000L,
+        ),
+        GroupRow(
+            GROUP_B,
+            "Night owls",
+            GroupStatus.WrongPassword,
+            GroupLine.Topic("Owls, mostly"),
+            unread = 0,
+            muted = true,
+            lastActivity = 0L,
+        ),
+    )
+    private val withGroups = populated.copy(groups = groups)
+    private val invite = GroupInviteRow(7, "Ferry watch", "Ada Lovelace")
 
     private fun show(state: HomeState, actions: HomeActions = HomeActions(), confirmQuit: Boolean = true) =
         rule.setContent { ToxiTheme { HomeScreen(state, actions, confirmQuit) } }
@@ -180,6 +210,93 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `groups stand among the contacts by their last message and say how they are connected`() {
+        val opened = mutableListOf<String>()
+        show(withGroups, HomeActions(onOpenGroup = opened::add))
+
+        // By the last message, newest first, then contacts by presence; a group that is not connected stands
+        // with the contacts offline, after them.
+        val order = listOf("Birdwatchers", "Ada Lovelace", "Grace Hopper", "Linus", "Unknown", "Night owls")
+        val tops = order.map { bounds(it).top }
+        assertEquals(tops.sorted(), tops, "order on screen")
+
+        rule.onNodeWithText("Grace: the herons are back").assertIsDisplayed()
+        rule.onNodeWithText("Wrong password · Owls, mostly").assertIsDisplayed()
+        rule.onNodeWithText("Birdwatchers").assert(stateIs("Connected, 3 unread messages"))
+        rule.onNodeWithText("Night owls").assert(stateIs("Wrong password, Muted"))
+        rule.onNodeWithText("Birdwatchers").performClick()
+        assertEquals(listOf(GROUP_A), opened)
+    }
+
+    @Test
+    fun `a long press on a group offers its info and muting`() {
+        val calls = mutableListOf<String>()
+        show(
+            withGroups,
+            HomeActions(
+                onOpenGroupInfo = { calls += "info=$it" },
+                onMuteGroup = { chatId, muted -> calls += "mute=$chatId:$muted" },
+            ),
+        )
+        rule.onNodeWithText("Birdwatchers").performTouchInput { longClick() }
+        rule.onNodeWithText("Mute notifications").performClick()
+        rule.onNodeWithText("Night owls").performTouchInput { longClick() }
+        rule.onNodeWithText("Unmute notifications").performClick()
+        rule.onNodeWithText("Night owls").performTouchInput { longClick() }
+        rule.onNodeWithText("Group info").performClick()
+        assertEquals(listOf("mute=$GROUP_A:true", "mute=$GROUP_B:false", "info=$GROUP_B"), calls)
+    }
+
+    @Test
+    fun `a group invite is accepted with a name and an optional password, or declined`() {
+        val calls = mutableListOf<String>()
+        show(
+            withGroups.copy(groupInvites = listOf(invite)),
+            HomeActions(
+                onAcceptGroupInvite = { id, name, password -> calls += "accept=$id:$name:$password" },
+                onDeclineGroupInvite = { calls += "decline=$it" },
+            ),
+        )
+        rule.onNodeWithText("Group invites").assertIsDisplayed()
+        rule.onNodeWithText("Invited by Ada Lovelace").assertIsDisplayed()
+        rule.onNodeWithText("Decline").performClick()
+        assertEquals(listOf("decline=7"), calls)
+
+        rule.onNodeWithText("Accept").performClick()
+        rule.onNodeWithText("Join Ferry watch?").assertIsDisplayed()
+        rule.onNodeWithText("the members' apps check it", substring = true).assertIsDisplayed()
+        // The profile name is the default; a password that is too long is refused before toxcore sees it.
+        rule.onNodeWithText("Password (optional)").performTextInput("x".repeat(33))
+        rule.onNodeWithText("At most 32 bytes").assertIsDisplayed()
+        rule.onNodeWithText("Join").assertIsNotEnabled()
+        rule.onNodeWithText("Password (optional)").performTextReplacement("geheim")
+        saveScreenshot(checkNotNull(ShadowDialog.getLatestDialog().window).decorView, "home-group-invite-dialog-light")
+        rule.onNodeWithText("Join").assertIsEnabled().performClick()
+        assertEquals(listOf("decline=7", "accept=7:Robin:geheim"), calls)
+    }
+
+    @Test
+    fun `the group button offers creating and joining`() {
+        val calls = mutableListOf<String>()
+        show(populated, HomeActions(onCreateGroup = { calls += "create" }, onJoinGroup = { calls += "join" }))
+        rule.onNodeWithContentDescription("New group").performClick()
+        rule.onNodeWithText("Public groups only; private ones need an invite").assertIsDisplayed()
+        onScreen("Create group").performClick()
+        rule.onNodeWithContentDescription("New group").performClick()
+        onScreen("Join group by chat ID").performClick()
+        assertEquals(listOf("create", "join"), calls)
+    }
+
+    @Test
+    fun `without chats a group can be the next step too`() {
+        val calls = mutableListOf<String>()
+        show(HomeState(loaded = true, self = self), HomeActions(onJoinGroup = { calls += "join" }))
+        rule.onNodeWithText("New group").performClick()
+        onScreen("Join group by chat ID").performClick()
+        assertEquals(listOf("join"), calls)
+    }
+
+    @Test
     fun `nothing claims an empty list before the data is there`() {
         show(HomeState(loaded = false, self = self))
 
@@ -234,6 +351,8 @@ class HomeScreenTest {
             HomeActions(
                 onProfile = { calls += "profile" },
                 onAddContact = { calls += "add" },
+                onCreateGroup = { calls += "create group" },
+                onJoinGroup = { calls += "join group" },
                 onSettings = { calls += "settings" },
                 onExport = { calls += "export" },
                 onQuit = { calls += "quit" },
@@ -241,11 +360,20 @@ class HomeScreenTest {
             confirmQuit = false,
         )
 
-        for (item in listOf("Profile", "Add contact", "Settings", "Export Tox save", "Quit")) {
+        val items = listOf(
+            "Profile",
+            "Add contact",
+            "Create group",
+            "Join group by chat ID",
+            "Settings",
+            "Export Tox save",
+            "Quit",
+        )
+        for (item in items) {
             rule.onNodeWithContentDescription("Open navigation drawer").performClick()
             onScreen(item).performClick()
         }
-        assertEquals(listOf("profile", "add", "settings", "export", "quit"), calls)
+        assertEquals(listOf("profile", "add", "create group", "join group", "settings", "export", "quit"), calls)
     }
 
     @Test
@@ -362,6 +490,8 @@ class HomeScreenTest {
         val offline = populated.copy(chats = timed, self = self.copy(connected = false))
         shot("vpn-paused", offline.copy(vpnPause = VpnPause(canConnect = true)))
         shot("empty", HomeState(loaded = true, self = self))
+        val invites = listOf(invite)
+        shot("groups", populated.copy(chats = timed, groups = groups, groupInvites = invites))
 
         state = populated
         rule.onNodeWithContentDescription("Open navigation drawer").performClick()

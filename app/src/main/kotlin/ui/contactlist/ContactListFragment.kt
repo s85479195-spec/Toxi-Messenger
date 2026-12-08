@@ -36,9 +36,12 @@ import im.toxi.app.hasPermission
 import im.toxi.app.ui.chat.CONTACT_PUBLIC_KEY
 import im.toxi.app.ui.design.composeScreen
 import im.toxi.app.ui.friendrequest.FRIEND_REQUEST_PUBLIC_KEY
+import im.toxi.app.ui.group.GROUP_CHAT_ID
+import im.toxi.app.ui.group.groupFailureText
 import im.toxi.app.vmFactory
 import im.toxi.core.vo.FriendRequest
 import im.toxi.core.vo.PublicKey
+import im.toxi.domain.feature.GroupResult
 import im.toxi.domain.tox.ToxID
 import im.toxi.domain.tox.ToxSaveStatus
 import kotlinx.coroutines.launch
@@ -202,16 +205,20 @@ class ContactListFragment : Fragment() {
         val contacts by viewModel.contacts.observeAsState()
         val requests by viewModel.friendRequests.observeAsState()
         val vpnPause by viewModel.vpnPause.observeAsState()
+        val groups by viewModel.groups.observeAsState()
+        val groupInvites by viewModel.groupInvites.observeAsState()
         val defaultName = stringResource(R.string.contact_default_name)
         val chats = remember(contacts, defaultName) { chatRows(contacts.orEmpty(), defaultName) }
         val requestRows = remember(requests) { requests.orEmpty().map { it.toRow() } }
 
         HomeScreen(
             state = HomeState(
-                loaded = contacts != null && requests != null,
+                loaded = contacts != null && requests != null && groups != null && groupInvites != null,
                 self = user?.toHomeSelf(),
                 requests = requestRows,
                 chats = chats,
+                groups = groups.orEmpty(),
+                groupInvites = groupInvites.orEmpty(),
                 share = share,
                 vpnPause = vpnPause,
             ),
@@ -258,7 +265,37 @@ class ContactListFragment : Fragment() {
             viewLifecycleOwner.lifecycleScope.launch { if (!viewModel.connectVpn()) openVpnSettings() }
         },
         onVpnSettings = ::openVpnSettings,
+        onOpenGroup = ::openGroup,
+        onOpenGroupInfo = { chatId ->
+            findNavController().navigate(
+                R.id.action_contactListFragment_to_groupInfoFragment,
+                bundleOf(GROUP_CHAT_ID to chatId),
+            )
+        },
+        onMuteGroup = viewModel::muteGroup,
+        onCreateGroup = { findNavController().navigate(R.id.action_contactListFragment_to_createGroupFragment) },
+        onJoinGroup = { findNavController().navigate(R.id.action_contactListFragment_to_joinGroupFragment) },
+        onAcceptGroupInvite = { id, name, password ->
+            viewLifecycleOwner.lifecycleScope.launch {
+                when (val result = viewModel.acceptGroupInvite(id, name, password)) {
+                    is GroupResult.Done -> openGroup(result.value.string())
+                    is GroupResult.Failed -> Toast.makeText(
+                        requireContext(),
+                        getString(R.string.group_invite_failed, groupFailureText(requireContext(), result.failure)),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }
+        },
+        onDeclineGroupInvite = { viewModel.declineGroupInvite(it) },
     )
+
+    private fun openGroup(chatId: String) {
+        val nav = findNavController()
+        if (nav.currentDestination?.id == R.id.contactListFragment) {
+            nav.navigate(R.id.action_contactListFragment_to_groupChatFragment, bundleOf(GROUP_CHAT_ID to chatId))
+        }
+    }
 
     private fun openVpnSettings() {
         val nav = findNavController()

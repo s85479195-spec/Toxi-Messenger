@@ -86,6 +86,11 @@ import im.toxi.app.ui.design.ToxiIcons
 import im.toxi.app.ui.design.ToxiSnackbarHost
 import im.toxi.app.ui.design.presenceLabel
 import im.toxi.app.ui.design.rememberHaptics
+import im.toxi.app.ui.group.AcceptInviteDialog
+import im.toxi.app.ui.group.GroupInviteCard
+import im.toxi.app.ui.group.GroupRowItem
+import im.toxi.app.ui.group.GroupSheet
+import im.toxi.app.ui.group.NewGroupSheet
 import im.toxi.app.ui.theme.Spacing
 import im.toxi.app.ui.theme.toxiColors
 import kotlinx.coroutines.launch
@@ -114,6 +119,14 @@ class HomeActions(
     /** Asks OpenVPN for Android to connect the chosen profile. */
     val onVpnConnect: () -> Unit = {},
     val onVpnSettings: () -> Unit = {},
+    val onOpenGroup: (chatId: String) -> Unit = {},
+    val onOpenGroupInfo: (chatId: String) -> Unit = {},
+    val onMuteGroup: (chatId: String, muted: Boolean) -> Unit = { _, _ -> },
+    val onCreateGroup: () -> Unit = {},
+    val onJoinGroup: () -> Unit = {},
+    /** After the user gave their name in the group and, if needed, the password (empty for none). */
+    val onAcceptGroupInvite: (inviteId: Long, selfName: String, password: String) -> Unit = { _, _, _ -> },
+    val onDeclineGroupInvite: (inviteId: Long) -> Unit = {},
 )
 
 /**
@@ -129,6 +142,9 @@ fun HomeScreen(state: HomeState, actions: HomeActions, confirmQuit: Boolean = tr
     var askQuit by rememberSaveable { mutableStateOf(false) }
     var menuFor by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+    var groupMenuFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var accepting by rememberSaveable { mutableStateOf<Long?>(null) }
+    var newGroup by rememberSaveable { mutableStateOf(false) }
     val rejected = stringResource(R.string.home_request_rejected)
     val undo = stringResource(R.string.home_undo)
 
@@ -147,6 +163,8 @@ fun HomeScreen(state: HomeState, actions: HomeActions, confirmQuit: Boolean = tr
                 self = state.self,
                 onProfile = fromDrawer(actions.onProfile),
                 onAddContact = fromDrawer(actions.onAddContact),
+                onCreateGroup = fromDrawer(actions.onCreateGroup),
+                onJoinGroup = fromDrawer(actions.onJoinGroup),
                 onSettings = fromDrawer(actions.onSettings),
                 onExport = fromDrawer(actions.onExport),
                 onQuit = fromDrawer { if (confirmQuit) askQuit = true else actions.onQuit() },
@@ -159,6 +177,7 @@ fun HomeScreen(state: HomeState, actions: HomeActions, confirmQuit: Boolean = tr
                     self = state.self,
                     onMenu = { scope.launch { drawer.open() } },
                     onAddContact = actions.onAddContact,
+                    onNewGroup = { newGroup = true },
                 )
             },
             snackbarHost = { ToxiSnackbarHost(snackbar) },
@@ -188,8 +207,13 @@ fun HomeScreen(state: HomeState, actions: HomeActions, confirmQuit: Boolean = tr
                 when {
                     !state.loaded -> Unit
 
-                    state.requests.isEmpty() && state.chats.isEmpty() ->
-                        HomeEmpty(onAddContact = actions.onAddContact, onShowToxId = actions.onProfile)
+                    state.requests.isEmpty() && state.chats.isEmpty() &&
+                        state.groups.isEmpty() && state.groupInvites.isEmpty() ->
+                        HomeEmpty(
+                            onAddContact = actions.onAddContact,
+                            onShowToxId = actions.onProfile,
+                            onNewGroup = { newGroup = true },
+                        )
 
                     else -> HomeList(
                         state = state,
@@ -205,6 +229,8 @@ fun HomeScreen(state: HomeState, actions: HomeActions, confirmQuit: Boolean = tr
                         },
                         onMenu = { menuFor = it },
                         onDelete = { deleting = it },
+                        onGroupMenu = { groupMenuFor = it },
+                        onAcceptInvite = { accepting = it },
                     )
                 }
             }
@@ -246,6 +272,47 @@ fun HomeScreen(state: HomeState, actions: HomeActions, confirmQuit: Boolean = tr
         }
     }
 
+    state.groups.find { it.chatId == groupMenuFor }?.let { group ->
+        GroupSheet(
+            row = group,
+            onInfo = {
+                groupMenuFor = null
+                actions.onOpenGroupInfo(group.chatId)
+            },
+            onMute = {
+                groupMenuFor = null
+                actions.onMuteGroup(group.chatId, it)
+            },
+            onDismiss = { groupMenuFor = null },
+        )
+    }
+
+    state.groupInvites.find { it.id == accepting }?.let { invite ->
+        AcceptInviteDialog(
+            invite = invite,
+            defaultName = state.self?.name.orEmpty(),
+            onAccept = { name, password ->
+                accepting = null
+                actions.onAcceptGroupInvite(invite.id, name, password)
+            },
+            onDismiss = { accepting = null },
+        )
+    }
+
+    if (newGroup) {
+        NewGroupSheet(
+            onCreate = {
+                newGroup = false
+                actions.onCreateGroup()
+            },
+            onJoin = {
+                newGroup = false
+                actions.onJoinGroup()
+            },
+            onDismiss = { newGroup = false },
+        )
+    }
+
     if (askQuit) {
         ToxiDialog(
             title = stringResource(R.string.quit),
@@ -267,7 +334,7 @@ fun HomeScreen(state: HomeState, actions: HomeActions, confirmQuit: Boolean = tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeTopBar(self: HomeSelf?, onMenu: () -> Unit, onAddContact: () -> Unit) {
+private fun HomeTopBar(self: HomeSelf?, onMenu: () -> Unit, onAddContact: () -> Unit, onNewGroup: () -> Unit) {
     TopAppBar(
         title = {
             Column {
@@ -298,6 +365,7 @@ private fun HomeTopBar(self: HomeSelf?, onMenu: () -> Unit, onAddContact: () -> 
             PlainIconButton(ToxiIcons.Menu, stringResource(R.string.navigation_drawer_open), onMenu)
         },
         actions = {
+            PlainIconButton(ToxiIcons.Users, stringResource(R.string.group_new), onNewGroup)
             PlainIconButton(ToxiIcons.UserPlus, stringResource(R.string.add_contact), onAddContact)
         },
         // Two lines of text: the bar grows with the font size instead of clipping them.
@@ -311,6 +379,8 @@ private fun HomeDrawer(
     self: HomeSelf?,
     onProfile: () -> Unit,
     onAddContact: () -> Unit,
+    onCreateGroup: () -> Unit,
+    onJoinGroup: () -> Unit,
     onSettings: () -> Unit,
     onExport: () -> Unit,
     onQuit: () -> Unit,
@@ -346,6 +416,8 @@ private fun HomeDrawer(
             }
             DrawerItem(ToxiIcons.User, stringResource(R.string.profile), onProfile)
             DrawerItem(ToxiIcons.UserPlus, stringResource(R.string.add_contact), onAddContact)
+            DrawerItem(ToxiIcons.Users, stringResource(R.string.group_create), onCreateGroup)
+            DrawerItem(ToxiIcons.Link, stringResource(R.string.group_join_by_id), onJoinGroup)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             DrawerItem(ToxiIcons.Settings, stringResource(R.string.settings), onSettings)
             DrawerItem(ToxiIcons.Upload, stringResource(R.string.export_tox_save), onExport)
@@ -361,7 +433,7 @@ private fun DrawerItem(icon: Painter, title: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun HomeEmpty(onAddContact: () -> Unit, onShowToxId: () -> Unit) {
+private fun HomeEmpty(onAddContact: () -> Unit, onShowToxId: () -> Unit, onNewGroup: () -> Unit) {
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
         Column(
             Modifier.widthIn(max = 480.dp).padding(horizontal = Spacing.xxl, vertical = Spacing.xl),
@@ -394,6 +466,11 @@ private fun HomeEmpty(onAddContact: () -> Unit, onShowToxId: () -> Unit) {
                 Modifier.fillMaxWidth(),
                 icon = ToxiIcons.QrCode,
             )
+            GhostButton(
+                stringResource(R.string.group_new),
+                onNewGroup,
+                Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -405,8 +482,11 @@ private fun HomeList(
     onReject: (RequestRow) -> Unit,
     onMenu: (publicKey: String) -> Unit,
     onDelete: (publicKey: String) -> Unit,
+    onGroupMenu: (chatId: String) -> Unit,
+    onAcceptInvite: (inviteId: Long) -> Unit,
 ) {
     val haptics = rememberHaptics()
+    val entries = remember(state.chats, state.groups) { homeEntries(state.chats, state.groups) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             Modifier.widthIn(max = ContentMaxWidth).fillMaxSize(),
@@ -427,21 +507,51 @@ private fun HomeList(
                         onReject = { onReject(request) },
                     )
                 }
-                if (state.chats.isNotEmpty()) {
-                    item(key = "chats", contentType = "header") { ListHeader(stringResource(R.string.home_chats)) }
+            }
+            if (state.groupInvites.isNotEmpty()) {
+                item(key = "invites", contentType = "header") {
+                    ListHeader(stringResource(R.string.group_invites))
+                }
+                items(state.groupInvites, key = { "i:${it.id}" }, contentType = { "invite" }) { invite ->
+                    GroupInviteCard(
+                        invite = invite,
+                        onAccept = { onAcceptInvite(invite.id) },
+                        onDecline = { actions.onDeclineGroupInvite(invite.id) },
+                    )
                 }
             }
-            items(state.chats, key = { "c:${it.publicKey}" }, contentType = { "chat" }) { chat ->
-                ChatRowItem(
-                    chat = chat,
-                    onClick = { actions.onOpenChat(chat.publicKey) },
-                    onLongClick = {
-                        haptics.longPress()
-                        onMenu(chat.publicKey)
-                    },
-                    onProfile = { actions.onOpenContactProfile(chat.publicKey) },
-                    onDelete = { onDelete(chat.publicKey) },
-                )
+            if ((state.requests.isNotEmpty() || state.groupInvites.isNotEmpty()) && entries.isNotEmpty()) {
+                item(key = "chats", contentType = "header") { ListHeader(stringResource(R.string.home_chats)) }
+            }
+            items(entries, key = { it.key }, contentType = { it::class }) { entry ->
+                when (entry) {
+                    is HomeEntry.Contact -> {
+                        val chat = entry.row
+                        ChatRowItem(
+                            chat = chat,
+                            onClick = { actions.onOpenChat(chat.publicKey) },
+                            onLongClick = {
+                                haptics.longPress()
+                                onMenu(chat.publicKey)
+                            },
+                            onProfile = { actions.onOpenContactProfile(chat.publicKey) },
+                            onDelete = { onDelete(chat.publicKey) },
+                        )
+                    }
+
+                    is HomeEntry.Group -> {
+                        val group = entry.row
+                        GroupRowItem(
+                            row = group,
+                            onClick = { actions.onOpenGroup(group.chatId) },
+                            onLongClick = {
+                                haptics.longPress()
+                                onGroupMenu(group.chatId)
+                            },
+                            onInfo = { actions.onOpenGroupInfo(group.chatId) },
+                        )
+                    }
+                }
             }
         }
     }

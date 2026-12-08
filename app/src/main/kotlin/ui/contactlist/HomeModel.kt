@@ -8,6 +8,9 @@ import android.text.format.DateUtils
 import androidx.compose.runtime.Immutable
 import im.toxi.app.ui.contactListSorter
 import im.toxi.app.ui.design.Presence
+import im.toxi.app.ui.group.GroupInviteRow
+import im.toxi.app.ui.group.GroupRow
+import im.toxi.app.ui.group.GroupStatus
 import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.FriendRequest
@@ -59,7 +62,11 @@ data class HomeState(
     val loaded: Boolean = false,
     val self: HomeSelf? = null,
     val requests: List<RequestRow> = emptyList(),
+    /** The contacts, in the order of [chatRows]. */
     val chats: List<ChatRow> = emptyList(),
+    /** The group chats (NGC), in any order: they are sorted in among the contacts. */
+    val groups: List<GroupRow> = emptyList(),
+    val groupInvites: List<GroupInviteRow> = emptyList(),
     /** Text another app shared with Toxi and that waits for a contact to be picked. */
     val share: String? = null,
     /** Set while "Tox only through a VPN" keeps Tox off the network. */
@@ -120,6 +127,46 @@ fun chatRows(contacts: List<Contact>, defaultName: String): List<ChatRow> {
         )
     }
 }
+
+/** One line of the chat list: a contact or a group. */
+sealed interface HomeEntry {
+    val key: String
+
+    data class Contact(val row: ChatRow) : HomeEntry {
+        override val key get() = "c:${row.publicKey}"
+    }
+
+    data class Group(val row: GroupRow) : HomeEntry {
+        override val key get() = "g:${row.chatId}"
+    }
+}
+
+/**
+ * Contacts and groups in one list, by their last message, newest first. Without a message a contact keeps its
+ * place by presence ([contactListSorter]: online before offline), and a group stands with the contacts online
+ * if it is connected, else with those offline. Where the order is the same, contacts come first.
+ */
+fun homeEntries(chats: List<ChatRow>, groups: List<GroupRow>): List<HomeEntry> {
+    fun ChatRow.order(): Long = when {
+        lastActivity != 0L -> lastActivity
+        presence == Presence.Offline -> OFFLINE_ORDER
+        presence == Presence.Away -> -1L
+        presence == Presence.Busy -> -2L
+        else -> 0L
+    }
+
+    fun GroupRow.order(): Long = when {
+        lastActivity != 0L -> lastActivity
+        status == GroupStatus.Connected -> 0L
+        else -> OFFLINE_ORDER
+    }
+
+    val entries = chats.map { HomeEntry.Contact(it) to it.order() } + groups.map { HomeEntry.Group(it) to it.order() }
+    return entries.sortedByDescending { it.second }.map { it.first }
+}
+
+// Where contactListSorter puts a contact that is offline and was never written with.
+private const val OFFLINE_ORDER = -1000L
 
 /**
  * When a chat was last active, as short as the distance allows: the time
