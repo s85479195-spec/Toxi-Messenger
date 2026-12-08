@@ -43,6 +43,40 @@ fun groupFailureText(context: Context, failure: GroupFailure): String = context.
 @Composable
 fun groupFailureText(failure: GroupFailure): String = stringResource(failureRes(failure))
 
+/**
+ * Why a change to the group or one of its members (role, removal, ignoring, topic, a setting, the connection)
+ * did not happen. toxcore's FAIL_SEND there means it could not pass the change on to the group (and for the
+ * topic, it then keeps the old one), which has nothing to do with a friend being online. A setting toxcore kept
+ * all the same ([GroupFailure.NotPassedOn]) is said to be changed.
+ */
+fun groupChangeFailedText(context: Context, failure: GroupFailure): String = when (failure) {
+    GroupFailure.NotPassedOn -> context.getString(R.string.group_setting_not_passed_on)
+    else -> context.getString(
+        R.string.group_change_failed,
+        context.getString(
+            if (failure == GroupFailure.SendFailed) R.string.group_failure_not_passed_on else failureRes(failure),
+        ),
+    )
+}
+
+/** Like [groupChangeFailedText], for the password: toxcore's TOO_LONG there is its limit of 32 bytes. */
+fun groupPasswordFailedText(context: Context, failure: GroupFailure): String = when (failure) {
+    GroupFailure.TooLong -> context.getString(
+        R.string.group_change_failed,
+        context.getString(R.string.group_failure_bad_password),
+    )
+    else -> groupChangeFailedText(context, failure)
+}
+
+/** "%1$s is now a moderator" and so on, for a role that was given; none for founder, which nobody is made. */
+@StringRes
+fun roleSetRes(role: GroupRole): Int? = when (role) {
+    GroupRole.Founder -> null
+    GroupRole.Moderator -> R.string.group_role_set_moderator
+    GroupRole.User -> R.string.group_role_set_member
+    GroupRole.Observer -> R.string.group_role_set_observer
+}
+
 /** Why nothing can be sent now, in a sentence; [peerName] is who a private message would go to. */
 @Composable
 fun sendBlockText(block: SendBlock, peerName: String): String = when (block) {

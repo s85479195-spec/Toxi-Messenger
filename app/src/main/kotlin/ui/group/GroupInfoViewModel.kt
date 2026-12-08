@@ -15,6 +15,9 @@ import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.GroupChat
 import im.toxi.core.vo.GroupPeer
+import im.toxi.core.vo.GroupPrivacy
+import im.toxi.core.vo.GroupRole
+import im.toxi.core.vo.GroupVoice
 import im.toxi.core.vo.PublicKey
 import im.toxi.domain.feature.ContactManager
 import im.toxi.domain.feature.GroupManager
@@ -61,6 +64,13 @@ class GroupInfoViewModel @Inject constructor(
         groupManager.peers(chatId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
     }
 
+    /** The group keys of the members the user ignores, on this device only. */
+    val ignored: StateFlow<Set<String>> by lazy {
+        groupManager.ignored(chatId)
+            .map { keys -> keys.mapTo(HashSet()) { it.string() } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptySet())
+    }
+
     /** The friends who are online now; an invite can only reach those. */
     val onlineFriends: StateFlow<List<InviteFriendRow>> = contactManager
         .getAll()
@@ -77,6 +87,36 @@ class GroupInfoViewModel @Inject constructor(
     }
 
     suspend fun leave(partMessage: String): GroupResult<Unit> = groupManager.leave(chatId, partMessage)
+
+    // Moderation and the group's settings (D4). GroupManager checks the roles toxcore has now before it calls
+    // toxcore; the screen offers only what GroupCapabilities allows.
+
+    suspend fun setRole(member: String, role: GroupRole): GroupResult<Unit> =
+        groupManager.setRole(chatId, PublicKey(member), role)
+
+    suspend fun kick(member: String): GroupResult<Unit> = groupManager.kick(chatId, PublicKey(member))
+
+    suspend fun setIgnored(member: String, ignored: Boolean): GroupResult<Unit> =
+        groupManager.setIgnored(chatId, PublicKey(member), ignored)
+
+    /** An empty topic removes it. */
+    suspend fun setTopic(topic: String): GroupResult<Unit> = groupManager.setTopic(chatId, topic)
+
+    suspend fun setTopicLock(locked: Boolean): GroupResult<Unit> = groupManager.setTopicLock(chatId, locked)
+
+    suspend fun setVoice(voice: GroupVoice): GroupResult<Unit> = groupManager.setVoice(chatId, voice)
+
+    suspend fun setPrivacy(privacy: GroupPrivacy): GroupResult<Unit> = groupManager.setPrivacy(chatId, privacy)
+
+    suspend fun setPeerLimit(limit: Int): GroupResult<Unit> = groupManager.setPeerLimit(chatId, limit)
+
+    /** Sets or changes the password; null removes it. */
+    suspend fun setPassword(password: String?): GroupResult<Unit> = groupManager.setPassword(chatId, password)
+
+    suspend fun disconnect(): GroupResult<Unit> = groupManager.disconnect(chatId)
+
+    /** Under the name toxcore has for the user in the group, with the password it has. */
+    suspend fun reconnect(): GroupResult<Unit> = groupManager.reconnect(chatId)
 
     suspend fun delete(): GroupResult<Unit> = groupManager.delete(chatId)
 }
