@@ -451,10 +451,10 @@ class EncryptedDatabaseTest {
         }
         assertFalse(hasPlainSqliteHeader(context.getDatabasePath(MIGRATED)))
 
-        migrationHelper.runMigrationsAndValidate(MIGRATED, 10, true, *ALL_MIGRATIONS).use { db ->
+        migrationHelper.runMigrationsAndValidate(MIGRATED, 11, true, *ALL_MIGRATIONS).use { db ->
             db.query(
                 "SELECT name, draft_message, has_unread_messages, push_url_offered, push_url_approved, " +
-                    "push_url_declined, last_read_id, muted, pinned FROM contacts",
+                    "push_url_declined, last_read_id, muted, pinned, verified, verified_at FROM contacts",
             ).use {
                 assertTrue(it.moveToFirst())
                 assertEquals("robot", it.getString(0))
@@ -467,6 +467,9 @@ class EncryptedDatabaseTest {
                 assertEquals(0L, it.getLong(6))
                 assertEquals(0, it.getInt(7))
                 assertEquals(0, it.getInt(8))
+                // Version 11: not verified.
+                assertEquals(0, it.getInt(9))
+                assertTrue(it.isNull(10))
             }
             // Version 7 added the group tables, empty; version 8 two columns of group_chats.
             db.query("SELECT COUNT(*), COUNT(muted), COUNT(last_read_id) FROM group_chats").use {

@@ -2785,3 +2785,164 @@ kommen mit den App-Daten mit. Kein Dialog, der den Start blockiert: Der Hinweis 
   (`writeAndCheck` nach erfolgreicher Prüfung), ist aber wie der ganze Weg über das Storage Access Framework nicht
   getestet.
 
+
+## 32. C5: Kontaktverifizierung und App-Sperre
+
+**Was.** Die zwei offenen Punkte von ROADMAP C5, in getrennten Commits auf `ui/c5` (Basis `7d0f6813`):
+`8455f083` (Datenbank), `bf63bd8d` (Verifizierung im Kontaktprofil), `392df758` (Abhängigkeit), `101c1878`
+(App-Sperre). Keine Protokolländerung; nichts davon verlässt das Gerät.
+
+*Kontaktverifizierung.* Ein Tox-Kontakt *ist* sein öffentlicher Schlüssel; es gibt keinen Schlüsselwechsel und keinen
+Server. Verifizieren beantwortet nur: „Ist der Schlüssel, den ich hinzugefügt habe, wirklich der dieser Person?“
+- Das Kontaktprofil hat einen Abschnitt „Schlüssel prüfen“: den Zustand („Nicht verifiziert“ bzw. „Verifiziert“ mit
+  Datum und Art), den Schlüssel des Kontakts (mit Kopieren) und den eigenen, beide in 16 Vierergruppen auf vier
+  Zeilen zum Vorlesen (`keyLines`). Der Text sagt: Tox verschlüsselt mit diesem Schlüssel so oder so; der Vergleich
+  zeigt, ob der hinzugefügte Schlüssel wirklich der der Person ist – stimmt jede Gruppe, hat niemand dazwischen eine
+  falsche Tox-ID untergeschoben. Verglichen wird persönlich oder über einen anderen Weg, dem man vertraut (etwa ein
+  Anruf, in dem man die Stimme erkennt); auf dem anderen Telefon stehen die beiden Schlüssel vertauscht, andere
+  Tox-Apps zeigen den Schlüssel als die ersten 64 Zeichen der Tox-ID.
+- Zwei Wege zum Markieren: (a) „Als verifiziert markieren…“ öffnet einen Dialog („Stimmen die Schlüssel überein?“),
+  erst „Sie stimmen überein“ markiert; (b) „QR-Code des Kontakts scannen“ mit demselben Scanner wie beim Hinzufügen
+  (ZXing „Barcode Scanner“ per Intent, jetzt in `ui/addcontact/QrScanner.kt` für beide) und derselben Prüfung der
+  Tox-ID (`normalizeToxId`, `ToxIdValidator`). Markiert wird nur, wenn der öffentliche Schlüssel im Code gleich dem des
+  Kontakts ist. Sonst sagt ein Hinweis genau, was vorliegt, und markiert nichts: Schlüssel stimmt **nicht** überein
+  (Fehlerfarbe), eigene Tox-ID gescannt, Prüfsummenfehler, keine Tox-ID. Ohne Kamera gibt es den Knopf nicht.
+- Gespeichert in der Nachrichtendatenbank: `contacts.verified` (0 nicht, 1 verglichen, 2 gescannt) und
+  `contacts.verified_at` (Millisekunden); Migration 10 → 11 (`ALTER TABLE … ADD COLUMN`, Schema `11.json`).
+  „Verifizierung entfernen“ setzt beides zurück. Der Kontakt erfährt nichts.
+- Die Texte sagen, was verglichen wurde, nicht mehr: kein „sicher“, kein „unsicher“ (Tests prüfen das).
+
+*App-Sperre.* Eine Einstellung „App-Sperre“ unter „Privatsphäre und Sicherheit“.
+- Ist sie an, fragt Toxi über `BiometricPrompt` (androidx.biometric 1.4.0) nach der Displaysperre (PIN, Muster,
+  Passwort) oder Biometrie, bevor es etwas zeigt: bei jedem Start eines Prozesses und wenn es mindestens die gewählte
+  Zeit nicht auf dem Bildschirm war (sofort, 1, 5, 15 Minuten; Vorgabe 1 Minute). Erlaubt ist
+  `BIOMETRIC_STRONG | DEVICE_CREDENTIAL`; auf Android 9 und 10, wo die Bibliothek diese Kombination ablehnt, die dort
+  dokumentierte Ausweichlösung `BIOMETRIC_WEAK | DEVICE_CREDENTIAL`. Keine eigene PIN, kein eigenes Passwort; Toxi
+  sieht nicht, was eingegeben wird, nur ob Android es bestätigt.
+- Gesperrt steht ein Sperrbildschirm vor dem Fenster („Toxi ist gesperrt“, „Entsperren“), und der Navigations-Host
+  wird auf `CREATED` gehalten (`setMaxLifecycle`): Kein Bildschirm hat eine View, nichts vom Inhalt wird erzeugt, auch
+  keine Dialoge. „Zurück“ legt Toxi in den Hintergrund, statt hinter der Sperre zu navigieren.
+- „Zuletzt verwendet“ zeigt keine Inhalte, solange die Sperre an ist: ab Android 13 `setRecentsScreenshotEnabled(false)`,
+  darunter `FLAG_SECURE` (blockiert dort auch Screenshots; beide betroffenen Einstellungen sagen das).
+- Einstiegspunkte: Launcher, angetippte Benachrichtigungen (Deep Links), Teilen nach Toxi, `tox:`-Links und die
+  Anruf- und Chatbildschirme laufen alle durch `MainActivity` und damit durch die Sperre. Ein geteilter Text oder Link
+  wird hinter der Sperre angenommen und nach dem Entsperren gezeigt.
+- Ohne sichere Displaysperre lässt sich die Einstellung nicht einschalten und sagt, warum. Beim Einschalten fragt
+  Toxi einmal, damit feststeht, dass die Abfrage auf diesem Gerät funktioniert; Ausschalten fragt nicht.
+
+**Entscheidungen.**
+- **Art der Verifizierung statt nur ja/nein.** Gespeichert ist „verglichen“ oder „gescannt“ samt Zeitpunkt; das
+  Profil sagt, was getan wurde („Am … hast du den QR-Code von … gescannt, und sein Schlüssel stimmte“).
+- **Prüfsummenfehler markieren nie,** auch wenn der Schlüsselteil passt: ein falsch gelesener Code ist keine
+  Bestätigung. Die eigene Tox-ID wird eigens erkannt, weil das Scannen des eigenen Codes der naheliegende Irrtum ist.
+- **Niemand wird benachrichtigt.** Tox hat dafür keine Nachricht; eine eigene wäre eine proprietäre Erweiterung.
+- **Nicht in der Startseitenzeile.** Die Zeile trägt schon Anwesenheit, Angeheftet, Stumm, Zähler und Vorschau
+  (§29); ein weiteres Zeichen wäre Gedränge, und eine Zeile *ohne* Zeichen könnte wie eine Warnung gelesen werden.
+  Nicht im Chat (wird parallel in C4 geändert).
+- **Halten statt nur Abdecken.** Eine bloß überdeckte App hätte ihre Inhalte weiter erzeugt, und ein Chat hinter der
+  Sperre hätte als offen gegolten (`ChatFragment.onResume` setzt `activeChat`): Neue Nachrichten wären sofort als
+  gelesen markiert und nicht benachrichtigt worden. Auf `CREATED` gehalten, wird kein Bildschirm fortgesetzt und
+  keine View erzeugt; der Zustand der Bildschirme bleibt wie beim Zurückgehen im Stapel erhalten. Folge: Läuft Tox
+  beim Öffnen noch nicht (die Startseite startet es in `onStart`), startet es erst nach dem Entsperren; ein schon
+  laufendes Tox (Dienst, Start beim Booten, Wecken) läuft weiter.
+- **Vorschaubild in „Zuletzt verwendet“.** Android nimmt es auf, wenn Toxi den Bildschirm verlässt – also noch
+  entsperrt. `FLAG_SECURE` „nur während gesperrt“ (Vorschlag im Auftrag) hätte daher nichts verborgen. Ab Android 13
+  gibt es dafür eine eigene Schaltung ohne Folgen für Screenshots; darunter nur `FLAG_SECURE`, solange die Sperre an
+  ist. Die bestehende Einstellung „Screenshots blockieren“ bleibt unverändert; beide gehen durch eine Funktion
+  (`lock/WindowProtection.kt`).
+- **Zeitmessung:** ab `onStop` (nicht bei Konfigurationswechseln wie Drehen) mit `SystemClock.elapsedRealtime`, das
+  im Tiefschlaf weiterläuft; ausgeschalteter Bildschirm zählt als weg. Eine rückwärts laufende Uhr sperrt.
+- **Die Abfrage kommt von selbst** einmal je Sperre und nach jeder Rückkehr, nicht in Schleife nach „Abbrechen“; unter
+  Android 10 ist die Displaysperre eine eigene Activity, die Toxi stoppt und wieder startet – solange die Abfrage
+  offen ist, wird deshalb nicht erneut gefragt. „Entsperren“ zeigt sie immer.
+- **„Sofort“ sperrt auch nach der Dateiauswahl, der Kamera oder dem QR-Scanner** (Toxi verlässt dabei den
+  Bildschirm); das Auswahlblatt sagt das. Eigene Aufrufe auszunehmen hätte eine Lücke geöffnet (aus der Dateiauswahl
+  zum Startbildschirm und später zurück).
+- **Nie dauerhaft ausgesperrt.** Die Displaysperre ist immer erlaubt. Wird sie entfernt, während die App-Sperre an
+  ist, kann Android nicht mehr fragen; der Sperrbildschirm bietet dann „App-Sperre ausschalten und Toxi öffnen“ – nur,
+  solange Android beim Tippen bestätigt, dass keine Displaysperre besteht. Das öffnet keinen Weg: Android verlangt
+  zum Entfernen der Displaysperre die Displaysperre selbst.
+- **Eingehender Anruf bei gesperrter App:** Klingeln und Benachrichtigung wie bisher (sie zeigt wie bisher den Namen
+  des Anrufers); „Annehmen“/„Ablehnen“ in der Benachrichtigung laufen über `ActionReceiver` ohne Oberfläche und
+  funktionieren ohne Entsperren, das Gespräch läuft dann. Der Vollbild-Aufruf (Deep Link in den Chat) und der
+  Anrufbildschirm zeigen erst die Sperre. Antworten und „Als gelesen markieren“ in Nachrichten-Benachrichtigungen
+  bleiben ebenso, wie sie sind: Benachrichtigungen zeigen weiter, was sie ohne Sperre zeigen.
+- **Ausschalten fragt nicht:** Wer die entsperrte App in der Hand hat, sieht ohnehin alles.
+
+**Tests (neu oder geändert):**
+- app (JVM): `AppLockTest` (neu, 13; Kaltstart gesperrt, jede Zeit auf die Millisekunde mit gestellter Uhr, Abwesenheiten
+  addieren sich nicht, „sofort“, rückwärts laufende Uhr, neue Zeit gilt ab der nächsten Rückkehr, Ein/Aus gespeichert,
+  automatische Abfrage einmal und nicht in Schleife, auch nicht während eine offene Abfrage Toxi stoppt).
+- app (Robolectric): `AppLockActivityTest` (neu, 9 Methoden, 10 Läufe; `MainActivity` mit nachgespielter Abfrage und
+  gestellter Uhr: beim Start existiert kein Bildschirm, erst nach erfolgreicher Antwort; Abbrechen lässt gesperrt;
+  nach einer Minute weniger einer Millisekunde offen, nach einer Minute gesperrt, Bildschirme weg, Abfrage erneut;
+  Drehen öffnet nicht und fragt nicht doppelt; „Zurück“ erreicht nichts dahinter; Android-Fehlertext; ohne
+  Displaysperre ausschaltbar, mit nicht; `FLAG_SECURE` auf Android 11 ja, 16 nein; aus = wie bisher; Deutsch dunkel),
+  `DeviceAuthenticationTest` (neu, 11 Läufe; Kombination je API, `PromptInfo` baut auf 9/11/12/16, die starke
+  Kombination wird auf 9 abgelehnt, Fehlercodes, ohne Displaysperre „nicht verfügbar“), `WindowProtectionTest` (neu, 3),
+  `AppLockSettingsTest` (neu, 6; Texte, ohne Displaysperre gesperrt mit Grund, Code, eingeschaltet immer ausschaltbar,
+  Zeit im Blatt, Hinweis auf Screenshots nur unter Android 13, Deutsch), `SettingsViewModelTest` (+1),
+  `SettingsScreenTest` (der Test mit doppelter Schrift rendert 18 000 statt 16 000 dp hoch, weil die Seite länger
+  ist), `KeyVerificationTest` (neu, 5), `ContactProfileViewModelTest` (neu, 2; echtes toxcore, Markieren und
+  Entfernen bis in die Datenbank, nicht passender Code markiert nicht), `ContactProfileScreenTest` (23 → 29),
+  `SchemaMigrationTest` (6 → 7; Version 10 öffnet als 11, alle Kontakte da, keiner verifiziert).
+- core (instrumentiert, nur gebaut): `DatabaseMigrationTest.migrate_10_to_11` (neu) und alle Migrationen bis 11,
+  `EncryptedDatabaseTest` bis 11, `ContactDaoTest` mit Verifizierung.
+
+**Belege:** `docs/modernization/evidence/c5/` – `verification.jpg` (Kontaktprofil ohne Verifizierung, Dialog,
+gescannt verifiziert, „stimmt NICHT überein“, Deutsch dunkel), `app-lock.jpg` (Sperrbildschirm, Deutsch,
+ohne Displaysperre), `app-lock-settings.jpg` (Einstellung aus, ohne Displaysperre, Zeit, Deutsch an), aus den
+Robolectric-Screenshots.
+
+**Nebenbei.**
+- `app/build.gradle.kts`: Die JVM der App-Unit-Tests bekommt 1 GB Heap (`maxHeapSize = "1g"`). Der erste vollständige
+  Build dieses Abschnitts brach in `ComponentsTest` mit `OutOfMemoryError` ab: Alle Robolectric-Tests der App laufen
+  in einer JVM, die für jede verwendete API-Stufe eine eigene Android-Umgebung hält. Mit den neuen Robolectric-Tests
+  (mehrere davon auf Android 9, 11, 12 und 16) reichte Gradles Vorgabe von 512 MB nicht mehr; mit 1 GB lief der
+  zweite Build durch. Welcher Test wie viel Speicher braucht, ist nicht gemessen. Kein Test wurde dafür geändert.
+- Der Screenshot `profile-contact-verify-dialog` war schwarz, weil er direkt nach dem Klick entstand, bevor Compose
+  den Dialog gezeichnet hatte. Der Test wartet jetzt wie die übrigen Dialog-Screenshots erst auf einen Knopf des
+  Dialogs; die Prüfungen sind unverändert.
+
+**Ergebnisse.**
+
+| Schritt (Stand dieses Abschnitts) | Ergebnis |
+|---|---|
+| `./gradlew --max-workers=2 build assembleDebugAndroidTest` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`, mit Build-Cache) | **gebaut + getestet**: BUILD SUCCESSFUL (13 min 22 s). Der Lauf davor scheiterte am `OutOfMemoryError` oben |
+| Unit-Tests | **1104 von 1104 bestanden** (app 817, core 91, domain 196), 0 übersprungen, gezählt aus den XML-Berichten. Neu in diesem Abschnitt: 58 Läufe (51 Testmethoden), alle in app: `AppLockTest` 13, `AppLockActivityTest` 10, `DeviceAuthenticationTest` 11, `WindowProtectionTest` 3, `AppLockSettingsTest` 6, `KeyVerificationTest` 5, `ContactProfileViewModelTest` 2, `ContactProfileScreenTest` +6, `SettingsViewModelTest` +1, `SchemaMigrationTest` +1 |
+| `ContactProfileScreenTest` nach der Screenshot-Korrektur | einzeln erneut ausgeführt: 29 von 29 bestanden |
+| Instrumentierte Tests | **nur gebaut** (Test-APK app 1 182 129 Bytes, core 10 805 358 Bytes), nicht ausgeführt (kein Emulator), also auch nicht `migrate_10_to_11`. Neue Dagger-Bindungen (`AppLock`, `DeviceAuthentication`) liegen im gemeinsamen `AndroidModule` und gelten damit auch für das `TestModule` |
+| Lint | 0 Fehler; 14 Warnungen (app 13, domain 1), dieselben wie vorher |
+| ktlint | sauber |
+| `reuse lint` | konform (1134 Dateien) |
+| Release-APK (unsigniert) | 17 103 896 Bytes (Basis `7d0f6813` nicht eigens gemessen; zuletzt gemessen auf `main` nach §30: 16 827 888) |
+| Neue Abhängigkeiten | `androidx.biometric:biometric` 1.4.0, Apache-2.0 (GPL-3.0-only-verträglich), eingetragen in `components.json` und `NOTICE.md`. Sonst ändert sich nichts auf dem Release-Klassenpfad (`checkLicenseInventory` im Build gleicht beides ab und lief grün) |
+
+**Grenzen / nicht verifiziert.**
+- **Kein Gerät, kein Emulator.** Die echte `BiometricPrompt` (Biometrie, PIN/Muster/Passwort, unter Android 10 die
+  Displaysperre als eigene Activity) ist nicht gelaufen; die Tests spielen ihre Antworten nach. Dass Android 9/10 die
+  Ausweichkombination annimmt, ist nur über `PromptInfo.build()` der Bibliothek geprüft.
+- **Vorschaubild in „Zuletzt verwendet“:** dass `FLAG_SECURE` bzw. `setRecentsScreenshotEnabled(false)` gesetzt
+  wird, ist getestet; was Android daraus macht (graues Vorschaubild, auch bei Herstellern mit eigenem Launcher),
+  nicht.
+- **Ausgeschalteter Bildschirm:** Dass er als „weg“ zählt, folgt daraus, dass Android die Activity dabei stoppt; bei
+  einzelnen Herstellern nicht geprüft.
+- **Einstiegspunkte:** Teilen nach Toxi, `tox:`-Links und Deep Links aus Benachrichtigungen (Chat, Anruf) hinter der
+  Sperre sind aus dem Code abgeleitet (alle laufen durch `MainActivity`), nicht eigens getestet. Getestet sind Start,
+  Rückkehr, Drehen und „Zurück“.
+- **Anrufe:** „Annehmen“/„Ablehnen“ aus der Benachrichtigung bei gesperrter App nicht ausgeführt, nur aus dem Code
+  (`ActionReceiver`) abgeleitet.
+- **QR-Scan:** Der ZXing-Scanner selbst lief nicht; getestet ist die Auswertung seines Ergebnisses.
+- **Migration 10 → 11** auf der verschlüsselten Datenbank (SQLCipher) nur kompiliert; auf JVM-SQLite geprüft
+  (`SchemaMigrationTest`).
+- **TalkBack** nicht geprüft; geprüft sind Beschriftungen, Zielgrößen und Texte in den Robolectric-Tests.
+
+**Offene Punkte.**
+- Kein Verifizierungszeichen in der Startseitenzeile (bewusst, siehe oben) und im Chat (C4 arbeitet dort); ob der
+  Chatkopf eines bekommt, entscheidet sich nach C4.
+- Beim Kaltstart mit Sperre startet Tox erst nach dem Entsperren, wenn kein Dienst es schon gestartet hat. Tox vor
+  dem Entsperren zu starten, ginge ohne Inhalte zu zeigen, wäre aber ein Eingriff in den Startablauf der Startseite.
+- Benachrichtigungen zeigen bei gesperrter App weiter Absender und Text (wie die Texte sagen). Eine Einstellung,
+  Inhalte dann zu verbergen, wäre ein eigener Punkt.
+- Die instrumentierten Tests (`migrate_10_to_11`, `EncryptedDatabaseTest`) und ein Durchgang auf Geräten mit
+  Android 9/10, 11 und 13+ stehen aus.

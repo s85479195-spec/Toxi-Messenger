@@ -25,6 +25,9 @@ import androidx.navigation.fragment.findNavController
 import androidx.navigation.navOptions
 import im.toxi.app.R
 import im.toxi.app.requireStringArg
+import im.toxi.app.ui.addcontact.ScanQrCode
+import im.toxi.app.ui.addcontact.hasCamera
+import im.toxi.app.ui.addcontact.scanQrCode
 import im.toxi.app.ui.chat.CONTACT_PUBLIC_KEY
 import im.toxi.app.ui.design.composeScreen
 import im.toxi.app.ui.design.rememberAvatarPicture
@@ -37,6 +40,11 @@ class ContactProfileFragment : Fragment() {
     private val viewModel: ContactProfileViewModel by viewModels { vmFactory }
     private val snackbar = SnackbarHostState()
 
+    // The contact's QR code, to compare its key with this contact's.
+    private val scanLauncher = registerForActivityResult(ScanQrCode()) { text ->
+        if (text != null && viewModel.isToxRunning()) viewModel.checkScanned(text)
+    }
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         viewModel.publicKey = PublicKey(requireStringArg(CONTACT_PUBLIC_KEY))
         return composeScreen {
@@ -48,6 +56,8 @@ class ContactProfileFragment : Fragment() {
             val loaded: Pair<Contact?, Boolean>? by viewModel.profile.collectAsStateWithLifecycle(null)
             val contact = loaded?.first
             val picture = rememberAvatarPicture(contact?.avatarUri.orEmpty())
+            val scanResult by viewModel.scanResult.collectAsStateWithLifecycle()
+            val camera = hasCamera(requireContext())
             ContactProfileScreen(
                 state = when {
                     loaded == null -> ContactProfileState.Loading
@@ -65,6 +75,10 @@ class ContactProfileFragment : Fragment() {
                         pushUrlOffered = contact.pushUrlOffered,
                         pushUrlApproved = contact.pushUrlApproved,
                         pushUrlDeclined = contact.pushUrlDeclined,
+                        ownPublicKey = viewModel.ownPublicKey,
+                        verification = contact.verified,
+                        verifiedAt = contact.verifiedAt,
+                        scanResult = scanResult,
                     )
                 },
                 onBack = { requireActivity().onBackPressedDispatcher.onBackPressed() },
@@ -76,6 +90,12 @@ class ContactProfileFragment : Fragment() {
                     onDecline = viewModel::declinePushUrl,
                     onRemove = viewModel::removeApprovedPushUrl,
                     onAskAgain = viewModel::forgetDeclinedPushUrl,
+                ),
+                verificationActions = VerificationActions(
+                    onConfirm = viewModel::confirmVerified,
+                    onScan = if (camera) ({ scanQrCode(scanLauncher) }) else null,
+                    onRemove = viewModel::removeVerification,
+                    onDismissScanResult = viewModel::dismissScanResult,
                 ),
                 snackbarState = snackbar,
             )

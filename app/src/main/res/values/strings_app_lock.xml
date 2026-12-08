@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app lock (Privacy and security): Android's prompt for the screen lock or biometrics before Toxi shows
+         anything. It hides; it encrypts nothing. Toxi has no PIN of its own. -->
+    <string name="app_lock_title">App lock</string>
+    <string name="app_lock_hint">Before Toxi shows anything, it asks for your screen lock or biometrics. This hides Toxi on an unlocked phone; it does not encrypt anything. Tox keeps running in the background, and notifications keep showing what they show now.</string>
+    <string name="app_lock_hint_screenshots">On this Android version the app lock also blocks screenshots of Toxi, so that the list of recent apps shows no content.</string>
+    <string name="app_lock_no_screen_lock">This device has no screen lock. Set a PIN, pattern or password in Android\'s settings first: the app lock asks for it, and Toxi has no PIN of its own.</string>
+    <!-- %1$d is Android's code for why it refuses. -->
+    <string name="app_lock_unavailable">Android does not let Toxi ask for the screen lock on this device (code %1$d).</string>
+    <string name="app_lock_blocks_screenshots_now">While the app lock is on, screenshots are blocked on this Android version anyway.</string>
+
+    <string name="app_lock_timeout_title">Lock again after</string>
+    <string name="app_lock_timeout_hint">How long Toxi may be away from the screen, also while the screen is off. Toxi always locks when it starts.</string>
+    <string name="app_lock_timeout_immediately">Immediately</string>
+    <string name="app_lock_timeout_immediately_hint">Also when you come back from the file picker, the camera or the QR scanner.</string>
+    <string name="app_lock_timeout_1">After 1 minute</string>
+    <string name="app_lock_timeout_5">After 5 minutes</string>
+    <string name="app_lock_timeout_15">After 15 minutes</string>
+
+    <!-- Android's prompt when the app lock is turned on. -->
+    <string name="app_lock_enable_prompt_title">Turn on app lock</string>
+    <string name="app_lock_enable_prompt_subtitle">Confirm your screen lock or biometrics</string>
+    <string name="app_lock_turned_on">App lock is on.</string>
+    <!-- %1$s is Android's own text for the error. -->
+    <string name="app_lock_enable_failed">App lock stays off: %1$s</string>
+
+    <!-- Android's prompt and the screen in front of Toxi while it is locked. -->
+    <string name="app_lock_prompt_title">Unlock Toxi</string>
+    <string name="app_lock_prompt_subtitle">Use your screen lock or biometrics</string>
+    <string name="app_lock_locked_title">Toxi is locked</string>
+    <string name="app_lock_locked_body">Unlock it with your screen lock or biometrics.</string>
+    <string name="app_lock_unlock">Unlock</string>
+    <string name="app_lock_locked_note">While Toxi is locked, a running Tox stays online and notifications show what they always show. The lock only hides what Toxi shows; it encrypts nothing.</string>
+    <string name="app_lock_locked_no_screen_lock">This device no longer has a screen lock, so Android cannot ask for it. Turn off the app lock to open Toxi; set a screen lock in Android\'s settings to use the app lock again.</string>
+    <string name="app_lock_turn_off_and_open">Turn off app lock and open Toxi</string>
+</resources>

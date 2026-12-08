@@ -32,7 +32,7 @@ import im.toxi.core.vo.User
         GroupInvite::class,
         GroupIgnoredPeer::class,
     ],
-    version = 10,
+    version = 11,
 )
 @TypeConverters(Converters::class)
 abstract class Database : RoomDatabase() {

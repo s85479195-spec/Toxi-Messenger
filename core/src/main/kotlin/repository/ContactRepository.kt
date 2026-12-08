@@ -9,6 +9,7 @@ import im.toxi.core.db.ContactDao
 import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.UserStatus
+import im.toxi.core.vo.Verification
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -34,6 +35,7 @@ class ContactRepository @Inject constructor(private val dao: ContactDao) {
     fun setMuted(publicKey: String, muted: Boolean) = dao.setMuted(publicKey, muted)
     fun setPinned(publicKey: String, pinned: Boolean) = dao.setPinned(publicKey, pinned)
     fun setDraftMessage(publicKey: String, draft: String) = dao.setDraftMessage(publicKey, draft)
+    fun setVerified(publicKey: String, how: Verification, at: Long?) = dao.setVerified(publicKey, how, at)
 
     fun offerPushUrl(publicKey: String, url: String) = dao.offerPushUrl(publicKey, url)
     fun withdrawPushUrl(publicKey: String) = dao.withdrawPushUrl(publicKey)

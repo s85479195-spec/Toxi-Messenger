@@ -636,7 +636,7 @@ class SettingsScreenTest {
         render("settings-light-green-full", busy.copy(accent = ToxiVariant.Green), ToxiVariant.Green)
 
     @Test
-    @Config(qualifiers = "w360dp-h16000dp-night-xhdpi", fontScale = 2f)
+    @Config(qualifiers = "w360dp-h18000dp-night-xhdpi", fontScale = 2f)
     fun `all settings with the largest font`() {
         render("settings-dark-large-font-full", busy)
         // Nothing is cut off: the pickers wrap and the last row is still there.

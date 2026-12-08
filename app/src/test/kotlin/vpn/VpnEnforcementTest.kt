@@ -13,6 +13,9 @@ import im.toxi.app.FakeDatabaseStartup
 import im.toxi.app.MainActivity
 import im.toxi.app.ToxService
 import im.toxi.app.di.AppComponent
+import im.toxi.app.lock.AppLock
+import im.toxi.app.lock.FakeDeviceAuthentication
+import im.toxi.app.lock.MemoryAppLockStore
 import im.toxi.app.ui.TestGraph
 import im.toxi.app.ui.awaitUntil
 import im.toxi.app.ui.settings.SettingsViewModel
@@ -302,6 +305,8 @@ class VpnEnforcementTest {
                 FakeDatabaseStartup(),
                 wakeUpSwitch,
                 wakeUpStore,
+                AppLock(MemoryAppLockStore()) { 0L },
+                FakeDeviceAuthentication(),
             )
         }
 

@@ -10,8 +10,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
-import android.view.WindowManager
+import android.view.ViewGroup
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,18 +21,29 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.core.os.bundleOf
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
+import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavOptions
 import androidx.navigation.fragment.findNavController
 import im.toxi.app.db.DatabaseStartup
 import im.toxi.app.db.DatabaseStatus
 import im.toxi.app.di.ViewModelFactory
+import im.toxi.app.lock.AppLock
+import im.toxi.app.lock.AppLockState
+import im.toxi.app.lock.AuthOutcome
+import im.toxi.app.lock.LockAvailability
+import im.toxi.app.lock.UnlockPrompt
+import im.toxi.app.lock.applyWindowProtection
 import im.toxi.app.settings.Settings
+import im.toxi.app.settings.ToxiVariant
 import im.toxi.app.tox.ToxStarter
 import im.toxi.app.ui.contactlist.ARG_ADD_CONTACT
 import im.toxi.app.ui.contactlist.ARG_SHARE
 import im.toxi.app.ui.database.DatabaseGate
 import im.toxi.app.ui.database.DatabaseStartupState
+import im.toxi.app.ui.lock.AppLockScreen
+import im.toxi.app.ui.lock.LockScreenState
 import im.toxi.app.ui.splash.keepStartScreen
 import im.toxi.app.ui.splash.updateStartScreenTheme
 import im.toxi.app.ui.theme.ToxiTheme
@@ -71,6 +84,28 @@ class MainActivity : AppCompatActivity() {
      */
     private var stateBehindGate: Bundle? = null
 
+    /** The app lock (App.appLock): while it is closed, the lock screen stands in front and no screen exists. */
+    private lateinit var appLock: AppLock
+
+    /** Android's prompt for the screen lock or biometrics, made in onCreate so that it survives a rotation. */
+    private lateinit var unlockPrompt: UnlockPrompt
+
+    private var lockScreen: LockScreenState by mutableStateOf(LockScreenState.Locked())
+
+    private lateinit var lockOverlay: ComposeView
+
+    /** Whether the screens are held below "created" (no views) as the lock last asked; null before the first time. */
+    private var screensHeld: Boolean? = null
+
+    private var windowLockEnabled: Boolean? = null
+
+    /** While locked, back leaves Toxi instead of going back in the screens behind the lock. */
+    private val backWhileLocked = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            moveTaskToBack(true)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // First of all: from the start screen's theme in the manifest to the app's (values/splash.xml).
         val startScreen = installSplashScreen()
@@ -85,8 +120,9 @@ class MainActivity : AppCompatActivity() {
             // Without the saved state: its screens need the database.
             stateBehindGate = savedInstanceState
             super.onCreate(null)
-            applyWindowSettings(settings)
+            setUpLock(settings)
             showDatabaseGate(startup, status, settings)
+            showLockScreen(settings.accent)
             // While the decision is pending, the start screen stays instead of an empty background.
             val shownAt = SystemClock.uptimeMillis()
             startScreen.setKeepOnScreenCondition {
@@ -102,9 +138,10 @@ class MainActivity : AppCompatActivity() {
 
         super.onCreate(savedInstanceState)
 
-        applyWindowSettings(settings)
+        setUpLock(settings)
 
         setContentView(R.layout.activity_main)
+        showLockScreen(settings.accent)
 
         // Only handle intent the first time it triggers the app: on a new start, or when the
         // start-up screen of the database gave way to the app.
@@ -112,14 +149,97 @@ class MainActivity : AppCompatActivity() {
         handleIntent(intent)
     }
 
-    private fun applyWindowSettings(settings: Settings) {
-        if (settings.disableScreenshots) {
-            window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
-
+    private fun setUpLock(settings: Settings) {
+        val app = application as App
+        appLock = app.appLock
+        unlockPrompt = app.deviceAuthentication.prompt(this, ::unlockAnswered)
+        onBackPressedDispatcher.addCallback(this, backWhileLocked)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        lifecycleScope.launch {
+            appLock.state.collect { follow(it, settings) }
+        }
+    }
+
+    /**
+     * The lock screen over everything else in the window. The screens behind it are not only covered: while
+     * the lock is closed the navigation host is held at "created", so no screen has a view and nothing of
+     * Toxi's content is composed (and no chat counts as open, so its messages are not marked read).
+     */
+    private fun showLockScreen(accent: ToxiVariant) {
+        lockOverlay = ComposeView(this).apply {
+            setContent {
+                ToxiTheme(accent) {
+                    val state by appLock.state.collectAsState()
+                    if (state.locked) AppLockScreen(lockScreen, onUnlock = ::askToUnlock, onTurnOff = ::turnOffLock)
+                }
+            }
+        }
+        addContentView(
+            lockOverlay,
+            ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+        )
+        follow(appLock.state.value, Settings(this))
+    }
+
+    private fun follow(state: AppLockState, settings: Settings) {
+        backWhileLocked.isEnabled = state.locked
+        if (::lockOverlay.isInitialized) lockOverlay.isVisible = state.locked
+        if (!state.locked) lockScreen = LockScreenState.Locked()
+        if (windowLockEnabled != state.enabled) {
+            windowLockEnabled = state.enabled
+            applyWindowProtection(settings.disableScreenshots, state.enabled)
+        }
+        holdScreens(state.locked)
+    }
+
+    private fun holdScreens(hold: Boolean) {
+        if (screensHeld == hold) return
+        val host = supportFragmentManager.findFragmentById(R.id.nav_host_fragment) ?: return
+        screensHeld = hold
+        supportFragmentManager.beginTransaction()
+            .setMaxLifecycle(host, if (hold) Lifecycle.State.CREATED else Lifecycle.State.RESUMED)
+            // Also from onStart, before the state saved in onStop is cleared; the lock state lives in App.
+            .commitNowAllowingStateLoss()
+    }
+
+    private fun askToUnlock() {
+        if ((application as App).deviceAuthentication.availability() == LockAvailability.NoScreenLock) {
+            lockScreen = LockScreenState.NoScreenLock
+            return
+        }
+        lockScreen = LockScreenState.Locked()
+        appLock.prompted()
+        unlockPrompt.show(getString(R.string.app_lock_prompt_title), getString(R.string.app_lock_prompt_subtitle))
+    }
+
+    private fun unlockAnswered(outcome: AuthOutcome) {
+        when (outcome) {
+            AuthOutcome.Succeeded -> appLock.authenticated()
+            AuthOutcome.Canceled -> {
+                appLock.promptEnded()
+                lockScreen = LockScreenState.Locked()
+            }
+            AuthOutcome.NoScreenLock -> {
+                appLock.promptEnded()
+                lockScreen = LockScreenState.NoScreenLock
+            }
+            is AuthOutcome.Failed -> {
+                appLock.promptEnded()
+                lockScreen = LockScreenState.Locked(outcome.message)
+            }
+        }
+    }
+
+    /**
+     * Only offered while the device has no screen lock: removing it in Android's settings takes the screen lock
+     * itself, so this gives nobody a way in that the screen lock did not already give.
+     */
+    private fun turnOffLock() {
+        if ((application as App).deviceAuthentication.availability() != LockAvailability.NoScreenLock) {
+            lockScreen = LockScreenState.Locked()
+            return
+        }
+        appLock.turnOff()
     }
 
     /** [status] is null while it is still to be decided, which is then done off the main thread. */
@@ -130,7 +250,9 @@ class MainActivity : AppCompatActivity() {
             ComposeView(this).apply {
                 setContent {
                     ToxiTheme(settings.accent) {
-                        databaseGate?.let { state ->
+                        // Behind the lock screen nothing is composed, not even this.
+                        val locked = appLock.state.collectAsState().value.locked
+                        databaseGate?.takeUnless { locked }?.let { state ->
                             DatabaseGate(
                                 state,
                                 onRetry = { decide { startup.retry() } },
@@ -194,6 +316,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStart() {
+        // Before the screens start: if Toxi was away long enough, they stay without views.
+        appLock.returned()
+        follow(appLock.state.value, Settings(this))
         super.onStart()
         if (::tox.isInitialized) resumeAfterWakeUpWindow()
     }
@@ -221,6 +346,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (!isChangingConfigurations) appLock.left()
         // Also when a change of the light/dark setting recreates the activity.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) updateStartScreenTheme()
     }
@@ -228,6 +354,16 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (::autoAway.isInitialized) autoAway.onForeground()
+        if (!appLock.locked) return
+        val noScreenLock =
+            (application as App).deviceAuthentication.availability() == LockAvailability.NoScreenLock
+        if (noScreenLock) {
+            lockScreen = LockScreenState.NoScreenLock
+        } else {
+            // A screen lock was set again while Toxi was away.
+            if (lockScreen == LockScreenState.NoScreenLock) lockScreen = LockScreenState.Locked()
+            if (appLock.takeAutoPrompt()) askToUnlock()
+        }
     }
 
     private fun handleIntent(intent: Intent) {

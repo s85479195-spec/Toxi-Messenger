@@ -6,22 +6,16 @@
 
 package im.toxi.app.ui.addcontact
 
-import android.app.Activity.RESULT_OK
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
-import androidx.core.net.toUri
 import androidx.core.os.bundleOf
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -39,10 +33,8 @@ import im.toxi.domain.tox.ToxID
 class AddContactFragment : Fragment() {
     private val viewModel: AddContactViewModel by viewModels { vmFactory }
 
-    private val scanQrLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (it.resultCode != RESULT_OK) return@registerForActivityResult
-        val toxId = it.data?.getStringExtra("SCAN_RESULT") ?: return@registerForActivityResult
-        viewModel.toxIdField.setTextAndPlaceCursorAtEnd(normalizeToxId(toxId))
+    private val scanQrLauncher = registerForActivityResult(ScanQrCode()) { toxId ->
+        if (toxId != null) viewModel.toxIdField.setTextAndPlaceCursorAtEnd(normalizeToxId(toxId))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,7 +54,7 @@ class AddContactFragment : Fragment() {
             if (!viewModel.isToxRunning()) return@composeScreen
             val contacts by viewModel.contacts.observeAsState()
             val contactKeys = remember(contacts) { contacts.orEmpty().mapTo(HashSet()) { it.publicKey } }
-            val hasCamera = requireContext().packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+            val hasCamera = hasCamera(requireContext())
             val addState by viewModel.addState.collectAsStateWithLifecycle()
             // The chat is opened once the contact exists, and only then.
             LaunchedEffect(addState) { (addState as? AddState.Added)?.let { openChat(it.publicKey) } }
@@ -73,7 +65,7 @@ class AddContactFragment : Fragment() {
                 message = viewModel.messageField,
                 ownPublicKey = viewModel.toxId.toPublicKey().string(),
                 contactKeys = contactKeys,
-                onScan = if (hasCamera) ::scanQr else null,
+                onScan = if (hasCamera) ({ scanQrCode(scanQrLauncher) }) else null,
                 onAdd = ::add,
                 adding = addState == AddState.Adding || addState is AddState.Added,
                 addError = refused?.let { stringResource(R.string.home_add_contact_refused, it.reason) },
@@ -94,21 +86,6 @@ class AddContactFragment : Fragment() {
         bundleOf(CONTACT_PUBLIC_KEY to publicKey),
         navOptions { popUpTo(R.id.contactListFragment) },
     )
-
-    private fun scanQr() {
-        try {
-            scanQrLauncher.launch(
-                Intent("com.google.zxing.client.android.SCAN").apply {
-                    putExtra("SCAN_FORMATS", "QR_CODE")
-                    putExtra("SCAN_ORIENTATION_LOCKED", false)
-                    putExtra("BEEP_ENABLED", false)
-                },
-            )
-        } catch (_: ActivityNotFoundException) {
-            val uri = "https://f-droid.org/en/packages/com.google.zxing.client.android/".toUri()
-            startActivity(Intent(Intent.ACTION_VIEW, uri))
-        }
-    }
 
     private fun hideKeyboard() {
         val view = view ?: return

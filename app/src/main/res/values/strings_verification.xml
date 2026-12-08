@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Contact verification in the contact profile: whether the user compared the contact's public key. Only
+         what was compared is said; never "secure" or "insecure". %1$s is the contact's name. -->
+    <string name="verify_section">Key verification</string>
+    <string name="verify_state_none">Not verified</string>
+    <string name="verify_state_none_hint">You have not marked this key as compared with %1$s.</string>
+    <string name="verify_state_done">Verified</string>
+    <!-- %2$s is the date, such as "8 Dec 2026". -->
+    <string name="verify_state_compared_hint">On %2$s you confirmed that you compared the keys with %1$s and they matched.</string>
+    <string name="verify_state_scanned_hint">On %2$s you scanned %1$s\'s QR code and its key matched this one.</string>
+    <string name="verify_local_hint">Noted only on this device. %1$s is not told.</string>
+    <string name="verify_contact_key">Contact\'s key</string>
+    <string name="verify_own_key">Your key</string>
+    <string name="verify_what">Tox encrypts with this key whether you compare it or not. Comparing tells you whether the key you added really is %1$s\'s: if every group matches, nobody in between gave you a wrong Tox ID.</string>
+    <string name="verify_how">Compare both keys with %1$s in person or over another channel you trust, for example a call in which you recognise their voice. On their phone the two keys appear the other way round. Other Tox apps show the key as the first 64 characters of the Tox ID.</string>
+    <string name="verify_mark">Mark as verified…</string>
+    <string name="verify_scan">Scan their QR code</string>
+    <string name="verify_remove">Remove verification</string>
+    <!-- The question before the user marks a contact as verified by comparing. -->
+    <string name="verify_dialog_title">Do the keys match?</string>
+    <string name="verify_dialog_body">Mark %1$s as verified only if you compared both keys with %1$s in person or over a channel you trust and every group matched.</string>
+    <string name="verify_dialog_confirm">They match</string>
+    <!-- After scanning a QR code in the contact profile. -->
+    <string name="verify_scan_matches">The key in this QR code is the key of %1$s. %1$s is now marked as verified.</string>
+    <string name="verify_scan_mismatch">The key in this QR code does NOT match the key of %1$s. %1$s was not marked as verified. Make sure you scanned the code in %1$s\'s own profile. If it is theirs, the contact in your list has a different key, for example one of an older profile or of someone else.</string>
+    <string name="verify_scan_own">This QR code holds your own Tox ID, not the one of %1$s. Nothing was marked.</string>
+    <string name="verify_scan_checksum">The Tox ID in this QR code has a wrong checksum: it was not read correctly or it was changed. Nothing was marked. Try scanning it again.</string>
+    <string name="verify_scan_not_tox_id">This QR code does not hold a Tox ID. Nothing was marked.</string>
+    <!-- Spoken for the button that closes the result of a scan. -->
+    <string name="verify_scan_dismiss">Close the scan result</string>
+</resources>

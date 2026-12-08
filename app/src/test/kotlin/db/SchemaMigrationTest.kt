@@ -20,6 +20,7 @@ import im.toxi.core.vo.GroupUnread
 import im.toxi.core.vo.Message
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.Sender
+import im.toxi.core.vo.Verification
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -38,7 +39,7 @@ private const val CHAT_ID = "10C00EB250C3233E343E2AEBA07115A5C28920E9C8D29492F6D
 private const val PEER = "ADA00000F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
 private const val OTHER = "A6518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A31"
 private const val SILENT = "C0518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A32"
-private const val LATEST = 10
+private const val LATEST = 11
 
 /**
  * The migrations on SQLite, without a device: a database of an older version is built from the schema Room
@@ -399,7 +400,48 @@ class SchemaMigrationTest {
         }
     }
 
-    // What a contact row of versions 5 to 9 needs besides its key.
+    @Test
+    fun `version 10 opens as the latest version with every contact kept and none verified, and verifying works`() {
+        createFromExportedSchema(
+            10,
+            ContentValues().apply { put("public_key", PK) }.withContactDefaults().apply {
+                put("draft_message", "a draft")
+                put("last_read_id", 8)
+                put("muted", 1)
+                put("pinned", 1)
+            },
+        )
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.insertOrThrow("contacts", null, ContentValues().apply { put("public_key", OTHER) }.withContactDefaults())
+        }
+
+        val room = openWithMigrations()
+        try {
+            assertEquals(LATEST, room.openHelper.writableDatabase.version)
+            val dao = room.contactDao()
+            fun contact(key: String) = checkNotNull(runBlocking { dao.load(key).first() })
+
+            // Kept as it was; nobody had checked a key before.
+            with(contact(PK)) {
+                assertEquals("robinli" to "a draft", name to draftMessage)
+                assertEquals(Triple(8L, true, true), Triple(lastReadId, muted, pinned))
+                assertEquals(Verification.None, verified)
+                assertNull(verifiedAt)
+            }
+            assertEquals(Verification.None, contact(OTHER).verified)
+
+            // The new columns take a verification for the one contact, and lose it again.
+            dao.setVerified(PK, Verification.Scanned, 1_700_000_000_000)
+            assertEquals(Verification.Scanned to 1_700_000_000_000, contact(PK).let { it.verified to it.verifiedAt })
+            assertEquals(Verification.None, contact(OTHER).verified)
+            dao.setVerified(PK, Verification.None, null)
+            assertEquals(Verification.None to null, contact(PK).let { it.verified to it.verifiedAt })
+        } finally {
+            room.close()
+        }
+    }
+
+    // What a contact row of versions 5 and later needs besides its key.
     private fun ContentValues.withContactDefaults() = apply {
         put("name", "robinli")
         put("status_message", "")

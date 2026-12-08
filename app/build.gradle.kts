@@ -76,6 +76,9 @@ android {
             // Robolectric tests read the merged manifest and resources.
             isIncludeAndroidResources = true
             all {
+                // All Robolectric tests of the app share one JVM with an Android environment per API level they
+                // use; Gradle's default of 512 MB ran out (ComponentsTest, BUILD_LOG §32).
+                it.maxHeapSize = "1g"
                 val screenshots = layout.buildDirectory.dir("outputs/screenshots").get().asFile
                 it.systemProperty("toxi.screenshotDir", screenshots.path)
                 // libtox4j-c for the build machine (scripts/native/build-tox4j.sh host): screens that start
@@ -99,6 +102,7 @@ dependencies {
     implementation(libs.androidx.activity)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.biometric)
     implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.fragment)
 

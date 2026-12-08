@@ -9,6 +9,7 @@ package im.toxi.app
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AppCompatDelegate
 import im.toxi.app.db.DatabaseStartup
@@ -16,6 +17,9 @@ import im.toxi.app.db.DatabaseStatus
 import im.toxi.app.db.EncryptedDatabaseStartup
 import im.toxi.app.di.AppComponent
 import im.toxi.app.di.DaggerAppComponent
+import im.toxi.app.lock.AppLock
+import im.toxi.app.lock.BiometricDeviceAuthentication
+import im.toxi.app.lock.DeviceAuthentication
 import im.toxi.app.settings.Settings
 import im.toxi.app.wake.PushEvents
 import im.toxi.app.wake.WakeKeeper
@@ -40,6 +44,24 @@ open class App : Application() {
 
     @VisibleForTesting
     internal var componentOverride: AppComponent? = null
+
+    /**
+     * Whether Toxi's screens may be shown (the app lock in Privacy & security). One per process, so that a new
+     * process starts locked; needs no database, unlike [component].
+     */
+    val appLock: AppLock by lazy { appLockOverride ?: AppLock(Settings(this)) { SystemClock.elapsedRealtime() } }
+
+    @VisibleForTesting
+    internal var appLockOverride: AppLock? = null
+
+    /** Android's prompt for the screen lock or biometrics. */
+    val deviceAuthentication: DeviceAuthentication
+        get() = deviceAuthenticationOverride ?: realDeviceAuthentication
+
+    private val realDeviceAuthentication by lazy { BiometricDeviceAuthentication(this) }
+
+    @VisibleForTesting
+    internal var deviceAuthenticationOverride: DeviceAuthentication? = null
 
     /** How long Toxi stays online in wake-up mode; needs no database, unlike [component]. */
     val wakeKeeper: WakeKeeper by lazy { WakeKeeper(this, WakeUpStore(this)) }

@@ -26,6 +26,10 @@ import androidx.lifecycle.viewModelScope
 import im.toxi.app.db.DatabaseProtection
 import im.toxi.app.db.DatabaseStartup
 import im.toxi.app.db.DatabaseStatus
+import im.toxi.app.lock.AppLock
+import im.toxi.app.lock.AppLockTimeout
+import im.toxi.app.lock.DeviceAuthentication
+import im.toxi.app.lock.appLockBlocksScreenshots
 import im.toxi.app.settings.BootstrapNodeSource
 import im.toxi.app.settings.FtAutoAccept
 import im.toxi.app.settings.Settings
@@ -75,6 +79,8 @@ class SettingsViewModel @Inject constructor(
     private val databaseStartup: DatabaseStartup,
     private val wakeUpSwitch: WakeUpSwitch,
     private val wakeUpStore: WakeUpStore,
+    private val appLock: AppLock,
+    private val deviceAuthentication: DeviceAuthentication,
 ) : ViewModel() {
     private var restartNeeded = false
     private var committing = false
@@ -119,6 +125,7 @@ class SettingsViewModel @Inject constructor(
             ?: DatabaseProtection.NotEncrypted,
         nospam = if (nospamAvailable()) getNospam() else null,
         disableScreenshots = getDisableScreenshots(),
+        appLock = readAppLock(),
         removeMetadata = settings.removeMetadata,
         anonymiseFileNames = settings.anonymiseFileNames,
         sendTyping = settings.sendTypingNotifications,
@@ -150,6 +157,37 @@ class SettingsViewModel @Inject constructor(
     fun refreshBatteryOptimization() {
         val now = readBatteryOptimization()
         if (now != state.batteryOptimization) state = state.copy(batteryOptimization = now)
+    }
+
+    private fun readAppLock() = appLock.state.value.let { lock ->
+        AppLockSettings(
+            enabled = lock.enabled,
+            timeout = lock.timeout,
+            availability = deviceAuthentication.availability(),
+            blocksScreenshots = appLockBlocksScreenshots(),
+        )
+    }
+
+    /** Reads again whether the device has a screen lock: the user may have set or removed it in Android's settings. */
+    fun refreshAppLock() {
+        val now = readAppLock()
+        if (now != state.appLock) state = state.copy(appLock = now)
+    }
+
+    /** Only after Android confirmed the screen lock or biometrics (SettingsFragment). */
+    fun turnOnAppLock() {
+        appLock.turnOn()
+        refreshAppLock()
+    }
+
+    fun turnOffAppLock() {
+        appLock.turnOff()
+        refreshAppLock()
+    }
+
+    fun setAppLockTimeout(timeout: AppLockTimeout) {
+        appLock.setTimeout(timeout)
+        refreshAppLock()
     }
 
     private fun readWakeUp() = WakeUpState(

@@ -49,6 +49,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import im.toxi.app.R
 import im.toxi.app.db.DatabaseProtection
+import im.toxi.app.lock.AppLockTimeout
+import im.toxi.app.lock.LockAvailability
 import im.toxi.app.settings.BootstrapNodeSource
 import im.toxi.app.settings.FtAutoAccept
 import im.toxi.app.settings.ToxiVariant
@@ -112,6 +114,7 @@ data class SettingsState(
     /** Null when Tox is not running; the NoSpam cannot be read or changed then. */
     val nospam: Int? = 0,
     val disableScreenshots: Boolean = false,
+    val appLock: AppLockSettings = AppLockSettings(),
     val removeMetadata: Boolean = true,
     val anonymiseFileNames: Boolean = false,
     val sendTyping: Boolean = true,
@@ -138,6 +141,17 @@ data class SettingsState(
     val version: String = "",
 )
 
+/** The app lock as the settings show it. */
+@Immutable
+data class AppLockSettings(
+    val enabled: Boolean = false,
+    val timeout: AppLockTimeout = AppLockTimeout.Default,
+    /** Read when the screen is shown and each time the user comes back to it, e.g. from Android's settings. */
+    val availability: LockAvailability = LockAvailability.Available,
+    /** Below Android 13 the app lock also blocks screenshots (lock/WindowProtection.kt). */
+    val blocksScreenshots: Boolean = false,
+)
+
 /** What the settings screen can ask for. Each is called once per change, with the new value. */
 @Immutable
 data class SettingsActions(
@@ -151,6 +165,9 @@ data class SettingsActions(
     val onPassword: (String) -> Unit = {},
     val onNospam: (Int) -> Unit = {},
     val onDisableScreenshots: (Boolean) -> Unit = {},
+    /** On: only after Android confirmed the screen lock (SettingsFragment asks). */
+    val onAppLock: (Boolean) -> Unit = {},
+    val onAppLockTimeout: (AppLockTimeout) -> Unit = {},
     val onRemoveMetadata: (Boolean) -> Unit = {},
     val onAnonymiseFileNames: (Boolean) -> Unit = {},
     val onSendTyping: (Boolean) -> Unit = {},
@@ -177,7 +194,7 @@ data class SettingsActions(
     val onReachability: (Reachability) -> Unit = {},
 )
 
-private enum class Overlay { None, Password, Nospam, FtAutoAccept, ProxyType, WakeUp }
+private enum class Overlay { None, Password, Nospam, AppLockTimeout, FtAutoAccept, ProxyType, WakeUp }
 
 private const val MAX_PORT = 65535
 private const val MAX_PORT_DIGITS = 5
@@ -229,9 +246,13 @@ fun SettingsScreen(
                         .fillMaxWidth(),
                 ) {
                     AppearanceSection(state, actions)
-                    PrivacySection(state, actions, onPassword = { overlay = Overlay.Password }) {
-                        overlay = Overlay.Nospam
-                    }
+                    PrivacySection(
+                        state,
+                        actions,
+                        onPassword = { overlay = Overlay.Password },
+                        onNospam = { overlay = Overlay.Nospam },
+                        onAppLockTimeout = { overlay = Overlay.AppLockTimeout },
+                    )
                     ChatsSection(state, actions) { overlay = Overlay.FtAutoAccept }
                     Section(stringResource(R.string.settings_section_calls)) {
                         SwitchRow(
@@ -297,6 +318,32 @@ fun SettingsScreen(
             NospamDialog(current, onDismiss = close) {
                 close()
                 actions.onNospam(it)
+            }
+        }
+
+        Overlay.AppLockTimeout -> ToxiBottomSheet(close, title = stringResource(R.string.app_lock_timeout_title)) {
+            Text(
+                stringResource(R.string.app_lock_timeout_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = Spacing.l).padding(bottom = Spacing.s),
+            )
+            Column(Modifier.selectableGroup()) {
+                for (option in AppLockTimeout.entries) {
+                    RadioRow(
+                        appLockTimeoutLabel(option),
+                        selected = state.appLock.timeout == option,
+                        onClick = {
+                            close()
+                            if (state.appLock.timeout != option) actions.onAppLockTimeout(option)
+                        },
+                        supporting = if (option == AppLockTimeout.Immediately) {
+                            stringResource(R.string.app_lock_timeout_immediately_hint)
+                        } else {
+                            null
+                        },
+                    )
+                }
             }
         }
 
@@ -568,6 +615,7 @@ private fun PrivacySection(
     actions: SettingsActions,
     onPassword: () -> Unit,
     onNospam: () -> Unit,
+    onAppLockTimeout: () -> Unit,
 ) {
     Section(stringResource(R.string.settings_section_privacy)) {
         ListRow(
@@ -611,12 +659,18 @@ private fun PrivacySection(
             onClick = onNospam,
             enabled = state.nospam != null && !state.applying,
         )
+        AppLockRows(state.appLock, actions, onAppLockTimeout)
         SwitchRow(
             stringResource(R.string.pref_block_screenshots),
             state.disableScreenshots,
             actions.onDisableScreenshots,
             // The translations mark two words with asterisks, which nothing here renders as bold.
-            supporting = stringResource(R.string.pref_block_screenshots_description).replace("**", ""),
+            supporting = stringResource(R.string.pref_block_screenshots_description).replace("**", "") +
+                if (state.appLock.enabled && state.appLock.blocksScreenshots) {
+                    "\n" + stringResource(R.string.app_lock_blocks_screenshots_now)
+                } else {
+                    ""
+                },
             leading = { RowIcon(ToxiIcons.EyeOff) },
         )
         SwitchRow(
@@ -642,6 +696,52 @@ private fun PrivacySection(
         )
     }
 }
+
+/**
+ * The switch says what the lock does and does not do. Without a screen lock it cannot be turned on and says
+ * why; once on, it can always be turned off.
+ */
+@Composable
+private fun AppLockRows(lock: AppLockSettings, actions: SettingsActions, onTimeout: () -> Unit) {
+    val available = lock.availability == LockAvailability.Available
+    val what = buildList {
+        add(stringResource(R.string.app_lock_hint))
+        if (lock.blocksScreenshots) add(stringResource(R.string.app_lock_hint_screenshots))
+        when (val availability = lock.availability) {
+            LockAvailability.Available -> Unit
+            LockAvailability.NoScreenLock -> add(stringResource(R.string.app_lock_no_screen_lock))
+            is LockAvailability.Unavailable -> add(stringResource(R.string.app_lock_unavailable, availability.code))
+        }
+    }.joinToString("\n")
+    SwitchRow(
+        stringResource(R.string.app_lock_title),
+        lock.enabled,
+        actions.onAppLock,
+        supporting = what,
+        enabled = lock.enabled || available,
+        leading = { RowIcon(ToxiIcons.Lock) },
+        modifier = Modifier.testTag(APP_LOCK_TAG),
+    )
+    if (lock.enabled) {
+        ListRow(
+            stringResource(R.string.app_lock_timeout_title),
+            supporting = appLockTimeoutLabel(lock.timeout),
+            leading = { RowIcon(ToxiIcons.Clock) },
+            trailing = { RowIcon(ToxiIcons.ChevronRight) },
+            onClick = onTimeout,
+        )
+    }
+}
+
+@Composable
+private fun appLockTimeoutLabel(timeout: AppLockTimeout): String = stringResource(
+    when (timeout) {
+        AppLockTimeout.Immediately -> R.string.app_lock_timeout_immediately
+        AppLockTimeout.OneMinute -> R.string.app_lock_timeout_1
+        AppLockTimeout.FiveMinutes -> R.string.app_lock_timeout_5
+        AppLockTimeout.FifteenMinutes -> R.string.app_lock_timeout_15
+    },
+)
 
 @Composable
 private fun ChatsSection(state: SettingsState, actions: SettingsActions, onFtAutoAccept: () -> Unit) {
@@ -855,6 +955,7 @@ internal fun nospamText(nospam: Int) = "%08X".format(nospam)
 
 /** Test tags of the swatches: the prefix followed by [ToxiVariant.key]. */
 const val DATABASE_NOTE_TAG = "database-note"
+const val APP_LOCK_TAG = "app-lock"
 const val REACH_NOTE_TAG = "reach-note"
 const val REACH_STATUS_TAG = "reach-status"
 const val REACH_DIALOG_TAG = "reach-dialog"

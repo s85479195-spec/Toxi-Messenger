@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -21,11 +22,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import im.toxi.app.ui.design.groupKey
+import im.toxi.app.ui.design.keyLines
 import im.toxi.app.ui.saveScreenshot
 import im.toxi.app.ui.theme.ToxiTheme
 import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.UserStatus
+import im.toxi.core.vo.Verification
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -35,6 +40,10 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 
 private const val KEY = "76518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
+private const val OWN_KEY = "ADA00000F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
+
+// 8 December 2026, noon UTC: the same day in every time zone a test machine is likely to have.
+private const val VERIFIED_AT = 1_796_731_200_000L
 private const val PUSH_URL = "https://ntfy.example.net/upT0x1Wak3AbCdEf0123456789?up=1"
 
 @RunWith(AndroidJUnit4::class)
@@ -50,6 +59,7 @@ class ContactProfileScreenTest {
         status = UserStatus.Away,
         connection = ConnectionStatus.UDP,
         publicKey = KEY,
+        ownPublicKey = OWN_KEY,
     )
 
     private var back = 0
@@ -60,6 +70,13 @@ class ContactProfileScreenTest {
     private val declined = mutableListOf<String>()
     private val removed = mutableListOf<String>()
     private val askedAgain = mutableListOf<String>()
+    private var verifications = 0
+    private var scans = 0
+    private var verificationsRemoved = 0
+    private var scanResultsClosed = 0
+
+    /** Null leaves the scan button out, as on a device without a camera. */
+    private var onScan: (() -> Unit)? by mutableStateOf({ scans++ })
 
     @Test
     fun `the profile shows name, status message, presence in words, connection and the whole key`() {
@@ -70,8 +87,8 @@ class ContactProfileScreenTest {
         rule.onNodeWithText("Away").assertIsDisplayed()
         rule.onNodeWithText("Connected (UDP)").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Direct connection").assertIsDisplayed()
-        rule.onNodeWithText("Public key").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText(groupKey(KEY)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Contact's key").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(keyLines(KEY)).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -211,6 +228,144 @@ class ContactProfileScreenTest {
         saveScreenshot(rule.activity.window.decorView, "profile-contact-dark-small-large-font-end")
     }
 
+    // --- Key verification ---
+
+    @Test
+    fun `both keys stand in four lines of four groups, with what comparing tells and what it does not`() {
+        show(grace)
+
+        assertEquals(
+            "7651 8406 F6A9 F221\n7E8D C487 CC78 3C25\nCC16 A15E B36F F32E\n335A 2353 42C4 8A39",
+            keyLines(KEY),
+        )
+        rule.onNodeWithText("Key verification").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Not verified").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("You have not marked this key as compared with Grace Hopper.").assertIsDisplayed()
+        rule.onNodeWithText("Contact's key").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(keyLines(KEY)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Your key").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(keyLines(OWN_KEY)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(
+            "Tox encrypts with this key whether you compare it or not. Comparing tells you whether the key you " +
+                "added really is Grace Hopper's: if every group matches, nobody in between gave you a wrong Tox ID.",
+        ).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(
+            "Compare both keys with Grace Hopper in person or over another channel you trust, for example a call " +
+                "in which you recognise their voice. On their phone the two keys appear the other way round. " +
+                "Other Tox apps show the key as the first 64 characters of the Tox ID.",
+        ).performScrollTo().assertIsDisplayed()
+        // Nothing claims more than what was compared: neither "secure" nor "insecure", verified or not.
+        rule.onAllNodes(hasText("secure", substring = true, ignoreCase = true)).assertCountEquals(0)
+        rule.onNodeWithText("Remove verification").assertDoesNotExist()
+        rule.onNodeWithText("Delete contact").performScrollTo()
+        saveScreenshot(rule.activity.window.decorView, "profile-contact-verification-none-light")
+    }
+
+    @Test
+    fun `marking as verified asks first, and only confirming marks`() {
+        show(grace)
+
+        rule.onNodeWithText("Mark as verified…").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        rule.onNodeWithText("Do the keys match?").assertIsDisplayed()
+        rule.onNodeWithText(
+            "Mark Grace Hopper as verified only if you compared both keys with Grace Hopper in person or over a " +
+                "channel you trust and every group matched.",
+        ).assertIsDisplayed()
+        rule.onNodeWithText("Noted only on this device. Grace Hopper is not told.").assertIsDisplayed()
+        rule.onNodeWithText("Cancel").performClick()
+        assertEquals(0, verifications)
+        rule.onNodeWithText("Do the keys match?").assertDoesNotExist()
+
+        rule.onNodeWithText("Mark as verified…").performScrollTo().performClick()
+        // Waits until the dialog is composed; a screenshot right after the click shows an empty window.
+        rule.onNodeWithText("They match").assertIsDisplayed()
+        saveScreenshot(checkNotNull(ShadowDialog.getLatestDialog().window).decorView, "profile-contact-verify-dialog")
+        rule.onNodeWithText("They match").performClick()
+        assertEquals(1, verifications)
+        rule.onNodeWithText("Do the keys match?").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a verified contact says what was compared and when, that nobody is told, and the mark can go`() {
+        var state: ContactProfileState by mutableStateOf(
+            grace.copy(verification = Verification.Compared, verifiedAt = VERIFIED_AT),
+        )
+        rule.setContent { ToxiTheme { Screen(state) } }
+        val day = DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.US).format(Date(VERIFIED_AT))
+
+        rule.onNodeWithText("Verified").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(
+            "On $day you confirmed that you compared the keys with Grace Hopper and they matched.\n" +
+                "Noted only on this device. Grace Hopper is not told.",
+        ).assertIsDisplayed()
+        rule.onNodeWithText("Mark as verified…").assertDoesNotExist()
+        rule.onNodeWithText("Scan their QR code").assertDoesNotExist()
+        rule.onAllNodes(hasText("secure", substring = true, ignoreCase = true)).assertCountEquals(0)
+
+        state = grace.copy(verification = Verification.Scanned, verifiedAt = VERIFIED_AT)
+        rule.onNodeWithText(
+            "On $day you scanned Grace Hopper's QR code and its key matched this one.\n" +
+                "Noted only on this device. Grace Hopper is not told.",
+        ).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Remove verification").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(1, verificationsRemoved)
+        assertEquals(0, verifications)
+        rule.onNodeWithText("Delete contact").performScrollTo()
+        saveScreenshot(rule.activity.window.decorView, "profile-contact-verified-scanned-light")
+    }
+
+    @Test
+    fun `scanning is offered only with a camera`() {
+        show(grace)
+        rule.onNodeWithText("Scan their QR code").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(1, scans)
+
+        onScan = null
+        rule.onNodeWithText("Mark as verified…").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Scan their QR code").assertDoesNotExist()
+    }
+
+    @Test
+    fun `every scan result says plainly what the code held and whether anything was marked`() {
+        var state: ContactProfileState by mutableStateOf(grace)
+        rule.setContent { ToxiTheme { Screen(state) } }
+        for ((result, text) in listOf(
+            ScanResult.Matches to "The key in this QR code is the key of Grace Hopper. Grace Hopper is now marked " +
+                "as verified.",
+            ScanResult.DoesNotMatch to "The key in this QR code does NOT match the key of Grace Hopper. Grace " +
+                "Hopper was not marked as verified. Make sure you scanned the code in Grace Hopper's own profile. " +
+                "If it is theirs, the contact in your list has a different key, for example one of an older " +
+                "profile or of someone else.",
+            ScanResult.OwnId to "This QR code holds your own Tox ID, not the one of Grace Hopper. Nothing was marked.",
+            ScanResult.Checksum to "The Tox ID in this QR code has a wrong checksum: it was not read correctly or it " +
+                "was changed. Nothing was marked. Try scanning it again.",
+            ScanResult.NotToxId to "This QR code does not hold a Tox ID. Nothing was marked.",
+        )) {
+            state = grace.copy(scanResult = result)
+            rule.onNodeWithText(text).performScrollTo().assertIsDisplayed()
+            if (result == ScanResult.DoesNotMatch) {
+                saveScreenshot(rule.activity.window.decorView, "profile-contact-scan-mismatch")
+            }
+            rule.onNodeWithContentDescription("Close the scan result").performClick()
+        }
+        assertEquals(5, scanResultsClosed)
+        assertEquals(0, verifications)
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-night-xxhdpi")
+    fun `the key verification in German, dark`() {
+        show(grace)
+        rule.onNodeWithText("Schlüssel prüfen").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Nicht verifiziert").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Schlüssel des Kontakts").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Dein Schlüssel").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Als verifiziert markieren…").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("QR-Code des Kontakts scannen").performScrollTo().assertIsDisplayed()
+        rule.onAllNodes(hasText("sicher", substring = true, ignoreCase = true)).assertCountEquals(0)
+        saveScreenshot(rule.activity.window.decorView, "profile-contact-verification-de-dark")
+    }
+
     // --- Push URL (waking the contact) ---
 
     private val offline = grace.copy(connection = ConnectionStatus.None)
@@ -239,7 +394,7 @@ class ContactProfileScreenTest {
             rule.onNodeWithText("Wake-up address").performScrollTo().assertIsDisplayed()
             rule.onNodeWithText(
                 "Grace Hopper sent a push address so that you can wake up their device when they are offline:",
-            ).assertIsDisplayed()
+            ).performScrollTo().assertIsDisplayed()
             rule.onNodeWithText(url).performScrollTo().assertIsDisplayed()
             rule.onNodeWithText(
                 "If you agree, Toxi calls this address when you write to or call Grace Hopper while Grace Hopper " +
@@ -384,6 +539,12 @@ class ContactProfileScreenTest {
             onDecline = { declined += it },
             onRemove = { removed += it },
             onAskAgain = { askedAgain += it },
+        ),
+        verificationActions = VerificationActions(
+            onConfirm = { verifications++ },
+            onScan = onScan,
+            onRemove = { verificationsRemoved++ },
+            onDismissScanResult = { scanResultsClosed++ },
         ),
     )
 }
