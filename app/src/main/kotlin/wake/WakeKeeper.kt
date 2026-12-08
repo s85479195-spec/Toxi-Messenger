@@ -202,8 +202,8 @@ class WakeKeeper(private val context: Context, private val store: WakeUpStore) {
 }
 
 /**
- * Someone tried to reach the user through a push message, and Toxi could not go online by itself: Android did
- * not let it start in the background, or the profile has a password ([locked]).
+ * A push message woke Toxi (anyone with the address can send one), and Toxi could not go online by itself:
+ * Android did not let it start in the background, or the profile has a password ([locked]).
  */
 fun notifyMissedWakeUp(context: Context, locked: Boolean) = notifyToOpenToxi(
     context,
