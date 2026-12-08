@@ -31,7 +31,9 @@ steht je Gruppe im Profil (`group_pack.c`, `gc_save_pack_group`): Zustand und ge
 Passwort, Peer-Limit, Voice-State, Topic-Lock), Topic, Moderatoren- und Beobachterliste, die Schlüssel (beim
 Gründer auch der geheime Schlüssel der Gruppe, an dem die Gründerrechte hängen), der eigene Name, Status und die
 eigene Rolle sowie bis zu 100 zuletzt bekannte Peers mit Adresse (zum Wiederverbinden privater Gruppen). Nicht
-im Profil: Gruppennummern, Peer-IDs, Nachrichten.
+im Profil: Gruppennummern, Peer-IDs, Nachrichten – und Gruppen, die noch nie synchronisiert haben (Beitritt per
+Chat-ID oder Einladung, auf den die Gruppe noch nicht geantwortet hat): toxcore schreibt nur Gruppen mit geteiltem
+Zustand (`gc_group_is_valid`, Version > 0). Nach einem Neustart sind sie in Toxi `Missing` (Abschnitt 6).
 
 **Entscheidung: Toxi setzt `experimental_groups_persistence = true`** (`SaveOptions.toToxOptions`, gilt damit
 auch für die Profilprüfung `testToxSave`).
@@ -68,7 +70,7 @@ bekommt das Passwort: das Passwort-Event wird zu „hat Passwort ja/nein“.
 | Was | Gilt | Toxi |
 |---|---|---|
 | **Chat-ID** (32 Byte) | dauerhaft; Identität der Gruppe | Primärschlüssel von `group_chats` |
-| Gruppennummer | nur für eine toxcore-Instanz; beim Laden neu vergeben, kann nach Neustart oder Netzwechsel (`switchNetwork` baut eine neue Instanz) anders sein | nie gespeichert. Aufrufe nennen die Chat-ID; `ToxWrapper` sucht die Nummer bei jedem Aufruf über `groupList` + `groupGetChatId` (die Bindings haben kein `tox_group_by_id`). Ein Event nennt eine Nummer; `GroupManager` fragt toxcore beim Event nach der Chat-ID |
+| Gruppennummer | nur für eine toxcore-Instanz; beim Laden neu vergeben, kann nach Neustart oder Netzwechsel (`switchNetwork` baut eine neue Instanz) anders sein; toxcore vergibt frei gewordene Nummern neu | nie gespeichert. Aufrufe nennen die Chat-ID; `ToxWrapper` sucht die Nummer bei jedem Aufruf über `groupList` + `groupGetChatId` (die Bindings haben kein `tox_group_by_id`). `groupList` enthält nur Gruppen mit geteiltem Zustand, darum merkt sich `ToxWrapper` zusätzlich die Nummern, die seine Instanz bei Anlegen, Beitritt und Annahme vergeben hat, und prüft sie vor Gebrauch über die Chat-ID. Ein Event nennt eine Nummer; `GroupManager` fragt toxcore beim Event nach der Chat-ID |
 | **Gruppenschlüssel eines Peers** (32 Byte) | dauerhaft, bis der Peer die Gruppe ausdrücklich verlässt; **nicht** sein Tox-Schlüssel | Identität in `group_peers` |
 | Peer-ID | nur für eine Instanz; toxcore vergibt die kleinste freie Zahl und **vergibt sie neu**, sobald ein Peer geht (`get_new_peer_id`) | nur im Speicher: je Gruppe Peer-ID → Schlüssel, gefüllt beim Beitritt, gelöscht beim Austritt, geleert bei jeder neuen Instanz. Vor einer Privatnachricht prüft `ToxWrapper`, dass die Peer-ID noch zu diesem Schlüssel gehört |
 | eigener Gruppenschlüssel | dauerhaft je Gruppe, bis zum Verlassen | `group_chats.self_public_key` (der eigene Peer steht nicht in `group_peers`) |
@@ -76,6 +78,10 @@ bekommt das Passwort: das Passwort-Event wird zu „hat Passwort ja/nein“.
 - Ob ein Peer ein Freund ist, verrät NGC nicht (Gruppenschlüssel ≠ Tox-Schlüssel). Toxi rät nicht.
 - Wer ein Topic gesetzt hat, speichert Toxi nicht: toxcore meldet 0, wenn der Setzer unbekannt ist, und 0 ist auch
   die übliche eigene Peer-ID.
+- Die Einladungsdaten reicht Toxi unverändert an toxcore zurück. Gelesen wird nur ihr Anfang, die Chat-ID (so
+  beginnt das Einladungspaket des Protokolls, `gc_invite_friend`): `tox_group_invite_accept` legte für eine
+  Gruppe, die toxcore schon hat, eine zweite mit derselben Chat-ID an (`gc_accept_invite` prüft das nicht). Toxi
+  gibt in dem Fall die vorhandene Gruppe zurück.
 - toxcore hat **keine Funktion, die die Peers einer Gruppe aufzählt**. Die Liste entsteht aus den Events
   (`peer_join`, `peer_exit`); nach einem Neustart sind alle Peers „nicht da“, bis toxcore sie wieder meldet. Nach
   `group_new` meldet toxcore für den Gründer kein Event für sich selbst.
@@ -126,7 +132,10 @@ dem Anlegen niemand ändern (keine Funktion in `tox.h`).
   iteriert, und gibt sie über `ToxEventListener.groupListHandler` weiter. `GroupManager` gleicht per Chat-ID ab:
   vorhandene Zeilen bekommen den Zustand von toxcore und `Member`, unbekannte werden angelegt (etwa aus einem
   importierten Profil), Zeilen mit `Member`, die toxcore nicht hat, werden `Missing`. Alle Peers gelten als nicht
-  da; Verbindung `Connecting` bzw. `Disconnected` nach `tox_group_is_connected`.
+  da; Verbindung `Connecting` bzw. `Disconnected` nach `tox_group_is_connected` (ein gespeicherter Grund wie
+  „entfernt“ bleibt bei `Disconnected`). Hat toxcore eine Gruppe, deren Zeile `Left` ist, verlässt Toxi sie erneut:
+  Das Profil wurde geschrieben, bevor toxcore die Gruppe entfernt hatte (toxcore löscht eine verlassene Gruppe erst
+  in der nächsten Iteration, und ein Profil vom Moment davor enthält sie noch). Die Entscheidung des Nutzers gilt.
 - **Events:**
 
 | Event | Wirkung |
@@ -143,11 +152,21 @@ dem Anlegen niemand ändern (keine Funktion in `tox.h`).
 
 - Events kommen gesammelt nach `tox_iterate` (die Bindings verteilen sie danach), in Reihenfolge. Deshalb gilt für
   Peers zuerst die Zuordnung im Speicher, erst dann eine Abfrage bei toxcore.
-- **Speichern des Profils:** nach jeder eigenen Gruppenaktion, 2 s nach `self_join`/`peer_join` (zusammengefasst,
-  damit die gespeicherten Adressen der Peers aktuell sind) und beim Beenden.
+- **Reihenfolge:** Die Handler fragen toxcore, solange das Event aktuell ist (auf dem Thread, der toxcore
+  iteriert), und reihen nur das Schreiben in die Datenbank ein. Aktionen tun dasselbe unter derselben Sperre. Eine
+  Koroutine schreibt die Warteschlange der Reihe nach; die Datenbank sieht Events und Aktionen so in der Reihenfolge,
+  in der toxcore sie sah. Aktionen warten, bis ihr Schreiben erledigt ist.
+- **Speichern des Profils:** nach jeder eigenen Gruppenaktion (Anlegen, Beitreten, Annehmen, Verlassen, Topic,
+  eigener Name), 2 s nach einem `self_join`/`peer_join` (was in diesen 2 s folgt, fasst dasselbe Speichern
+  zusammen; damit sind die gespeicherten Adressen der Peers aktuell) und beim Beenden.
 - **Lücken der Bindings:** `tox_group_by_id` fehlt (Ersatz: Aufzählung, s. o.), `tox_group_reconnect` fehlt (in
   `tox.h` veraltet; `tox_group_join` mit der Chat-ID einer vorhandenen Gruppe verbindet laut `tox.h` neu). Die
   Aufzählung selbst gibt es (`groupList`).
+- **Eigenheiten von toxcore 0.2.25, abgefangen in `ToxWrapper`:** `tox_group_join` für eine vorhandene Gruppe
+  verbindet neu, gibt aber 0 statt ihrer Nummer zurück (`gc_group_join`) – Toxi nimmt die gesuchte Nummer.
+  `tox_group_leave` meldet `FAIL_SEND`, wenn die Abschiedsnachricht nicht rausging, hat die Gruppe aber verlassen
+  (`tox.h`) – zählt als verlassen. Eine Chat-ID, die kein gültiger Schlüssel ist, lehnt `tox_group_join` mit
+  `INIT` ab (`expand_chat_id`); das wird `GroupFailure.Failed`.
 
 ## 7. Was NGC nicht kann – die Oberfläche tut nicht so
 
@@ -176,7 +195,9 @@ dem Anlegen niemand ändern (keine Funktion in `tox.h`).
   `acceptInvite`, `declineInvite`, `leave`, `delete`; Fehler als `GroupFailure` (zu lang, leer, getrennt, keine
   Berechtigung, Freund nicht da …). Grenzen aus `tox.h`: Gruppenname 48 Byte, eigener Name 128, Passwort 32,
   Abschiedstext 128. Einladungen stehen in `group_invites`. Für `Missing`: öffentliche Gruppe → erneut beitreten,
-  private → neue Einladung nötig.
+  private → neue Einladung nötig. `ChatId.parse` prüft nur die Form (64 Hex-Ziffern); ob die Chat-ID ein gültiger
+  Schlüssel ist, weiß erst toxcore. Ein Passwort beim Anlegen braucht `tox_group_set_password` nach dem Anlegen;
+  der Aufruf fehlt in `ToxGroups` noch.
 - **D3 (Gruppenchat):** `messages`, `sendMessage`, `sendPrivateMessage`, `peers`, `setTopic`, `setSelfName`;
   `@`-Erwähnungen nur lokal (Text gegen den eigenen Gruppennamen). Ungelesen, Stumm und Entwurf brauchen neue
   Spalten (Migration 7 → 8); D1 legt sie nicht auf Vorrat an.
