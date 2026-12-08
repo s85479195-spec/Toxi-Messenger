@@ -93,5 +93,22 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
     }
 }
 
-val ALL_MIGRATIONS =
-    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+// Per group: muted (no notifications) and the newest message the user has seen, for the unread count. Only new
+// columns of group_chats. Messages that came before this version count as unread: nobody has seen them, D1 had no
+// screen for groups.
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE group_chats ADD COLUMN muted INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE group_chats ADD COLUMN last_read_id INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(
+    MIGRATION_1_2,
+    MIGRATION_2_3,
+    MIGRATION_3_4,
+    MIGRATION_4_5,
+    MIGRATION_5_6,
+    MIGRATION_6_7,
+    MIGRATION_7_8,
+)

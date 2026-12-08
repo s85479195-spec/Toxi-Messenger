@@ -219,6 +219,46 @@ class GroupDaoTest {
     }
 
     @Test
+    fun `received messages after the last one seen are unread, the newest of each group is at hand`() {
+        groups.put(GroupChat(A))
+        groups.put(GroupChat(B))
+        groups.put(GroupChat(C))
+        messages.add(message(A, "eins"))
+        messages.add(message(A, "zwei"))
+        // Our own messages are never unread.
+        messages.add(message(A, "meine").copy(sender = Sender.Sent, peerPublicKey = null))
+        messages.add(message(B, "drei"))
+
+        fun unread() = runBlocking { messages.getUnread().first() }.associate { it.chatId to it.unread }
+        fun latest() = runBlocking { messages.getLatest().first() }.associate { it.chatId to it.message }
+        assertEquals(mapOf(A to 2, B to 1), unread())
+        assertEquals(mapOf(A to "meine", B to "drei"), latest())
+
+        groups.markRead(A)
+        assertEquals(mapOf(B to 1), unread())
+        messages.add(message(A, "vier"))
+        assertEquals(mapOf(A to 1, B to 1), unread())
+        assertEquals("vier", latest()[A])
+
+        // Reading never goes back, also when the newest messages are deleted.
+        groups.markRead(A)
+        val read = groups.find(A)!!.lastReadId
+        messages.deleteAll(A)
+        groups.markRead(A)
+        assertEquals(read, groups.find(A)!!.lastReadId)
+        assertEquals(mapOf(B to 1), unread())
+
+        // Putting the group again (as the group manager does on every sync) keeps both.
+        groups.setMuted(B, true)
+        groups.put(GroupChat(B, name = "Neu"))
+        assertEquals(true to "Neu", groups.find(B)!!.let { it.muted to it.name })
+        groups.setMuted(B, false)
+        assertEquals(false, groups.find(B)!!.muted)
+        groups.put(GroupChat(A, name = "Auch neu"))
+        assertEquals(read, groups.find(A)!!.lastReadId)
+    }
+
+    @Test
     fun `the same invite from the same friend is kept once, with its data unchanged`() {
         val data = ByteArray(80) { it.toByte() }
         assertEquals(true, invites.add(GroupInvite(PEER, data, "Gruppe", 1)))
