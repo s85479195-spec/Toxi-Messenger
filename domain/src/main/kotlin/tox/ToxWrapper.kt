@@ -164,7 +164,7 @@ class ToxWrapper(
         tox.friendAddNorequest(ToxPublicKey(pk.bytes()))
         updateContactMapping()
     } catch (e: ToxFriendAddException) {
-        Log.e(TAG, "Exception while accepting friend request $pk: $e")
+        Log.e(TAG, "Exception while accepting friend request ${pk.fingerprint()}: ${e.code}")
     }
 
     fun startFileTransfer(pk: PublicKey, fileNumber: Int) = try {

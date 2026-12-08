@@ -90,7 +90,8 @@ class FileTransferManager @Inject constructor(
         File(context.filesDir, "ft").mkdir()
         File(context.filesDir, "avatar").mkdir()
         resolver.persistedUriPermissions.toList().kForEach {
-            Log.w(TAG, "Clearing leftover permission for ${it.uri}")
+            // A document URI can carry the file's name and folder: not logged.
+            Log.w(TAG, "Clearing a leftover permission")
             releaseFilePermission(it.uri)
         }
     }
@@ -136,7 +137,7 @@ class FileTransferManager @Inject constructor(
                     reject(ft)
                     return -1
                 } else if (ft.fileSize > MAX_AVATAR_SIZE) {
-                    Log.e(TAG, "Got trash avatar with size ${ft.fileSize} from ${ft.publicKey}")
+                    Log.e(TAG, "Got trash avatar with size ${ft.fileSize} from ${PublicKey(ft.publicKey).fingerprint()}")
                     contactRepository.setAvatarUri(ft.publicKey, "")
                     tox.stopFileTransfer(PublicKey(ft.publicKey), ft.fileNumber)
                     return -1
@@ -170,7 +171,8 @@ class FileTransferManager @Inject constructor(
             }
             FileKind.Avatar.ordinal -> wipAvatar(ft.fileName)
             else -> {
-                Log.e(TAG, "Got unknown file kind when accepting ft: $ft")
+                // Not the whole transfer: it holds the contact's key, the file's name and where it goes.
+                Log.e(TAG, "Got unknown file kind ${ft.fileKind} when accepting a file transfer")
                 return
             }
         }
@@ -226,7 +228,7 @@ class FileTransferManager @Inject constructor(
         }
 
         if (ft.fileKind != FileKind.Data.ordinal && ft.fileKind != FileKind.Avatar.ordinal) {
-            Log.e(TAG, "Got unknown file kind when adding data to ft: $ft")
+            Log.e(TAG, "Got unknown file kind ${ft.fileKind} when adding data to a file transfer")
             return
         }
 
@@ -388,12 +390,12 @@ class FileTransferManager @Inject constructor(
             return
         }
 
-        Log.i(TAG, "Releasing read permission for $uri")
+        Log.i(TAG, "Releasing a read permission")
         try {
             resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (e: SecurityException) {
             // Nothing was held for it: a file the app owns, or a permission that could not be taken.
-            Log.w(TAG, "No permission to release: $e")
+            Log.w(TAG, "No permission to release (${e.javaClass.simpleName})")
         }
     }
 

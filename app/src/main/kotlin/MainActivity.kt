@@ -239,9 +239,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleToxLinkIntent(intent: Intent) {
         val data = intent.dataString ?: ""
-        Log.i(TAG, "Got uri with data: $data")
+        // The link holds a Tox ID: never logged, only whether it was usable.
+        Log.i(TAG, "Got a tox: link")
         if (!data.startsWith(SCHEME) || data.length != SCHEME.length + TOX_ID_LENGTH) {
-            Log.e(TAG, "Got malformed uri: $data")
+            Log.e(TAG, "Got a malformed tox: link (${data.length} characters)")
             return
         }
 
@@ -263,7 +264,8 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        Log.i(TAG, "Got text share: $data")
+        // What was shared is the user's text: its length only.
+        Log.i(TAG, "Got a text share (${data.length} characters)")
         val navController =
             supportFragmentManager.findFragmentById(R.id.nav_host_fragment)?.findNavController() ?: return
         navController.navigate(R.id.contactListFragment, bundleOf(ARG_SHARE to data))
