@@ -41,6 +41,7 @@ import androidx.paging.LoadStates
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import im.toxi.app.ui.DrainMainLooper
 import im.toxi.app.ui.design.Presence
 import im.toxi.app.ui.saveScreenshot
 import im.toxi.app.ui.theme.ToxiTheme
@@ -57,6 +58,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -71,8 +73,10 @@ private const val DAY = 24 * HOUR
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
 class ChatScreenTest {
-    @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(DrainMainLooper()).around(rule)
 
     private val now = System.currentTimeMillis()
     private var nextId = 1L
@@ -118,7 +122,12 @@ class ChatScreenTest {
         history.value = if (items == null) {
             PagingData.empty(LoadStates(LoadState.Loading, LoadState.Loading, LoadState.Loading))
         } else {
-            PagingData.from(items.messages.asReversed())
+            // A copy: the list a test goes on to add to is not the one shown. With its load states: a static
+            // list keeps those of the history before it otherwise.
+            PagingData.from(
+                items.messages.asReversed().toList(),
+                LoadStates(LoadState.NotLoading(false), LoadState.NotLoading(true), LoadState.NotLoading(true)),
+            )
         }
         return ChatState(
             name = "Ada Lovelace",

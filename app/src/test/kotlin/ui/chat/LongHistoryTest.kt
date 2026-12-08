@@ -23,6 +23,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.app.db.HISTORY_STEP_MS
 import im.toxi.app.db.fillHistory
+import im.toxi.app.ui.DrainMainLooper
 import im.toxi.app.ui.TestGraph
 import im.toxi.app.ui.design.Presence
 import im.toxi.app.ui.saveScreenshot
@@ -42,6 +43,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -62,8 +64,10 @@ private const val TIMEOUT_MS = 20_000L
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
 class LongHistoryTest {
-    @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(DrainMainLooper()).around(rule)
 
     private val now = System.currentTimeMillis()
     private val newest = now - 60_000
