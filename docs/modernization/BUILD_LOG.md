@@ -1985,6 +1985,17 @@ MD5 per `framemd5`: m4a 5, faststart 10, fragmented 19, mov 10, 3gp 10), und `ff
 ohne Fehler bis zum Ende. Titel, Interpret, Kommentar, Ort, Gerät und Datum fehlen danach; die Timecode-Spur der
 MOV ist weg (1 Datenspur vorher, 0 nachher).
 
+| Schritt (Stand dieses Abschnitts) | Ergebnis |
+|---|---|
+| `./gradlew build assembleDebugAndroidTest` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | **gebaut + getestet**: BUILD SUCCESSFUL (17 min 51 s); 865 Unit-Tests (app 630, core 89, domain 146), 0 übersprungen, 0 fehlgeschlagen. Neu: 19 (domain 18, app 1). Die app-Tests liefen in diesem Lauf; die domain-Tests (alle 146, mit nativen Tests) liefen unmittelbar davor auf demselben Stand und waren deshalb „up to date“; core kam aus dem Build-Cache (in §27 unverändert) |
+| Prüfung mit FFmpeg 6.1.1 | 5/5 Dateien: ffprobe ohne Warnung, alle Pakete gleich, Kopie dekodiert bis zum Ende (Bericht in `evidence/t6/`) |
+| Instrumentierte Tests | **nur gebaut** (Test-APK 1 180 913 Bytes), nicht ausgeführt (kein Emulator); keine neuen, keine neue Dagger-Bindung |
+| Lint | app 0 Fehler, 12 Warnungen, domain 1 Warnung, core und tox4j keine – keine davon in einer Datei von §27 |
+| ktlint | sauber |
+| `reuse lint` | konform (1056 Dateien mit Urheber- und Lizenzangabe) |
+| Release-APK (unsigniert) | 16 570 652 Bytes (8 048 mehr als auf `main`) |
+| Neue Abhängigkeiten | keine; FFmpeg nur auf der Baumaschine, um die Testdateien zu erzeugen und die Kopien zu prüfen |
+
 **Nicht verifiziert:**
 - **Kein Gerät, kein Emulator, keine echte Kamera-Datei.** Keine Datei von iPhone, Samsung, Pixel, GoPro oder DJI
   wurde bereinigt; deren Kästen (`mebx`-Spuren, `keys`, `smta`, `SEFT`, GoPro-`udta`) sind nach öffentlichen
