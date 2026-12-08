@@ -46,10 +46,12 @@ const val PROFILE_KEY_LOST_TITLE_TAG = "profile-key-lost-title"
  * Shown instead of the chats when the profile has no password and this device's keystore cannot open
  * it. It says that this is not about a password, that nothing was changed, and how to get back to the
  * identity: from an export, after setting this profile aside. Setting aside renames, it deletes nothing,
- * and takes a second confirmation.
+ * and takes a second confirmation. If the key file cannot be read, Toxi cannot tell whether the profile
+ * file is the device's or has a password: then it says so and offers the password too.
  *
  * @param problem why the profile does not open; null if that is not known (it is shown as a code).
  * @param setAsideFailed the user chose to set the profile aside and that failed.
+ * @param onEnterPassword asks for the password instead; offered only when the key file cannot be read.
  */
 @Composable
 fun ProfileKeyLostScreen(
@@ -58,6 +60,7 @@ fun ProfileKeyLostScreen(
     onRetry: () -> Unit,
     onSetAside: () -> Unit,
     onQuit: () -> Unit,
+    onEnterPassword: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var confirmSetAside by rememberSaveable { mutableStateOf(false) }
@@ -100,6 +103,13 @@ fun ProfileKeyLostScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 PrimaryButton(stringResource(R.string.profile_key_lost_retry), onRetry, Modifier.fillMaxWidth())
+                if (problem == DeviceKeyProblem.KeyFileUnreadable) {
+                    SecondaryButton(
+                        stringResource(R.string.profile_key_lost_enter_password),
+                        onEnterPassword,
+                        Modifier.fillMaxWidth(),
+                    )
+                }
                 SecondaryButton(
                     stringResource(R.string.profile_key_lost_set_aside),
                     { confirmSetAside = true },
@@ -128,8 +138,10 @@ fun ProfileKeyLostScreen(
 private fun bodyFor(problem: DeviceKeyProblem?): Int = when (problem) {
     DeviceKeyProblem.KeystoreError, DeviceKeyProblem.KeyDerivationFailed -> R.string.profile_key_error_body
     DeviceKeyProblem.ProfileRejected -> R.string.profile_damaged_body
-    DeviceKeyProblem.KeyFileUnreadable, DeviceKeyProblem.WrappingKeyMissing, DeviceKeyProblem.WrappingKeyInvalid,
-    DeviceKeyProblem.KeyRejected, null,
+
+    // A file whose record is unreadable may have a password: nothing here says it has none.
+    DeviceKeyProblem.KeyFileUnreadable -> R.string.profile_key_file_unreadable_body
+    DeviceKeyProblem.WrappingKeyMissing, DeviceKeyProblem.WrappingKeyInvalid, DeviceKeyProblem.KeyRejected, null,
     -> R.string.profile_key_lost_body
 }
 

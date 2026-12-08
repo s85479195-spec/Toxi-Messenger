@@ -140,6 +140,7 @@ class ContactListFragment : Fragment() {
                     onRetry = { load() },
                     onSetAside = ::setAside,
                     onQuit = { activity?.finishAffinity() },
+                    onEnterPassword = { start = Start.Locked() },
                 )
 
                 Start.Running -> {

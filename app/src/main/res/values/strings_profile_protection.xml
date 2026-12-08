@@ -26,6 +26,8 @@
     <string name="profile_key_lost_title">This profile cannot be opened on this device</string>
     <string name="profile_key_lost_body">Your Tox profile has no password, so Toxi encrypts it with a key that only this device\'s keystore holds. That key is no longer available or no longer fits: the keystore was reset, or the app\'s data came from another device. Without it the profile cannot be opened. This is not about a password: your profile has none.</string>
     <string name="profile_key_error_body">Your Tox profile has no password, so Toxi encrypts it with a key that only this device\'s keystore holds. This time the keystore did not hand out the key: it reported an error, or the device lacked memory. This is not about a password: your profile has none.</string>
+    <string name="profile_key_file_unreadable_body">Toxi cannot read the key file of your Tox profile. A profile without a password is encrypted with a key that only this device\'s keystore holds, and that key is kept wrapped in this file: without the file, such a profile cannot be opened. If you set a password for this profile, enter it instead.</string>
+    <string name="profile_key_lost_enter_password">Enter password</string>
     <string name="profile_damaged_body">Your Tox profile has no password, so Toxi encrypts it with a key that only this device\'s keystore holds. The key is there, but the profile file does not decrypt with it: the file is damaged. This is not about a password: your profile has none.</string>
     <!-- A notification, when Toxi was to start in the background (at boot or for a wake-up) and the profile could not be opened. -->
     <string name="profile_key_lost_notification">Your Tox profile cannot be opened on this device. Open Toxi to see why.</string>

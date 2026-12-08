@@ -178,6 +178,18 @@ class ProfileStoreTest {
     }
 
     @Test
+    fun `a profile with a password opens with it when a record left over from before is unreadable`() {
+        startAndWrite(store())
+        val store = store()
+        store.passwordKey("new password").use { store.write(pk, plain, it) }
+        recordFile.writeBytes(ByteArray(0))
+        // Toxi cannot tell whose the file is: the screen for this offers the password too.
+        assertEquals(OpenedProfile.DeviceKeyUnavailable(DeviceKeyProblem.KeyFileUnreadable), store().open(pk, null))
+        assertEquals(OpenedProfile.WrongPassword, store().open(pk, "wrong"))
+        assertContentEquals(plain, reopen("new password").first)
+    }
+
+    @Test
     fun `removing the password goes back to the device, never to plain text`() {
         val store = store()
         store.passwordKey(passphrase).use { store.write(pk, plain, it) }

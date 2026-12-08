@@ -40,6 +40,7 @@ class ProfileKeyLostScreenTest {
                     onRetry = { calls += "retry" },
                     onSetAside = { calls += "set aside" },
                     onQuit = { calls += "quit" },
+                    onEnterPassword = { calls += "password" },
                 )
             }
         }
@@ -60,6 +61,7 @@ class ProfileKeyLostScreenTest {
         rule.onNodeWithText("Details for a bug report: WrappingKeyMissing").assertExists()
         // Nothing asks for a password here.
         rule.onNodeWithText("Password").assertDoesNotExist()
+        rule.onNodeWithText("Enter password").assertDoesNotExist()
         rule.onNodeWithText("could not be set aside", substring = true).assertDoesNotExist()
         saveScreenshot(rule.activity.window.decorView, "profile-key-lost")
 
@@ -105,6 +107,19 @@ class ProfileKeyLostScreenTest {
         rule.onNodeWithText("This time the keystore did not hand out the key", substring = true).assertExists()
         rule.onNodeWithText("no longer available", substring = true).assertDoesNotExist()
         rule.onNodeWithText("Details for a bug report: KeystoreError").assertExists()
+    }
+
+    @Test
+    fun `an unreadable key file does not say the profile has no password, and offers the password`() {
+        show(DeviceKeyProblem.KeyFileUnreadable)
+        rule.onNodeWithText("Toxi cannot read the key file of your Tox profile", substring = true).assertExists()
+        rule.onNodeWithText("If you set a password for this profile, enter it instead.", substring = true)
+            .assertExists()
+        rule.onNodeWithText("your profile has none", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Details for a bug report: KeyFileUnreadable").assertExists()
+
+        rule.onNodeWithText("Enter password").performScrollTo().assertHasClickAction().performClick()
+        assertEquals(listOf("password"), calls)
     }
 
     @Test
