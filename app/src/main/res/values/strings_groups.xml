@@ -210,8 +210,6 @@
     <string name="group_member_you">%1$s (you)</string>
     <string name="group_member_here">here</string>
     <string name="group_member_away">not here</string>
-    <!-- %1$s is the member's name. -->
-    <string name="group_write_privately">Write privately to %1$s</string>
     <string name="group_members_note">Toxi lists the members it has seen since the app started. Tap a member for what you can do. Roles can be given and members removed only while they are here, and only as far as your role allows.</string>
     <string name="group_member_ignored">ignored</string>
     <string name="group_member_write_privately">Write privately</string>

@@ -178,7 +178,6 @@
     <string name="group_member_you">%1$s (du)</string>
     <string name="group_member_here">da</string>
     <string name="group_member_away">nicht da</string>
-    <string name="group_write_privately">%1$s privat schreiben</string>
     <string name="group_members_note">Toxi zeigt die Mitglieder, die es gesehen hat, seit die App läuft. Tippe auf ein Mitglied, um zu sehen, was du tun kannst. Rollen vergeben und Mitglieder entfernen geht nur, solange sie da sind, und nur so weit deine Rolle es erlaubt.</string>
     <string name="group_member_ignored">ignoriert</string>
     <string name="group_member_write_privately">Privat schreiben</string>
