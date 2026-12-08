@@ -121,9 +121,11 @@ class SettingsScreenTest {
         // The formats that are cleaned, what stays, and what is asked about.
         for (said in listOf(
             "Pictures (JPEG, PNG, WebP, GIF)",
+            "Videos and audio (MP4, MOV, M4A, 3GP)",
+            "Toxi asks before sending a video with subtitles",
             "Documents (Word, Excel, PowerPoint, OpenDocument)",
             "Names on comments and tracked changes stay",
-            "Videos, PDF, HEIC and all other files cannot be cleaned: Toxi asks",
+            "MKV, WebM, PDF, HEIC, AVIF and all other files cannot be cleaned: Toxi asks",
             "Only the contact you send the file to sees the name",
             "When off, Toxi does not send this.",
         )) {
