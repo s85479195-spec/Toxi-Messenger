@@ -612,11 +612,17 @@ class GroupManagerTest {
     @Test
     fun `the profile is written once, a while after peers joined`() {
         val group = create()
+        val joined = System.nanoTime()
         repeat(3) { peerJoins(group, peerState(it + 1)) }
         settle()
         assertEquals(0, tox.saves.get())
 
-        Thread.sleep(GROUP_SAVE_DELAY_MS + 500)
+        val deadline = joined + (GROUP_SAVE_DELAY_MS + 10_000) * 1_000_000
+        while (tox.saves.get() == 0 && System.nanoTime() < deadline) Thread.sleep(50)
+        assertEquals(1, tox.saves.get())
+        assertTrue(System.nanoTime() - joined >= GROUP_SAVE_DELAY_MS * 1_000_000)
+        // The joins that came while the save was pending did not add one.
+        Thread.sleep(500)
         assertEquals(1, tox.saves.get())
     }
 }
