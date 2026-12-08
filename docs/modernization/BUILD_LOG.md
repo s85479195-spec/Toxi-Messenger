@@ -1555,3 +1555,22 @@ dunkel, beide mit Passwort-Absatz), `reachability-no-distributor.jpg` (ohne Vert
 - „Beenden“ im Weckmodus beendet Toxi bis zur nächsten Push-Nachricht, die es wieder startet (der Dialog sagt das).
 - Tox speichert nichts für Kontakte, die offline sind: Eine Nachricht, vor der ein Kontakt Toxi weckt, kommt nur an,
   wenn sein Client sie sendet, sobald Toxi online ist. Ob TRIfA das tut, ist nicht geprüft.
+
+### Nachtrag zu §23: geprüfter Stand auf `main` nach dem Zusammenführen
+
+Zusammengeführt mit `git merge --no-ff ui/t5b` (Merge `49c3db04`, dazu `5a0c83ab`: KDoc der Benachrichtigung sagt
+nicht mehr, ein Kontakt habe geweckt, denn jeder mit der Adresse kann das). Danach auf `main`, KSP-Caches gelöscht:
+`./gradlew --max-workers=2 build assembleDebugAndroidTest --no-build-cache --rerun-tasks` → **BUILD SUCCESSFUL in
+15m 27s**, 523 Tasks ausgeführt.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Unit-Tests | **761/761** grün (app 585, core 80, domain 96), 0 übersprungen |
+| Lint (`lint-results-debug.xml`) | 0 Fehler, 13 Warnungen (wie vorher) |
+| ktlint | sauber |
+| `reuse lint` | konform (REUSE 3.3) |
+| Release-APK (unsigniert) | 16 549 956 Bytes |
+| Test-APK (`assembleDebugAndroidTest`) | 1 180 097 Bytes, kompiliert; nicht ausgeführt (kein Emulator) |
+
+Nicht geprüft bleibt, was §23 aufzählt: echte Verteiler-App, Start aus dem Hintergrund auf Android 12+, Schlüssel des
+Connectors, Auswahl der Verteiler-App, Zusammenspiel mit TRIfA.
