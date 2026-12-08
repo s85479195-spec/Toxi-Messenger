@@ -12,6 +12,7 @@ import im.tox.tox4j.core.exceptions.ToxFriendSendMessageException
 import im.toxi.app.settings.Settings
 import im.toxi.app.tox.EventListenerCallbacks
 import im.toxi.app.tox.ToxStarter
+import im.toxi.app.ui.chat.ChatViewModel
 import im.toxi.app.ui.group.GroupNotifier
 import im.toxi.app.vpn.FakeVpnGuard
 import im.toxi.app.vpn.VpnEnforcer
@@ -257,6 +258,22 @@ class TestGraph {
         vpnPolicy,
         groupManager,
         groupNotifier,
+    )
+
+    /** The view model of a chat over this graph; the test sets the chat and closes its scope with [close]. */
+    fun chatViewModel() = ChatViewModel(
+        callManager,
+        chatManager,
+        exportManager,
+        contactManager,
+        fileTransferManager,
+        notificationHelper,
+        context.contentResolver,
+        context,
+        scope,
+        settings,
+        metadataScrubber,
+        friendWaker,
     )
 
     /**

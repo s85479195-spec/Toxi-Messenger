@@ -5,6 +5,7 @@
 
 package im.toxi.core.repository
 
+import androidx.paging.PagingSource
 import im.toxi.core.db.MessageDao
 import im.toxi.core.vo.ContactUnread
 import im.toxi.core.vo.Message
@@ -26,6 +27,11 @@ class MessageRepository @Inject internal constructor(
     }
 
     fun get(conversation: String): Flow<List<Message>> = messageDao.load(conversation)
+
+    /** The conversation newest first, page by page; a new source after every change to the messages. */
+    fun pages(conversation: String): PagingSource<Int, Message> = messageDao.pages(conversation)
+
+    fun find(id: Long): Message? = messageDao.find(id)
 
     /** The user's own text messages that the friend's client has not confirmed, oldest first. */
     fun getUndelivered(conversation: String): List<Message> = messageDao.loadUndelivered(conversation)

@@ -1,0 +1,201 @@
+// SPDX-FileCopyrightText: 2026 Toxi contributors
+//
+// SPDX-License-Identifier: GPL-3.0-only
+
+package im.toxi.app.ui.chat
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.viewModelScope
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import im.toxi.app.db.HISTORY_STEP_MS
+import im.toxi.app.db.fillHistory
+import im.toxi.app.ui.TestGraph
+import im.toxi.app.ui.design.Presence
+import im.toxi.app.ui.saveScreenshot
+import im.toxi.app.ui.theme.ToxiTheme
+import im.toxi.core.vo.Contact
+import im.toxi.core.vo.Message
+import im.toxi.core.vo.MessageType
+import im.toxi.core.vo.PublicKey
+import im.toxi.core.vo.Sender
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private const val PK = "76518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
+private const val COUNT = 30_000
+
+/** The most messages the view model keeps loaded (its paging configuration). */
+private const val MAX_LOADED = 400
+private const val TIMEOUT_MS = 20_000L
+
+/**
+ * A history of 30 000 messages in Room, read page by page by the real view model and shown by the chat
+ * screen: it opens at the newest message with a few pages read, reaches the oldest one, jumps back, and
+ * keeps the place of someone reading when a message arrives or the list comes back.
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xxhdpi")
+class LongHistoryTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private val now = System.currentTimeMillis()
+    private val newest = now - 60_000
+    private lateinit var graph: TestGraph
+    private lateinit var vm: ChatViewModel
+    private val listState = LazyListState()
+    private var showing by mutableStateOf(true)
+    private lateinit var history: LazyPagingItems<Message>
+
+    @Before
+    fun setUp() {
+        graph = TestGraph()
+        graph.db.contactDao().save(Contact(PK, name = "Ada Lovelace"))
+        graph.db.fillHistory(PK, COUNT, newest)
+        vm = graph.chatViewModel()
+        vm.setActiveChat(PublicKey(PK))
+    }
+
+    @After
+    fun tearDown() {
+        // The list stops reading before the database closes.
+        showing = false
+        rule.waitForIdle()
+        graph.close(vm.viewModelScope.coroutineContext.job)
+    }
+
+    private fun show() {
+        rule.setContent {
+            ToxiTheme {
+                if (showing) {
+                    history = vm.history.collectAsLazyPagingItems()
+                    val transfers by vm.transfers.collectAsState()
+                    ChatScreen(
+                        ChatState(
+                            name = "Ada Lovelace",
+                            publicKey = PK,
+                            presence = Presence.Available,
+                            transfers = transfers,
+                            call = CallAvailability.Available,
+                            canAttach = true,
+                        ),
+                        history,
+                        TextFieldState(),
+                        ChatActions(),
+                        listState = listState,
+                        now = { now },
+                    )
+                }
+            }
+        }
+    }
+
+    private fun awaitText(text: String) = rule.waitUntil(TIMEOUT_MS) {
+        rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun loaded() = rule.runOnIdle { history.itemSnapshotList.items.size }
+
+    private fun scrollTo(index: Int) {
+        rule.runOnIdle { runBlocking { listState.scrollToItem(index) } }
+        awaitText("Message ${COUNT - index}")
+        rule.waitForIdle()
+    }
+
+    private fun firstVisibleKey() = rule.runOnIdle { listState.layoutInfo.visibleItemsInfo.first().key }
+
+    @Test
+    fun `thirty thousand messages open at the newest with a few pages read`() {
+        val start = System.nanoTime()
+        show()
+        awaitText("Message $COUNT")
+        // On this machine's JVM, not on a phone: a number for the log, not a promise.
+        println("LongHistoryTest: newest of $COUNT messages shown after ${(System.nanoTime() - start) / 1_000_000} ms")
+
+        rule.onNodeWithText("Message $COUNT").assertIsDisplayed()
+        assertEquals(COUNT, rule.runOnIdle { history.itemCount })
+        assertTrue("${loaded()} messages loaded", loaded() <= MAX_LOADED)
+        assertEquals(0, listState.firstVisibleItemIndex)
+        rule.onNodeWithContentDescription("Jump to the newest message").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the oldest message is reached with its day, and the button jumps back to the newest`() {
+        show()
+        awaitText("Message $COUNT")
+
+        scrollTo(COUNT - 1)
+        rule.onNodeWithText("Message 1").assertIsDisplayed()
+        val oldest = newest - (COUNT - 1) * HISTORY_STEP_MS
+        rule.onNodeWithText(DateFormat.getDateInstance(DateFormat.LONG).format(Date(oldest))).assertIsDisplayed()
+        // The pages on the way were not read, and what was read first has been let go.
+        assertTrue("${loaded()} messages loaded", loaded() <= MAX_LOADED)
+        saveScreenshot(rule.activity.window.decorView, "chat-long-history-oldest")
+
+        rule.onNodeWithContentDescription("Jump to the newest message").performClick()
+        awaitText("Message $COUNT")
+        rule.waitForIdle()
+        rule.onNodeWithText("Message $COUNT").assertIsDisplayed()
+        assertEquals(0, listState.firstVisibleItemIndex)
+    }
+
+    @Test
+    fun `a new message leaves what someone reading in the middle sees where it is`() {
+        show()
+        awaitText("Message $COUNT")
+        scrollTo(COUNT / 2)
+        val reading = firstVisibleKey()
+
+        graph.db.messageDao().save(Message(PK, "Fresh from Ada", Sender.Received, MessageType.Normal, 1, now))
+        rule.waitUntil(TIMEOUT_MS) { history.itemCount == COUNT + 1 }
+        rule.waitForIdle()
+
+        assertEquals(reading, firstVisibleKey())
+        rule.onNodeWithText("Fresh from Ada").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Jump to the newest message").performClick()
+        awaitText("Fresh from Ada")
+    }
+
+    @Test
+    fun `the place in the history outlasts the list`() {
+        show()
+        awaitText("Message $COUNT")
+        scrollTo(5_000)
+        val reading = firstVisibleKey()
+
+        // As when the chat comes back from another screen: the pages kept by the view model are shown at once.
+        showing = false
+        rule.waitForIdle()
+        showing = true
+        rule.waitForIdle()
+
+        assertEquals(reading, firstVisibleKey())
+        rule.onNodeWithText("Message ${COUNT - 5_000}").assertIsDisplayed()
+    }
+}

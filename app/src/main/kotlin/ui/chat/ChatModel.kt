@@ -22,22 +22,17 @@ import java.util.TimeZone
 private const val GROUP_MILLIS = 60_000L
 private const val DAY_MILLIS = 86_400_000L
 
-/** Key of the typing indicator in the list; message ids start at 1 and day keys are negative. */
+/** Most unconfirmed messages in a row that are looked through for the day they belong to. */
+private const val MAX_UNTIMED_RUN = 64
+
+/** Key of the typing indicator in the list; message ids start at 1. */
 const val TYPING_KEY = 0L
 
-/**
- * One row of the conversation. [key] is stable for the life of the row: the
- * database id of a message, and the negated id of the first message of a
- * day for the line above it.
- */
+/** One message of the conversation. [key] is the database id of the message, stable for the life of the row. */
 @Immutable
 sealed interface ChatItem {
     val key: Long
 }
-
-/** The line above the first message of a day. [time] is a moment of that day. */
-@Immutable
-data class DayItem(override val key: Long, val time: Long) : ChatItem
 
 /**
  * A text or action message. [timestamp] is 0 while an outgoing message is
@@ -135,97 +130,119 @@ private fun stateOf(ft: FileTransfer): TransferState = when {
 /** The local day a moment falls on, counted from 1970. */
 internal fun epochDay(time: Long, zone: TimeZone): Long = Math.floorDiv(time + zone.getOffset(time), DAY_MILLIS)
 
+/** What the rows are put together from besides the messages themselves. */
+@Immutable
+data class RowInputs(
+    /** The file transfers of the conversation by id. */
+    val transfers: Map<Int, FileTransfer> = emptyMap(),
+    /** The transfers that send a copy without metadata. */
+    val cleaned: Set<Int> = emptySet(),
+    /** With [contactOnline], decides the state of own messages; see [deliveryOf]. */
+    val awaiting: Set<Long> = emptySet(),
+    val contactOnline: Boolean = false,
+    val now: Long = System.currentTimeMillis(),
+    val zone: TimeZone = TimeZone.getDefault(),
+)
+
+/** A message as the list shows it, with the line of its day above it if it is the first of that day. */
+@Immutable
+data class MessageRow(val item: ChatItem, val dayAbove: Long?)
+
 /**
- * Turns the rows of the database into the rows of the list, oldest first, in
- * the order the database returns them (the order they were written in).
+ * The row of the message at [index] of a conversation of [count] messages
+ * that is read newest first (index 0 is the newest, as in the list, which is
+ * laid out from the bottom). [at] gives the message at an index if it is
+ * loaded, without loading it; null if the message at [index] is not.
  *
- * - A [DayItem] precedes the first message of each day. A message that is
- *   still being sent has no time yet; it stays with the day of the message
- *   before it, or today if it is the first.
+ * - The line of a day goes above the first message of each day. A message
+ *   that is not confirmed has no time yet: it stays with the day of the
+ *   message before it, or today if it is the oldest. Whether a message
+ *   starts a day is decided once the one before it is loaded.
  * - The time line of a message is hidden when the next one is from the same
- *   sender and less than a minute later; a message that is being sent
- *   always shows its state.
+ *   sender, of the same day and less than a minute later; an own message
+ *   that is not confirmed always shows its state.
  * - Text bubbles that share a time line that way are joined in shape.
- * - [cleaned] holds the ids of the transfers that send a copy without metadata.
- * - [awaiting] and [contactOnline] decide the state of own messages, see [deliveryOf].
  */
-fun buildChatItems(
-    messages: List<Message>,
-    transfers: List<FileTransfer>,
-    now: Long = System.currentTimeMillis(),
-    zone: TimeZone = TimeZone.getDefault(),
-    cleaned: Set<Int> = emptySet(),
-    awaiting: Set<Long> = emptySet(),
-    contactOnline: Boolean = false,
-): List<ChatItem> {
-    if (messages.isEmpty()) return emptyList()
-    val byId = HashMap<Int, FileTransfer>(transfers.size * 2)
-    for (ft in transfers) byId[ft.id] = ft
-
-    val items = ArrayList<ChatItem>(messages.size + 8)
-    var lastDay = Long.MIN_VALUE
-    var lastTime = now
-    var joinedAbove = false
-    for (i in messages.indices) {
-        val message = messages[i]
-        val next = messages.getOrNull(i + 1)
-        val time = if (message.timestamp != 0L) message.timestamp else lastTime
-        lastTime = time
-        val day = epochDay(time, zone)
-        if (day != lastDay) {
-            items += DayItem(-message.id, time)
-            lastDay = day
-            joinedAbove = false
-        }
-
-        val outgoing = message.sender == Sender.Sent
-        val unsent = message.timestamp == 0L
-        val closeToNext = next != null &&
-            next.sender == message.sender &&
-            next.timestamp != 0L &&
-            next.timestamp - message.timestamp < GROUP_MILLIS &&
-            epochDay(next.timestamp, zone) == day
-
-        if (message.type == MessageType.FileTransfer) {
-            val ft = byId[message.correlationId]
-            val stored = ft != null && !ft.outgoing && ft.isComplete() && ft.destination.startsWith("file://")
-            items += TransferItem(
-                key = message.id,
-                transferId = message.correlationId,
-                fileName = ft?.fileName ?: message.message,
-                fileSize = ft?.fileSize ?: 0,
-                progress = ft?.progress ?: 0,
-                outgoing = ft?.outgoing ?: outgoing,
-                state = ft?.let(::stateOf) ?: TransferState.Missing,
-                location = ft?.destination.orEmpty(),
-                preview = ft != null && isImageName(ft.fileName) && (ft.isComplete() || ft.outgoing),
-                stored = stored,
-                timestamp = message.timestamp,
-                showMeta = !closeToNext,
-                metadataRemoved = ft != null && ft.outgoing && ft.id in cleaned,
-            )
-            joinedAbove = false
-            continue
-        }
-
-        val action = message.type == MessageType.Action
-        val joinsBelow = closeToNext && !unsent && !action && next?.type == MessageType.Normal
-        items += TextItem(
-            key = message.id,
-            text = message.message,
-            outgoing = outgoing,
-            action = action,
-            timestamp = message.timestamp,
-            showMeta = unsent || !closeToNext,
-            position = when {
-                joinedAbove && joinsBelow -> BubblePosition.Middle
-                joinedAbove -> BubblePosition.Last
-                joinsBelow -> BubblePosition.First
-                else -> BubblePosition.Single
-            },
-            delivery = deliveryOf(message, awaiting, contactOnline),
-        )
-        joinedAbove = joinsBelow
+fun messageRow(index: Int, count: Int, at: (Int) -> Message?, inputs: RowInputs): MessageRow? {
+    val message = at(index) ?: return null
+    val older = if (index + 1 < count) at(index + 1) else null
+    val newer = if (index > 0) at(index - 1) else null
+    val time = effectiveTime(index, count, at, inputs.now)
+    val dayAbove = when {
+        index == count - 1 -> time
+        message.timestamp == 0L || older == null || time == null -> null
+        else -> effectiveTime(index + 1, count, at, inputs.now)
+            ?.takeIf { epochDay(it, inputs.zone) != epochDay(time, inputs.zone) }
+            ?.let { time }
     }
-    return items
+    val closeToNewer = closeTo(message, newer, inputs.zone)
+
+    if (message.type == MessageType.FileTransfer) {
+        return MessageRow(transferItem(message, inputs, showMeta = !closeToNewer), dayAbove)
+    }
+
+    val joinedAbove = older != null && dayAbove == null && joins(older, message, inputs.zone)
+    val joinsBelow = newer != null && joins(message, newer, inputs.zone)
+    val action = message.type == MessageType.Action
+    val item = TextItem(
+        key = message.id,
+        text = message.message,
+        outgoing = message.sender == Sender.Sent,
+        action = action,
+        timestamp = message.timestamp,
+        showMeta = message.timestamp == 0L || !closeToNewer,
+        position = when {
+            joinedAbove && joinsBelow -> BubblePosition.Middle
+            joinedAbove -> BubblePosition.Last
+            joinsBelow -> BubblePosition.First
+            else -> BubblePosition.Single
+        },
+        delivery = deliveryOf(message, inputs.awaiting, inputs.contactOnline),
+    )
+    return MessageRow(item, dayAbove)
+}
+
+/**
+ * The moment the day of the message at [index] is taken from: its own time, or for an unconfirmed message
+ * that of the nearest older message with a time, or [now] if there is none. Null if that is not loaded.
+ */
+private fun effectiveTime(index: Int, count: Int, at: (Int) -> Message?, now: Long): Long? {
+    var i = index
+    while (i < count && i - index < MAX_UNTIMED_RUN) {
+        val message = at(i) ?: return null
+        if (message.timestamp != 0L) return message.timestamp
+        i++
+    }
+    return if (i == count) now else null
+}
+
+/** [newer] follows [message] from the same sender within a minute on the same day; both have a time. */
+private fun closeTo(message: Message, newer: Message?, zone: TimeZone): Boolean = newer != null &&
+    newer.sender == message.sender &&
+    message.timestamp != 0L &&
+    newer.timestamp != 0L &&
+    newer.timestamp - message.timestamp < GROUP_MILLIS &&
+    epochDay(newer.timestamp, zone) == epochDay(message.timestamp, zone)
+
+/** The bubbles of two text messages join: they share a time line, and neither is an action or a file. */
+private fun joins(message: Message, newer: Message, zone: TimeZone): Boolean =
+    message.type == MessageType.Normal && newer.type == MessageType.Normal && closeTo(message, newer, zone)
+
+private fun transferItem(message: Message, inputs: RowInputs, showMeta: Boolean): TransferItem {
+    val ft = inputs.transfers[message.correlationId]
+    return TransferItem(
+        key = message.id,
+        transferId = message.correlationId,
+        fileName = ft?.fileName ?: message.message,
+        fileSize = ft?.fileSize ?: 0,
+        progress = ft?.progress ?: 0,
+        outgoing = ft?.outgoing ?: (message.sender == Sender.Sent),
+        state = ft?.let(::stateOf) ?: TransferState.Missing,
+        location = ft?.destination.orEmpty(),
+        preview = ft != null && isImageName(ft.fileName) && (ft.isComplete() || ft.outgoing),
+        stored = ft != null && !ft.outgoing && ft.isComplete() && ft.destination.startsWith("file://"),
+        timestamp = message.timestamp,
+        showMeta = showMeta,
+        metadataRemoved = ft != null && ft.outgoing && ft.id in inputs.cleaned,
+    )
 }

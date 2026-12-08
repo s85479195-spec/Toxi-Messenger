@@ -22,6 +22,10 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.viewModelScope
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
 import com.squareup.picasso.Picasso
 import im.toxi.app.R
 import im.toxi.app.settings.Settings
@@ -31,6 +35,7 @@ import im.toxi.app.wake.WakeDecision
 import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.FileTransfer
+import im.toxi.core.vo.Message
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.PublicKey
 import im.toxi.domain.feature.CallManager
@@ -49,11 +54,11 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOn
@@ -78,7 +83,19 @@ private const val PREVIEW_CACHE_FRACTION = 8
  */
 data class UncleanFile(val contact: PublicKey, val file: Uri, val displayName: String, val announcedName: String?)
 
-private fun Contact?.isOnline() = this != null && connectionStatus != ConnectionStatus.None
+/**
+ * How the history is read: pages of 50 messages, a screen or two of them at a time, at most 400 in memory.
+ * The messages not loaded hold their place, so the scroll bar and a jump across the history are honest;
+ * a jump further than 200 messages starts loading where it lands instead of everything on the way.
+ */
+private val HISTORY_PAGING = PagingConfig(
+    pageSize = 50,
+    prefetchDistance = 50,
+    enablePlaceholders = true,
+    initialLoadSize = 100,
+    maxSize = 400,
+    jumpThreshold = 200,
+)
 
 enum class CallAvailability {
     Unavailable,
@@ -118,24 +135,30 @@ class ChatViewModel @Inject constructor(
     val contact: LiveData<Contact?> by lazy { contactManager.get(publicKey).asLiveData() }
 
     /**
-     * The rows of the conversation, `null` until the first load. As before, the whole conversation is read
-     * from the database at once and again after every change; the rows are put together off the main thread,
-     * and only for the latest state when changes come faster than that (file transfer progress).
+     * The conversation newest first, read a page at a time around what the list shows: a history of tens of
+     * thousands of messages opens as fast as a short one. The pages are kept here, so a list that comes back
+     * (rotation, the way back from a profile) finds them and its place in them.
      */
-    val items: StateFlow<List<ChatItem>?> by lazy {
-        combine(
-            chatManager.messagesFor(publicKey).distinctUntilChanged(),
-            fileTransferManager.transfersFor(publicKey),
-            fileTransferManager.cleanedTransfers,
-            chatManager.awaitingReceipt(publicKey),
-            contactManager.get(publicKey).map { it.isOnline() }.distinctUntilChanged(),
-        ) { messages, transfers, cleaned, awaiting, online ->
-            { buildChatItems(messages, transfers, cleaned = cleaned, awaiting = awaiting, contactOnline = online) }
-        }
-            .conflate()
-            .map { build -> build() }
+    val history: Flow<PagingData<Message>> by lazy {
+        val pk = publicKey
+        Pager(HISTORY_PAGING) { chatManager.messagePages(pk) }.flow.cachedIn(viewModelScope)
+    }
+
+    /** The file transfers of the conversation by id; null until they are loaded. */
+    val transfers: StateFlow<Map<Int, FileTransfer>?> by lazy {
+        fileTransferManager.transfersFor(publicKey)
+            .map { list -> list.associateBy { it.id } }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+    }
+
+    /** The transfers that send a copy without metadata. */
+    val cleanedTransfers: StateFlow<Set<Int>> get() = fileTransferManager.cleanedTransfers
+
+    /** Own messages toxcore took that the contact's client has not confirmed yet. */
+    val awaitingReceipt: StateFlow<Set<Long>> by lazy {
+        chatManager.awaitingReceipt(publicKey)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptySet())
     }
 
     fun callingNeedsConfirmation(): Boolean = settings.confirmCalling
@@ -332,16 +355,16 @@ class ChatViewModel @Inject constructor(
     }
 
     /** Deletes the message with this id and, if it stands for a file transfer, the transfer with its file. */
-    fun delete(messageId: Long) {
-        val item = items.value?.find { it.key == messageId } ?: return
-        scope.launch {
-            // Without its record there is no transfer to stop and no file to delete, and asking for the
-            // record fails: only the message is left to remove.
-            if (item is TransferItem && item.state != TransferState.Missing) {
-                fileTransferManager.delete(item.transferId)
-            }
-            chatManager.deleteMessage(messageId)
+    fun delete(messageId: Long) = scope.launch {
+        val message = chatManager.message(messageId) ?: return@launch
+        // Without its record there is no transfer to stop and no file to delete, and asking for the
+        // record fails: only the message is left to remove.
+        if (message.type == MessageType.FileTransfer &&
+            fileTransferManager.get(message.correlationId).firstOrNull() != null
+        ) {
+            fileTransferManager.delete(message.correlationId)
         }
+        chatManager.deleteMessage(messageId)
     }
 
     /** The record of a transfer as it is now, or null if it is gone. */

@@ -46,61 +46,115 @@ class ChatModelTest {
         destination: String = "",
     ) = FileTransfer(PK, id, 0, size, name, outgoing, progress, destination).apply { this.id = id }
 
+    private fun inputs(
+        transfers: List<FileTransfer> = emptyList(),
+        zone: TimeZone = utc,
+        awaiting: Set<Long> = emptySet(),
+        online: Boolean = false,
+        cleaned: Set<Int> = emptySet(),
+    ) = RowInputs(transfers.associateBy { it.id }, cleaned, awaiting, online, NOON, zone)
+
+    private fun rows(messages: List<Message>, inputs: RowInputs = inputs()) = chatRows(messages, inputs)
+
     private fun build(messages: List<Message>, transfers: List<FileTransfer> = emptyList()) =
-        buildChatItems(messages, transfers, now = NOON, zone = utc)
+        rows(messages, inputs(transfers)).map { it.item }
+
+    /** What a list that has loaded only some of the [messages] (oldest first) shows of each. */
+    private fun partly(messages: List<Message>, loaded: (index: Int) -> Boolean): List<MessageRow?> {
+        val newestFirst = messages.asReversed()
+        val at = { i: Int -> newestFirst.getOrNull(i)?.takeIf { loaded(i) } }
+        return newestFirst.indices.map { messageRow(it, newestFirst.size, at, inputs()) }
+    }
 
     @Test
-    fun `an empty conversation has no rows`() = assertEquals(emptyList<ChatItem>(), build(emptyList()))
-
-    @Test
-    fun `each day starts with its line and keys are stable and unique`() {
-        val items = build(
+    fun `each day starts with its line and keys are the message ids`() {
+        val rows = rows(
             listOf(
                 message("a", Sender.Received, NOON - DAY),
                 message("b", Sender.Received, NOON - DAY + 5 * HOUR),
                 message("c", Sender.Sent, NOON),
             ),
         )
-        assertEquals(listOf(-1L, 1L, 2L, -3L, 3L), items.map { it.key })
-        assertEquals(NOON - DAY, (items[0] as DayItem).time)
-        assertEquals(NOON, (items[3] as DayItem).time)
-        assertFalse(TYPING_KEY in items.map { it.key })
+        assertEquals(listOf(1L, 2L, 3L), rows.map { it.item.key })
+        assertEquals(listOf(NOON - DAY, null, NOON), rows.map { it.dayAbove })
+        assertFalse(TYPING_KEY in rows.map { it.item.key })
     }
 
     @Test
     fun `the day follows the time zone`() {
         val late = message("late", Sender.Received, 10 * DAY + 23 * HOUR)
         val later = message("later", Sender.Received, 10 * DAY + 23 * HOUR + 30_000)
-        assertEquals(1, build(listOf(late, later)).count { it is DayItem })
+        assertEquals(1, rows(listOf(late, later)).count { it.dayAbove != null })
         val plusOne = TimeZone.getTimeZone("GMT+01:00")
         // 23:00:30 UTC is past midnight one zone to the east; 22:59:50 is not.
         val before = message("before", Sender.Received, 10 * DAY + 22 * HOUR + 59 * 60_000 + 50_000)
-        val items = buildChatItems(listOf(before, later), emptyList(), NOON, plusOne)
-        assertEquals(2, items.count { it is DayItem })
+        val rows = rows(listOf(before, later), inputs(zone = plusOne))
+        assertEquals(2, rows.count { it.dayAbove != null })
         // Across midnight the two do not share a time line.
-        assertTrue((items[1] as TextItem).showMeta)
+        assertTrue((rows[0].item as TextItem).showMeta)
     }
 
     @Test
     fun `a pending message stays with the day before it and always shows its state`() {
-        val items = build(
+        val rows = rows(
             listOf(
                 message("old", Sender.Sent, NOON - 3 * DAY),
                 message("queued", Sender.Sent, 0),
                 message("queued too", Sender.Sent, 0),
             ),
         )
-        assertEquals(1, items.count { it is DayItem })
-        val texts = items.filterIsInstance<TextItem>()
+        assertEquals(listOf(NOON - 3 * DAY, null, null), rows.map { it.dayAbove })
+        val texts = rows.map { it.item as TextItem }
         assertEquals(listOf(false, true, true), texts.map { it.pending })
         assertTrue(texts.all { it.showMeta })
         assertTrue(texts.all { it.position == BubblePosition.Single })
     }
 
     @Test
+    fun `a message after pending ones starts its own day`() {
+        val rows = rows(
+            listOf(
+                message("old", Sender.Sent, NOON - 3 * DAY),
+                message("queued", Sender.Sent, 0),
+                message("answer", Sender.Received, NOON),
+            ),
+        )
+        assertEquals(listOf(NOON - 3 * DAY, null, NOON), rows.map { it.dayAbove })
+    }
+
+    @Test
     fun `a pending first message belongs to today`() {
-        val items = build(listOf(message("queued", Sender.Sent, 0)))
-        assertEquals(NOON, (items[0] as DayItem).time)
+        assertEquals(NOON, rows(listOf(message("queued", Sender.Sent, 0))).single().dayAbove)
+    }
+
+    @Test
+    fun `a message that is not loaded has no row, and a day line waits for the message before it`() {
+        val messages = listOf(
+            message("yesterday", Sender.Received, NOON - DAY),
+            message("today", Sender.Received, NOON),
+            message("later today", Sender.Received, NOON + HOUR),
+        )
+        // Newest first: only "later today" and "today" are loaded.
+        val rows = partly(messages) { it < 2 }
+        assertEquals(null, rows[2])
+        // Whether "today" starts a day is not known yet.
+        assertEquals("today", (rows[1]?.item as TextItem).text)
+        assertEquals(null, rows[1]?.dayAbove)
+        // Once it is, the line is there.
+        assertEquals(NOON, partly(messages) { true }[1]?.dayAbove)
+    }
+
+    @Test
+    fun `a pending run is looked through for its day only as far as it is loaded`() {
+        val messages = listOf(
+            message("yesterday", Sender.Received, NOON - DAY),
+            message("queued", Sender.Sent, 0),
+            message("queued too", Sender.Sent, 0),
+            message("today", Sender.Received, NOON),
+        )
+        // Newest first: "today" sees two pending ones and then a message that is not loaded.
+        assertEquals(null, partly(messages) { it < 3 }[0]?.dayAbove)
+        assertEquals(NOON, partly(messages) { true }[0]?.dayAbove)
     }
 
     @Test
@@ -121,14 +175,10 @@ class ChatModelTest {
             message("theirs", Sender.Received, NOON, correlationId = Int.MIN_VALUE),
             message("file", Sender.Sent, NOON, MessageType.FileTransfer, 1),
         )
-        fun states(online: Boolean) = buildChatItems(
-            messages,
-            emptyList(),
-            NOON,
-            utc,
-            awaiting = setOf(handedOver.id),
-            contactOnline = online,
-        ).filterIsInstance<TextItem>().map { it.delivery }
+        fun states(online: Boolean) = rows(messages, inputs(awaiting = setOf(handedOver.id), online = online))
+            .map { it.item }
+            .filterIsInstance<TextItem>()
+            .map { it.delivery }
 
         assertEquals(
             listOf(Delivery.Request, Delivery.Delivered, Delivery.Sent, Delivery.Waiting, null),
@@ -246,7 +296,7 @@ class ChatModelTest {
             transfer(2, "as-it-is.pdf", 10, outgoing = true, progress = FT_NOT_STARTED),
             transfer(3, "received.jpg", 10, outgoing = false, progress = 10),
         )
-        val items = buildChatItems(messages, transfers, now = NOON, zone = utc, cleaned = setOf(1, 3, 99))
+        val items = rows(messages, inputs(transfers, cleaned = setOf(1, 3, 99))).map { it.item }
         assertEquals(listOf(true, false, false), items.filterIsInstance<TransferItem>().map { it.metadataRemoved })
         assertTrue(build(messages, transfers).filterIsInstance<TransferItem>().none { it.metadataRemoved })
     }

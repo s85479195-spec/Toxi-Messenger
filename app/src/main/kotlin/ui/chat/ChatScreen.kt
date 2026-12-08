@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -80,6 +81,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.itemContentType
+import androidx.paging.compose.itemKey
 import im.toxi.app.R
 import im.toxi.app.truncated
 import im.toxi.app.ui.design.Avatar
@@ -104,7 +109,10 @@ import im.toxi.app.ui.theme.LocalReduceMotion
 import im.toxi.app.ui.theme.Radius
 import im.toxi.app.ui.theme.Spacing
 import im.toxi.app.ui.theme.toxiColors
+import im.toxi.core.vo.FileTransfer
+import im.toxi.core.vo.Message
 import im.toxi.core.vo.MessageType
+import im.toxi.core.vo.Sender
 import java.text.DateFormat
 import java.util.Date
 import java.util.TimeZone
@@ -132,8 +140,12 @@ data class ChatState(
     /** The friend's client says they are typing (`Contact.typing`). */
     val typing: Boolean = false,
     val avatar: ImageBitmap? = null,
-    /** The conversation, oldest first; `null` until it is loaded. */
-    val items: List<ChatItem>? = null,
+    /** The file transfers of the conversation by id; null until they are loaded. */
+    val transfers: Map<Int, FileTransfer>? = emptyMap(),
+    /** The transfers that send a copy without metadata. */
+    val cleaned: Set<Int> = emptySet(),
+    /** Own messages toxcore took and the contact's client has not confirmed; see [deliveryOf]. */
+    val awaitingReceipt: Set<Long> = emptySet(),
     val call: CallAvailability = CallAvailability.Unavailable,
     /** Start of the call with this contact on the clock of `SystemClock.elapsedRealtime`; `null` without one. */
     val callStartedAt: Long? = null,
@@ -189,6 +201,7 @@ private sealed interface Overlay {
 /**
  * The conversation with one contact: who it is and whether they can be
  * reached, the messages and file transfers, and the bar to write in.
+ * [history] is the conversation newest first, loaded page by page.
  * [input] holds the text being written; the caller keeps it (for the draft
  * and the typing notification). [focusInput] puts the cursor into it at
  * once. [now] and [elapsedRealtime] are the clocks, replaced in tests.
@@ -196,6 +209,7 @@ private sealed interface Overlay {
 @Composable
 fun ChatScreen(
     state: ChatState,
+    history: LazyPagingItems<Message>,
     input: TextFieldState,
     actions: ChatActions,
     modifier: Modifier = Modifier,
@@ -239,11 +253,12 @@ fun ChatScreen(
                 )
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                val items = state.items
+                val loading = state.transfers == null ||
+                    (history.itemCount == 0 && history.loadState.refresh !is LoadState.NotLoading)
                 when {
-                    items == null -> {}
+                    loading -> {}
 
-                    items.isEmpty() && !state.typing -> EmptyState(
+                    history.itemCount == 0 && !state.typing -> EmptyState(
                         title = stringResource(R.string.chat_empty_title),
                         body = stringResource(R.string.chat_empty_body, state.name),
                         art = { Mascot(MascotArt.Chat) },
@@ -251,12 +266,12 @@ fun ChatScreen(
                     )
 
                     else -> MessageList(
-                        items = items,
+                        history = history,
                         state = state,
                         listState = listState,
                         actions = actions,
                         now = now,
-                        onMenu = { overlay = Overlay.Menu(it) },
+                        onMenu = { overlay = Overlay.Menu(it.key) },
                     )
                 }
             }
@@ -268,7 +283,11 @@ fun ChatScreen(
                     modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.xs),
                 )
             }
-            InputBar(input, state.canAttach, focusInput, actions.onAttach, actions.onSend)
+            InputBar(input, state.canAttach, focusInput, actions.onAttach) { text, type ->
+                actions.onSend(text, type)
+                // What the user sends is shown, also to someone who was reading far up in the history.
+                listState.requestScrollToItem(0)
+            }
         }
     }
 
@@ -306,7 +325,7 @@ fun ChatScreen(
 
         is Overlay.Menu -> {
             // The message may have been deleted meanwhile (history cleared from a notification, say).
-            val item = state.items?.find { it.key == shown.key }
+            val item = history.itemOf(shown.key, rowInputs(state, now()))
             if (item == null) {
                 SideEffect { overlay = null }
             } else {
@@ -328,11 +347,10 @@ fun ChatScreen(
         }
 
         is Overlay.ConfirmDelete -> {
-            val item = state.items?.find { it.key == shown.key }
-            val text = when (item) {
+            val text = when (val item = history.itemOf(shown.key, rowInputs(state, now()))) {
                 is TextItem -> item.text
                 is TransferItem -> item.fileName
-                else -> null
+                null -> null
             }
             if (text == null) {
                 SideEffect { overlay = null }
@@ -554,33 +572,54 @@ private class Followed {
     var started = false
 }
 
+/** The message with this id as the list shows it; null if it is not among the loaded ones. */
+private fun LazyPagingItems<Message>.itemOf(key: Long, inputs: RowInputs): ChatItem? {
+    val snapshot = itemSnapshotList
+    val loaded = snapshot.items.indexOfFirst { it.id == key }
+    if (loaded < 0) return null
+    return messageRow(snapshot.placeholdersBefore + loaded, itemCount, ::peek, inputs)?.item
+}
+
+private fun rowInputs(state: ChatState, now: Long) = RowInputs(
+    transfers = state.transfers.orEmpty(),
+    cleaned = state.cleaned,
+    awaiting = state.awaitingReceipt,
+    contactOnline = state.presence != Presence.Offline,
+    now = now,
+)
+
+/** The height a message takes until it is loaded: a guess that keeps a screen from filling with them. */
+private val PLACEHOLDER_HEIGHT = 56.dp
+
 /**
  * The messages, newest at the bottom. The list is laid out from the
  * bottom, so it opens at the newest message without measuring the ones
- * above it and stays there when the keyboard opens. Rows have stable keys:
- * while the user reads older messages, new ones do not move what is on
- * the screen. The list follows a new message only if its end was in view,
- * or if the user sent it.
+ * above it and stays there when the keyboard opens. Only the messages near
+ * what is on the screen are loaded; the others hold their place until they
+ * are. Rows have stable keys: while the user reads older messages, new ones
+ * do not move what is on the screen. The list follows a new message only if
+ * its end was in view, or if the user sent it.
  */
 @Composable
 private fun MessageList(
-    items: List<ChatItem>,
+    history: LazyPagingItems<Message>,
     state: ChatState,
     listState: LazyListState,
     actions: ChatActions,
     now: () -> Long,
-    onMenu: (Long) -> Unit,
+    onMenu: (ChatItem) -> Unit,
 ) {
-    val newest = items.lastOrNull()
-    val bottomKey = if (state.typing) TYPING_KEY else newest?.key
+    val newest = if (history.itemCount > 0) history.peek(0) else null
+    // Far up in a long history the newest messages are not loaded: there is no end to follow then.
+    val endLoaded = history.itemCount == 0 || newest != null
+    val bottomKey = if (state.typing) TYPING_KEY else newest?.id
     val followed = remember { Followed() }
     SideEffect {
-        if (followed.bottomKey != bottomKey) {
+        if (endLoaded && followed.bottomKey != bottomKey) {
             // Still the layout from before the change: the next measure pass applies the new rows.
             val atEnd = Snapshot.withoutReadObservation { listState.isAtEnd() }
-            val newestKey = newest?.key ?: Long.MIN_VALUE
-            val ownNew = newestKey > followed.newestKey &&
-                ((newest as? TextItem)?.outgoing == true || (newest as? TransferItem)?.outgoing == true)
+            val newestKey = newest?.id ?: Long.MIN_VALUE
+            val ownNew = newestKey > followed.newestKey && newest?.sender == Sender.Sent
             if (followed.started && (atEnd || ownNew)) listState.requestScrollToItem(0)
             followed.bottomKey = bottomKey
             followed.newestKey = newestKey
@@ -590,6 +629,7 @@ private fun MessageList(
 
     val aspectRatios = remember { mutableStateMapOf<Long, Float>() }
     val today = now()
+    val inputs = rowInputs(state, today)
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
@@ -601,17 +641,24 @@ private fun MessageList(
                 item(key = TYPING_KEY, contentType = "typing") { TypingIndicator() }
             }
             items(
-                count = items.size,
-                key = { items[items.lastIndex - it].key },
-                contentType = { items[items.lastIndex - it]::class },
+                count = history.itemCount,
+                key = history.itemKey { it.id },
+                contentType = history.itemContentType { it.type },
             ) { index ->
-                when (val item = items[items.lastIndex - index]) {
-                    is DayItem -> DateSeparator(dayLabel(item.time, today))
+                // Asking for it loads it and what is around it; the neighbours are only looked at.
+                if (history[index] == null) {
+                    Box(Modifier.fillMaxWidth().height(PLACEHOLDER_HEIGHT))
+                    return@items
+                }
+                val row = messageRow(index, history.itemCount, history::peek, inputs) ?: return@items
+                Column {
+                    row.dayAbove?.let { DateSeparator(dayLabel(it, today)) }
+                    when (val item = row.item) {
+                        is TextItem -> TextMessage(item, state.name, { onMenu(item) }, actions.onOpenLink)
 
-                    is TextItem -> TextMessage(item, state.name, { onMenu(item.key) }, actions.onOpenLink)
-
-                    is TransferItem ->
-                        TransferMessage(item, state.name, actions.transfers, aspectRatios, { onMenu(item.key) })
+                        is TransferItem ->
+                            TransferMessage(item, state.name, actions.transfers, aspectRatios, { onMenu(item) })
+                    }
                 }
             }
         }
@@ -626,7 +673,11 @@ private fun MessageList(
                 icon = ToxiIcons.ChevronDown,
                 contentDescription = stringResource(R.string.chat_jump_to_newest),
                 onClick = {
-                    scope.launch { if (still) listState.scrollToItem(0) else listState.animateScrollToItem(0) }
+                    scope.launch {
+                        // From far up, the messages in between are not loaded first: jump, then glide the last bit.
+                        if (still || listState.firstVisibleItemIndex > JUMP_ITEMS) listState.scrollToItem(0)
+                        if (!still) listState.animateScrollToItem(0)
+                    }
                 },
                 tile = true,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.m),
@@ -634,6 +685,9 @@ private fun MessageList(
         }
     }
 }
+
+/** Further from the end than this many rows, "jump to the newest" jumps instead of scrolling all the way. */
+private const val JUMP_ITEMS = 30
 
 /** The end of the conversation (index 0 of the reversed list) is in view. */
 private fun LazyListState.isAtEnd(): Boolean = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset < END_SLOP_PX

@@ -954,6 +954,26 @@
       ]
     },
     {
+      "id": "androidx-paging",
+      "name": "AndroidX Paging",
+      "version": "3.5.3",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The Android Open Source Project"
+      ],
+      "url": "https://github.com/androidx/androidx",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "androidx.paging:paging-common-android:3.5.3",
+        "androidx.paging:paging-common:3.5.3",
+        "androidx.paging:paging-compose-android:3.5.3",
+        "androidx.paging:paging-compose:3.5.3"
+      ]
+    },
+    {
       "id": "androidx-preference",
       "name": "AndroidX Preference",
       "version": "1.2.1",
@@ -1038,6 +1058,8 @@
         "androidx.room:room-common-jvm:2.8.5",
         "androidx.room:room-common:2.8.5",
         "androidx.room:room-ktx:2.8.5",
+        "androidx.room:room-paging-android:2.8.5",
+        "androidx.room:room-paging:2.8.5",
         "androidx.room:room-runtime-android:2.8.5",
         "androidx.room:room-runtime:2.8.5"
       ]

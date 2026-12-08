@@ -36,6 +36,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.paging.LoadState
+import androidx.paging.LoadStates
+import androidx.paging.PagingData
+import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.app.ui.design.Presence
 import im.toxi.app.ui.saveScreenshot
@@ -48,6 +52,7 @@ import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.Sender
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -90,20 +95,42 @@ class ChatScreenTest {
         destination: String = "",
     ) = FileTransfer(PK, id, 0, size, name, outgoing, progress, destination).apply { this.id = id }
 
+    /** A conversation, oldest first, with what its rows are made from besides the messages. */
+    private class Conversation(
+        val messages: List<Message>,
+        val transfers: List<FileTransfer>,
+        val awaiting: Set<Long>,
+        val cleaned: Set<Int>,
+    )
+
     private fun items(
         messages: List<Message>,
         transfers: List<FileTransfer> = emptyList(),
         awaiting: Set<Long> = emptySet(),
-    ) = buildChatItems(messages, transfers, now, awaiting = awaiting, contactOnline = true)
+        cleaned: Set<Int> = emptySet(),
+    ) = Conversation(messages, transfers, awaiting, cleaned)
 
-    private fun state(items: List<ChatItem>? = emptyList(), presence: Presence = Presence.Available) = ChatState(
-        name = "Ada Lovelace",
-        publicKey = PK,
-        presence = presence,
-        items = items,
-        call = if (presence == Presence.Offline) CallAvailability.Unavailable else CallAvailability.Available,
-        canAttach = presence != Presence.Offline,
-    )
+    /** The history the screen shows: that of the [state] made last, read newest first like the database's. */
+    private val history = MutableStateFlow(PagingData.empty<Message>())
+
+    /** The screen with [items]; null while they are loading. */
+    private fun state(items: Conversation? = items(emptyList()), presence: Presence = Presence.Available): ChatState {
+        history.value = if (items == null) {
+            PagingData.empty(LoadStates(LoadState.Loading, LoadState.Loading, LoadState.Loading))
+        } else {
+            PagingData.from(items.messages.asReversed())
+        }
+        return ChatState(
+            name = "Ada Lovelace",
+            publicKey = PK,
+            presence = presence,
+            transfers = items?.transfers?.associateBy { it.id },
+            cleaned = items?.cleaned.orEmpty(),
+            awaitingReceipt = items?.awaiting.orEmpty(),
+            call = if (presence == Presence.Offline) CallAvailability.Unavailable else CallAvailability.Available,
+            canAttach = presence != Presence.Offline,
+        )
+    }
 
     private fun time(timestamp: Long) = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(timestamp))
 
@@ -119,7 +146,7 @@ class ChatScreenTest {
                 LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
                 ToxiTheme {
-                    ChatScreen(state, input, actions, listState = listState, now = {
+                    ChatScreen(state, history.collectAsLazyPagingItems(), input, actions, listState = listState, now = {
                         now
                     }, elapsedRealtime = { 125_000 })
                 }
@@ -217,7 +244,9 @@ class ChatScreenTest {
     @Test
     fun `the status line says typing or the presence in words`() {
         var state by mutableStateOf(state(presence = Presence.Away))
-        rule.setContent { ToxiTheme { ChatScreen(state, TextFieldState(), ChatActions()) } }
+        rule.setContent {
+            ToxiTheme { ChatScreen(state, history.collectAsLazyPagingItems(), TextFieldState(), ChatActions()) }
+        }
         rule.onNodeWithContentDescription("Ada Lovelace, Away").assertExists()
 
         state = state.copy(presence = Presence.Offline)
@@ -508,7 +537,9 @@ class ChatScreenTest {
     @Test
     fun `the typing indicator is there only while the contact types`() {
         var state by mutableStateOf(state(items(listOf(message("Hi", Sender.Received, now)))))
-        rule.setContent { ToxiTheme { ChatScreen(state, TextFieldState(), ChatActions()) } }
+        rule.setContent {
+            ToxiTheme { ChatScreen(state, history.collectAsLazyPagingItems(), TextFieldState(), ChatActions()) }
+        }
         rule.onNodeWithContentDescription("Typing…").assertDoesNotExist()
 
         state = state.copy(typing = true)
@@ -521,14 +552,20 @@ class ChatScreenTest {
     @Test
     fun `an empty conversation says so and one that is loading says nothing`() {
         var state by mutableStateOf(state(items = null))
-        rule.setContent { ToxiTheme { ChatScreen(state, TextFieldState(), ChatActions()) } }
+        rule.setContent {
+            ToxiTheme { ChatScreen(state, history.collectAsLazyPagingItems(), TextFieldState(), ChatActions()) }
+        }
         rule.onNodeWithText("No messages yet").assertDoesNotExist()
 
-        state = state.copy(items = emptyList())
+        // The messages are there, the transfers are not yet: still loading.
+        state = state(items(emptyList())).copy(transfers = null)
+        rule.onNodeWithText("No messages yet").assertDoesNotExist()
+
+        state = state(items(emptyList()))
         rule.onNodeWithText("No messages yet").assertIsDisplayed()
         rule.onNodeWithText("Write Ada Lovelace a first message below.").assertIsDisplayed()
 
-        state = state.copy(items = items(listOf(message("Hi", Sender.Sent, 0))))
+        state = state(items(listOf(message("Hi", Sender.Sent, 0))))
         rule.onNodeWithText("No messages yet").assertDoesNotExist()
     }
 
@@ -600,7 +637,7 @@ class ChatScreenTest {
     fun `a transfer says that metadata was removed and the screen says while it is being removed`() {
         val ft = transfer(8, "holiday.jpg", 2048, outgoing = true, progress = FT_NOT_STARTED)
         val message = message(ft.fileName, Sender.Sent, now, MessageType.FileTransfer, ft.id)
-        show(state(buildChatItems(listOf(message), listOf(ft), now, cleaned = setOf(8))).copy(preparingFiles = 1))
+        show(state(items(listOf(message), listOf(ft), cleaned = setOf(8))).copy(preparingFiles = 1))
 
         rule.onNodeWithText("Metadata removed").assertIsDisplayed()
         rule.onNodeWithText("Removing metadata…").assertIsDisplayed()
@@ -722,14 +759,14 @@ class ChatScreenTest {
 
     // --- The list ---
 
-    private fun history(count: Int) = (1..count).map {
+    private fun generated(count: Int) = (1..count).map {
         message("Message $it", if (it % 3 == 0) Sender.Sent else Sender.Received, now - (count - it) * 5 * MINUTE)
     }
 
     @Test
     fun `a long conversation opens at the newest message`() {
         val listState = LazyListState()
-        show(state(items(history(400))), listState = listState)
+        show(state(items(generated(400))), listState = listState)
         rule.onNodeWithText("Message 400").assertIsDisplayed()
         rule.onNodeWithText("Message 1").assertDoesNotExist()
         // Only what is on the screen is composed.
@@ -738,17 +775,26 @@ class ChatScreenTest {
 
     @Test
     fun `the list follows new messages at its end but not while older ones are read`() {
-        val messages = history(120).toMutableList()
+        val messages = generated(120).toMutableList()
         val listState = LazyListState()
         var state by mutableStateOf(state(items(messages)))
         rule.setContent {
-            ToxiTheme { ChatScreen(state, TextFieldState(), ChatActions(), listState = listState, now = { now }) }
+            ToxiTheme {
+                ChatScreen(
+                    state,
+                    history.collectAsLazyPagingItems(),
+                    TextFieldState(),
+                    ChatActions(),
+                    listState = listState,
+                    now = { now },
+                )
+            }
         }
         rule.onNodeWithContentDescription("Jump to the newest message").assertDoesNotExist()
 
         // At the end: a new message comes into view.
         messages += message("Fresh from Ada", Sender.Received, now)
-        state = state.copy(items = items(messages))
+        state = state(items(messages))
         rule.onNodeWithText("Fresh from Ada").assertIsDisplayed()
 
         // Reading older messages: what is on the screen stays where it is.
@@ -756,14 +802,14 @@ class ChatScreenTest {
         rule.waitForIdle()
         val reading = listState.layoutInfo.visibleItemsInfo.first().key
         messages += message("Arrives meanwhile", Sender.Received, now)
-        state = state.copy(items = items(messages))
+        state = state(items(messages))
         rule.waitForIdle()
         assertEquals(reading, listState.layoutInfo.visibleItemsInfo.first().key)
         rule.onNodeWithText("Arrives meanwhile").assertDoesNotExist()
 
         // The user's own new message brings the list back to the end.
         messages += message("My answer", Sender.Sent, 0)
-        state = state.copy(items = items(messages))
+        state = state(items(messages))
         rule.onNodeWithText("My answer").assertIsDisplayed()
 
         // And so does the button that appears while away from the end.
@@ -777,9 +823,13 @@ class ChatScreenTest {
 
     @Test
     fun `the typing indicator comes into view at the end of the list`() {
-        val messages = history(60)
+        val messages = generated(60)
         var state by mutableStateOf(state(items(messages)))
-        rule.setContent { ToxiTheme { ChatScreen(state, TextFieldState(), ChatActions(), now = { now }) } }
+        rule.setContent {
+            ToxiTheme {
+                ChatScreen(state, history.collectAsLazyPagingItems(), TextFieldState(), ChatActions(), now = { now })
+            }
+        }
         state = state.copy(typing = true)
         rule.onNodeWithContentDescription("Typing…").assertIsDisplayed()
     }

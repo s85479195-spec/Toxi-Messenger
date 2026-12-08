@@ -32,12 +32,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
@@ -54,7 +50,7 @@ private const val PUSH_URL = "https://push.example/up/ROBIN"
 class ChatViewModelTest {
     private lateinit var graph: TestGraph
     private lateinit var vm: ChatViewModel
-    private lateinit var collecting: Job
+    private lateinit var shown: ShownChat
     private var now = 1_000_000L
     private val wakeCalls get() = graph.wakeTransport.calls
 
@@ -63,31 +59,17 @@ class ChatViewModelTest {
         graph = TestGraph()
         graph.friendWaker.clock = { now }
         graph.db.contactDao().save(Contact(PK, name = "Robin"))
-        vm = graph.run {
-            ChatViewModel(
-                callManager,
-                chatManager,
-                exportManager,
-                contactManager,
-                fileTransferManager,
-                notificationHelper,
-                context.contentResolver,
-                context,
-                scope,
-                settings,
-                metadataScrubber,
-                friendWaker,
-            )
-        }
+        vm = graph.chatViewModel()
         vm.setActiveChat(PublicKey(PK))
-        // The rows are only put together while the screen collects them.
-        collecting = CoroutineScope(Dispatchers.Default).launch { vm.items.collect {} }
+        // The rows are only read while the screen collects them.
+        shown = ShownChat(vm)
     }
 
     @AfterTest
     fun tearDown() {
-        // The rows are put together by flows that live in the view model's scope, not in the collector's.
-        graph.close(collecting, vm.viewModelScope.coroutineContext.job)
+        shown.close()
+        // The history and the transfers are read by flows that live in the view model's scope.
+        graph.close(vm.viewModelScope.coroutineContext.job)
     }
 
     private fun messages() = runBlocking { graph.db.messageDao().load(PK).first() }
@@ -98,8 +80,8 @@ class ChatViewModelTest {
         graph.db.messageDao().save(Message(PK, "holiday.png", Sender.Received, MessageType.FileTransfer, transferId, 1))
 
     private fun transferRow(): TransferItem {
-        awaitUntil("the transfer row") { vm.items.value.orEmpty().any { it is TransferItem } }
-        return vm.items.value.orEmpty().filterIsInstance<TransferItem>().single()
+        awaitUntil("the transfer row") { shown.items().any { it is TransferItem } }
+        return shown.items().filterIsInstance<TransferItem>().single()
     }
 
     @Test
@@ -115,7 +97,7 @@ class ChatViewModelTest {
         }
         assertEquals(emptyList(), graph.failures.toList())
         assertEquals(emptyList(), messages())
-        awaitUntil("the row to leave the list") { vm.items.value?.isEmpty() == true }
+        awaitUntil("the row to leave the list") { shown.items().isEmpty() }
     }
 
     @Test
@@ -129,7 +111,7 @@ class ChatViewModelTest {
         ).toInt()
         transferMessage(id)
         awaitUntil("the row with its record") {
-            vm.items.value.orEmpty().filterIsInstance<TransferItem>().singleOrNull()?.state == TransferState.Completed
+            shown.items().filterIsInstance<TransferItem>().singleOrNull()?.state == TransferState.Completed
         }
 
         vm.delete(transferRow().key)
@@ -143,8 +125,8 @@ class ChatViewModelTest {
     fun `deleting a text message leaves the others`() {
         graph.db.messageDao().save(Message(PK, "one", Sender.Received, MessageType.Normal, 0, 1))
         graph.db.messageDao().save(Message(PK, "two", Sender.Received, MessageType.Normal, 0, 2))
-        awaitUntil("both rows") { vm.items.value.orEmpty().count { it is TextItem } == 2 }
-        val first = vm.items.value.orEmpty().filterIsInstance<TextItem>().first { it.text == "one" }
+        awaitUntil("both rows") { shown.items().count { it is TextItem } == 2 }
+        val first = shown.items().filterIsInstance<TextItem>().first { it.text == "one" }
 
         vm.delete(first.key)
 

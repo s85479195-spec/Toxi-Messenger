@@ -5,6 +5,7 @@
 
 package im.toxi.core.db
 
+import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -23,6 +24,16 @@ interface MessageDao {
 
     @Query("SELECT * FROM messages WHERE conversation == :conversation")
     fun load(conversation: String): Flow<List<Message>>
+
+    /**
+     * The conversation newest first, a page at a time. It walks the index on `conversation` backwards (its
+     * entries end in the id), so neither the first page nor the count needs the whole conversation sorted.
+     */
+    @Query("SELECT * FROM messages WHERE conversation == :conversation ORDER BY id DESC")
+    fun pages(conversation: String): PagingSource<Int, Message>
+
+    @Query("SELECT * FROM messages WHERE id == :id")
+    fun find(id: Long): Message?
 
     /**
      * The user's own text and action messages in [conversation] that the friend's client has not confirmed,

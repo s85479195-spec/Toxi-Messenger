@@ -6,6 +6,7 @@
 package im.toxi.domain.feature
 
 import android.util.Log
+import androidx.paging.PagingSource
 import im.toxi.core.repository.ContactRepository
 import im.toxi.core.repository.MessageRepository
 import im.toxi.core.vo.ConnectionStatus
@@ -55,7 +56,11 @@ class ChatManager @Inject constructor(
             }
         }
 
-    fun messagesFor(publicKey: PublicKey) = messageRepository.get(publicKey.string())
+    /** The chat with [publicKey] newest first, page by page. */
+    fun messagePages(publicKey: PublicKey): PagingSource<Int, Message> = messageRepository.pages(publicKey.string())
+
+    /** The message with this id, if it still exists. Reads the database: not on the main thread. */
+    fun message(id: Long): Message? = messageRepository.find(id)
 
     /** The newest message of each chat, for the chat list. */
     fun latestMessages(): Flow<List<Message>> = messageRepository.getLatest()

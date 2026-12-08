@@ -33,12 +33,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -93,7 +89,7 @@ class TestFiles : ContentProvider() {
 class OutgoingFilesTest {
     private lateinit var graph: TestGraph
     private lateinit var vm: ChatViewModel
-    private lateinit var collecting: Job
+    private lateinit var shown: ShownChat
     private val tox: RecordingTox get() = graph.tox
     private val work: File get() = MetadataScrubber.workDir(graph.context)
 
@@ -106,30 +102,16 @@ class OutgoingFilesTest {
         graph.db.contactDao().save(Contact(PK, name = "Robin"))
         TestFiles.root = File(graph.context.filesDir, "picked").apply { mkdirs() }
         Robolectric.setupContentProvider(TestFiles::class.java, AUTHORITY)
-        vm = graph.run {
-            ChatViewModel(
-                callManager,
-                chatManager,
-                exportManager,
-                contactManager,
-                fileTransferManager,
-                notificationHelper,
-                context.contentResolver,
-                context,
-                scope,
-                settings,
-                metadataScrubber,
-                friendWaker,
-            )
-        }
+        vm = graph.chatViewModel()
         vm.setActiveChat(PublicKey(PK))
-        collecting = CoroutineScope(Dispatchers.Default).launch { vm.items.collect {} }
+        shown = ShownChat(vm)
     }
 
     @AfterTest
     fun tearDown() {
-        // The rows are put together by flows that live in the view model's scope, not in the collector's.
-        graph.close(collecting, vm.viewModelScope.coroutineContext.job)
+        shown.close()
+        // The history and the transfers are read by flows that live in the view model's scope.
+        graph.close(vm.viewModelScope.coroutineContext.job)
     }
 
     // --- Files ---
@@ -293,11 +275,11 @@ class OutgoingFilesTest {
         awaitUntil("$count offered file(s) or a failure") { tox.files.size >= count || graph.failures.isNotEmpty() }
         assertEquals(emptyList(), graph.failures.toList())
         // The record and the message are written after the offer.
-        awaitUntil("the transfer rows") { vm.items.value.orEmpty().count { it is TransferItem } >= count }
+        awaitUntil("the transfer rows") { shown.items().count { it is TransferItem } >= count }
     }
 
     private fun transfers() = runBlocking { graph.db.fileTransferDao().load(PK).first() }
-    private fun rows() = vm.items.value.orEmpty().filterIsInstance<TransferItem>()
+    private fun rows() = shown.items().filterIsInstance<TransferItem>()
     private fun settle() = runBlocking { graph.scope.coroutineContext.job.children.forEach { it.join() } }
 
     private fun assertSamePicture(expected: ByteArray, actual: ByteArray) {
