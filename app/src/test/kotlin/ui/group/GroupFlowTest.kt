@@ -30,6 +30,7 @@ import im.toxi.domain.tox.ToxEventListener
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlinx.coroutines.CoroutineScope
@@ -64,12 +65,19 @@ class GroupFlowTest {
         val connections = ConcurrentHashMap<String, ConnectionStatus>()
         val models = ArrayList<ViewModel>()
         val jobs = ArrayList<Job>()
+        val listed = AtomicBoolean(false)
 
         init {
             listener.friendRequestHandler = { pk, _ -> requests += pk }
             listener.friendConnectionStatusHandler = { pk, status -> connections[pk] = status }
             graph.groupManager.attach(listener)
             graph.groupNotifier.attach(graph.groupManager)
+            // Tox reports its groups from a coroutine after the start; see GroupViewModelsTest.
+            val reconcile = listener.groupListHandler
+            listener.groupListHandler = {
+                reconcile(it)
+                listed.set(true)
+            }
             graph.startTox(listener, udpEnabled = true)
             graph.userRepository.add(im.toxi.core.vo.User(graph.tox.publicKey.string(), name = name))
         }
@@ -120,6 +128,7 @@ class GroupFlowTest {
     }
 
     private fun bootstrap() {
+        awaitUntil("both to report their groups") { alice.listed.get() && bob.listed.get() }
         alice.graph.bootstrapNodes += bob.node()
         bob.graph.bootstrapNodes += alice.node()
         alice.graph.tox.isBootstrapNeeded = true

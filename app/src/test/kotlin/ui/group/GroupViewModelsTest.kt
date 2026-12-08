@@ -27,6 +27,7 @@ import im.toxi.domain.feature.GroupResult
 import im.toxi.domain.feature.UserManager
 import im.toxi.domain.tox.ToxEventListener
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -65,7 +66,17 @@ class GroupViewModelsTest {
         graph = TestGraph()
         val listener = ToxEventListener()
         graph.groupManager.attach(listener)
+        // Tox reports its groups at the start from a coroutine, and the GroupManager then sets every stored group
+        // not connected (or missing); a group made before that would be caught by it. The app starts Tox long before
+        // anyone can make a group; the tests wait for the report.
+        val reconcile = listener.groupListHandler
+        val listed = AtomicBoolean(false)
+        listener.groupListHandler = {
+            reconcile(it)
+            listed.set(true)
+        }
         graph.startTox(listener)
+        awaitUntil("Tox to report its groups") { listed.get() }
         graph.userRepository.add(User(graph.tox.publicKey.string(), name = "Robin"))
     }
 
