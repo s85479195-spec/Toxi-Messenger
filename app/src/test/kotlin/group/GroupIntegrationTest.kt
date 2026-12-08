@@ -32,6 +32,7 @@ import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.GraphicsMode
 
 private const val POLL_MS = 20L
 private const val TIMEOUT_MS = 90_000L
@@ -42,6 +43,9 @@ private const val TIMEOUT_MS = 90_000L
  * messages and back after a restart, and the test reads what ended up in both databases.
  */
 @RunWith(AndroidJUnit4::class)
+// The JVM loads libtox4j-c into one class loader only, and Robolectric gives each graphics mode its own:
+// like every other test on real toxcore, this one runs in the NATIVE sandbox.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GroupIntegrationTest {
     private class Side {
         val graph = TestGraph()
