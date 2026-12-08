@@ -2418,3 +2418,153 @@ prüft „schon weitergegeben“ ohne Lock, sieht noch `false` und wartet dann h
 
 Nicht geprüft: Androids `HttpURLConnection` an der Frist und Androids `SocksSocketImpl` an einem geschlossenen
 Proxy auf einem Gerät; beurteilt nur am Quelltext von OkHttp 2.7.5 bzw. von JDK 21, nicht an dem von Android.
+
+## 30. T3 Teil 2: Tox-Profil ohne Passwort geschützt (toxencryptsave, Schlüssel im Android Keystore)
+
+**Zur Nummer.** §29 ist C3 (Chatliste, Migration 9 → 10) vorbehalten. Dieser Abschnitt braucht keine Migration der
+Nachrichtendatenbank.
+
+**Was.** Der zweite Teil der Roadmap-Zeile T3, den §17 bewusst offen ließ, weil zuerst ein Export- und
+Wiederherstellungsweg nötig war. Beides kommt jetzt zusammen. Eigene Kryptografie gibt es nicht, das Profilformat
+bleibt das von toxcore.
+- **Format:** Ein Profil ohne Passwort wird genauso verschlüsselt wie eines mit Passwort: toxencryptsave
+  (`tox_pass_encrypt` über `ToxCryptoImpl`, Schlüsselableitung von toxcore, Datei beginnt mit `toxEsave`, Salz im
+  Klartext). Die Passphrase sind 32 Zufallsbytes aus `SecureRandom`, mit eigenem Zufallssalz. Jedes Tox-Programm
+  könnte die Datei mit dieser Passphrase öffnen; die Passphrase liegt aber nur eingepackt auf dem Gerät.
+- **Eingepackte Passphrase:** `<öffentlicher Schlüssel>.devicekey` neben der Profildatei: Formatversion, 16
+  Zufallsbytes, die den Keystore-Schlüssel benennen (`im.toxi.profile.wrap.v1.<hex>`), das Salz der Profildatei und
+  das AES-256-GCM-Chiffrat der Passphrase. Zusatzdaten des GCM: Zweck `im.toxi.profile.device-secret.v1`, öffentlicher
+  Schlüssel des Profils und Kopf des Eintrags – ein Eintrag lässt sich weder einem anderen Profil unterschieben noch
+  mit dem Datenbankschlüssel verwechseln. Wiederverwendet aus `core/db/encryption`: `AndroidKeystoreWrappingKey`
+  (StrongBox, wenn sie einen benutzbaren Schlüssel liefert, sonst die Standard-Implementierung), das Blob-Format von
+  `AesGcmKeyWrapper` (jetzt `AesGcmWrapper` mit eigenem Zweck), `WrappedKeyFile`, `DurableFiles`. Für die Datenbank
+  ändert sich nichts: gleicher Alias, gleiche Schlüsseldatei, gleiches Format (ein neuer Test entschlüsselt einen so
+  eingepackten Schlüssel mit der Plattform-API nach).
+- **Warum das Salz im Eintrag steht:** Es sagt ohne Keystore, ob eine verschlüsselte Profildatei die des Geräts ist
+  (gleiches Salz) oder eine mit Passwort (eigenes Salz). Damit ist „Keystore-Schlüssel weg“ von „Passwort nötig“
+  unterscheidbar, auch nach einem Absturz mitten im Wechsel.
+- **Ein Keystore-Schlüssel je Eintrag.** Ein neuer Eintrag berührt nie den Schlüssel eines anderen. Hängt die
+  Profildatei an einem Eintrag, wird er nie ersetzt, auch wenn er sich nicht laden lässt. Einer, der sich nicht laden
+  lässt und an dem die Datei nicht hängt, wird samt Keystore-Schlüssel beiseitegelegt (`.unusable-<Zeit>`), nicht
+  gelöscht.
+
+**Umstellung bestehender Profile** beim ersten Schreiben nach dem nächsten Start (Tox schreibt das Profil gleich nach
+dem Start): (1) Eintrag anlegen: Keystore-Schlüssel erzeugen, einpacken, wieder auspacken und vergleichen,
+`.tmp` schreiben, `fsync`, `rename`, `fsync` des Verzeichnisses, zurücklesen und vergleichen. (2) Profil verschlüsseln,
+nach `<pk>.tox.tmp` schreiben, `fsync`, zurücklesen: Die Datei muss toxEsave sein, ihr Salz das des Eintrags und des
+Schlüssels, und mit dem Schlüssel entschlüsselt Byte für Byte das Profil ergeben. (3) Erst dann `rename` über
+`<pk>.tox`, `fsync` des Verzeichnisses (scheitert nur dieses, gilt das Schreiben als gelungen – die Datei ist
+ersetzt). Jede Prüfung, die scheitert, lässt die alte Datei stehen. Ein Absturz an jeder Stelle hinterlässt die alte
+oder die neue Datei, beide öffnen (Test: an jedem Punkt, auch zweimal hintereinander am selben). Reste des früheren
+`AtomicFile` (`.bak` von API < 30 ist die vollständige alte Fassung, `.new` von API ≥ 30 eine unfertige) werden vor dem
+ersten Lesen oder Schreiben aufgelöst.
+
+**Was die Umstellung nicht kann.** Toxi überschreibt die alte Klartext-Datei nicht gezielt. Auf Flash-Speicher
+(Wear-Leveling, Journale des Dateisystems) können Blöcke mit dem alten, unverschlüsselten Profil erhalten bleiben,
+bis sie überschrieben werden. Ein sicheres Löschen behauptet Toxi nirgends. Wer davon ausgehen muss, dass das Gerät
+vor der Umstellung kopiert wurde, braucht eine neue Identität.
+
+**Passwort.** Setzen: neuer Schlüssel mit neuem Salz, Profil damit schreiben und prüfen, erst dann wird der Schlüssel
+benutzt; danach werden Eintrag und Keystore-Schlüssel gelöscht (ein übrig gebliebener Eintrag ist harmlos, sein Salz
+passt nicht). Entfernen: zurück zum Geräteschutz – ein vorhandener, ladbarer Eintrag wird wiederverwendet –, **nie
+Klartext**; lässt sich der Geräteschutz nicht einrichten, bleibt das Passwort, und die Einstellungen sagen das.
+`Tox.changePassword` meldet sein Ergebnis erst, wenn die Datei geschrieben ist; „Passwort aktualisiert“ steht erst
+dann da. Profile mit Passwort fragen beim Start wie bisher.
+
+**Kein Keystore.** Lässt sich bei einem Profil ohne Passwort der Geräteschutz nicht einrichten (Keystore-Fehler),
+schreibt Toxi es wie bisher unverschlüsselt, sagt in den Einstellungen genau das samt Kürzel und versucht es bei jedem
+Start erneut. Vor dem ersten Schreiben behaupten die Einstellungen nichts.
+
+**Schlüssel verloren.** Kann das Gerät ein Profil ohne Passwort nicht öffnen (Keystore-Schlüssel fehlt oder passt
+nicht, Eintrag unlesbar, Keystore-Fehler, Datei beschädigt), zeigt Toxi statt der Passwortabfrage einen eigenen
+Bildschirm: was der Fall ist (drei Fassungen: Schlüssel weg oder passt nicht / Keystore hat diesmal versagt / Datei
+beschädigt), dass es nicht um ein Passwort geht, dass die Datei nicht verändert wurde, wie man aus einem Export
+wiederherstellt, und das Kürzel. Knöpfe: „Erneut versuchen“, „Beiseitelegen und wiederherstellen …“ (zweite
+Bestätigung; benennt Profil- und Schlüsseldatei in `.unopenable-<Zeit>` um, löscht nichts; danach Import oder neues
+Profil), „Beenden“. Ein Start im Hintergrund (Gerätestart, Aufwecken) meldet das per Benachrichtigung. Ein Passwort
+ändert daran nichts und wird nicht abgefragt.
+
+**Export.** Vor der Dateiauswahl fragt ein Dialog nach einem Passwort für die Datei (zweimal). Die Datei ist dann
+toxencryptsave mit diesem Passwort und neuem Salz – unabhängig vom Gerät und vom Profilpasswort, so wie qTox und
+andere Clients sie lesen. „Ohne Passwort exportieren …“ führt zu einer zweiten, ausdrücklichen Warnung. Nach dem
+Schreiben wird die Datei zurückgelesen, muss Byte für Byte stimmen und von toxcore (ohne Netz) mit dem Passwort
+geöffnet werden. Beendet Android die App, während die Datei ausgewählt wird, schreibt Toxi nichts und löscht die
+leere Datei, wo der Anbieter das erlaubt. Der Import von Profilen mit und ohne Passwort ist unverändert; ein
+importiertes Profil ohne Passwort wird beim ersten Schreiben durch das Gerät geschützt.
+
+**Mehrere Profile.** Toxi öffnet wie bisher das erste Profil im Verzeichnis; eine Oberfläche zum Wechseln gibt es
+nicht und kam nicht hinzu. Einträge gelten je öffentlichem Schlüssel; Profile beeinflussen sich nicht.
+
+**Bedrohungsmodell.** Geschützt ist die Profildatei (geheimer Tox-Schlüssel, Name, Kontaktliste) gegen jemanden,
+der eine Kopie der Dateien hat, aber nicht diesen Keystore: Abbild des Speichers, App-Daten auf einem anderen
+Gerät. **Nicht** geschützt ist sie gegen
+jemanden, der das entsperrte Telefon benutzen kann (Toxi startet ohne Abfrage), gegen Schadsoftware, die als Toxi
+läuft, und auf einem gerooteten Gerät – dort kann der Keystore die Passphrase auspacken lassen. Auf Geräten ohne
+Hardware-Keystore liegt der Keystore-Schlüssel selbst in Software; eine vollständige Kopie des Geräts enthält ihn
+dann. Ein Passwort schützt mehr: Ohne es lässt sich die Datei nicht öffnen, auch nicht auf diesem Gerät. Die Texte
+in den Einstellungen sagen genau das (Englisch und Deutsch) und nicht mehr. **Kehrseite:** Wird der Keystore
+zurückgesetzt oder werden die App-Daten auf ein anderes Gerät übertragen, lässt sich ein Profil ohne Passwort nur aus
+einem Export wiederherstellen. Die Einstellungen sagen das und raten zum Export.
+
+**Entscheidungen.**
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Format | toxencryptsave mit zufälliger Passphrase statt einer eigenen AES-Schicht um die Datei | Kein eigenes Format, keine eigene Kryptografie; die Datei bleibt ein Tox-Profil, das jeder Client mit der Passphrase liest |
+| Zeitpunkt der Umstellung | beim ersten Schreiben durch Tox, nicht vor dem Start | Tox schreibt ohnehin sofort nach dem Start; so geht jede Umstellung durch denselben geprüften Schreibweg |
+| Gerät-zu-Gerät-Übertragung (Android 12+) | Profil und Eintrag werden weiter übertragen (wie bisher, `data_extraction_rules.xml` nur kommentiert); auf dem neuen Gerät öffnet das Profil nicht, Toxi zeigt den Bildschirm oben | Den Schlüssel kann keine Übertragung mitnehmen. Ausnehmen hieße, dass das neue Gerät gar kein Profil sieht und still ein neues anbietet; so sieht der Nutzer, was los ist, und hat die Datei. **Das ist eine Verschlechterung gegenüber vorher, wo ein Profil ohne Passwort mitkam** – nur mit Passwort oder per Export geht es weiter |
+| Export | eigenes Passwort für die Datei statt der bisherigen stillen Kopie (mit Profilpasswort bzw. im Klartext) | Eine Kopie, die nur dieses Gerät öffnen kann, wäre kein Backup; Klartext nur nach ausdrücklicher Warnung |
+| Fehler beim Schreiben | Die Schreib-Coroutine endet abgebrochen statt mit einer Ausnahme im App-Scope; die alte Datei bleibt, das nächste Schreiben versucht es erneut | Vorher endete eine `IOException` dort unbehandelt im Scope der App, also mit einem Absturz |
+| Unbrauchbarer Eintrag, an dem die Datei nicht hängt | beiseitelegen, Schlüssel behalten | Nichts beweist, dass keine Kopie des Profils ihn braucht |
+| Schlüsselableitung | läuft wie bisher beim Passwort auf dem aufrufenden Thread, beim Start also auf dem Haupt-Thread, jetzt auch ohne Passwort | toxencryptsave bietet nur `tox_pass_key_derive*` (scrypt) an; die Zeit am Gerät ist **nicht gemessen** |
+
+**Tests.** Alle mit dem echten toxencryptsave aus toxcore (JNI, `TOXI_REQUIRE_NATIVE_TESTS=1`); auf der JVM steht
+statt des Android Keystore ein Ersatz mit echtem AES-GCM, der Schlüssel verlieren, vertauschen, ablehnen und Fehler
+werfen kann, und ein Dateisystem-Ersatz, der an jeder Datei- und Keystore-Operation einen Absturz simuliert.
+- `ProfileStoreTest` (domain, 22): Umstellung aus Klartext mit Absturz an jeder Stelle, auch zweimal hintereinander
+  an derselben (danach öffnet das Profil mit den gleichen Daten, der nächste Start beendet die Umstellung); Passwort
+  setzen und entfernen mit denselben Absturzpunkten; verlorener, fremder und abgelehnter Keystore-Schlüssel;
+  unlesbarer Eintrag; beschädigte Profildatei; Eintrag von vor dem Passwort; abweichendes Zurücklesen; Keystore ohne
+  Schlüssel; Export mit und ohne Passwort (von toxcore gelesen); Import fremder Profile; Profil mit Passwort aus einer
+  älteren Version; Beiseitelegen.
+- `DeviceProfileKeysTest` (14) und `AndroidSaveManagerTest` (11): Eintrag enthält die Passphrase nicht, jedes
+  geänderte Byte fällt auf, kein Eintrag für ein anderes Profil; Schreiben mit Zurücklesen von der Platte, Absturz an
+  jeder Stelle, Reste von `AtomicFile` vor und ab Android 11.
+- `ProfileProtectionTest` (app, 8): `Tox` und `ToxStarter` über echtem toxcore: neues Profil, Passwort setzen und
+  entfernen, Geräteschutz nicht einrichtbar (Passwort bleibt bzw. Klartext wie bisher, gemeldet, erneuter Versuch),
+  Schlüssel verloren (gemeldet, nichts verändert, Beiseitelegen nur auf Wunsch), Export.
+- Robolectric: `ProfileKeyLostScreenTest` (6), `ExportProfileDialogTest` (4), `SettingsScreenTest` (40, darunter die
+  neuen Texte englisch und deutsch), `SettingsViewModelTest` (13, Ergebnis erst nach dem Schreiben).
+- Instrumentiert, **nur kompiliert**: `DeviceProtectionTest` (domain) mit dem echten `AndroidKeystoreWrappingKey`.
+
+**Ergebnisse** (Zweig `ui/t3b`, Basis `79f17097`):
+
+| Prüfung | Ergebnis |
+|---|---|
+| Build | `./gradlew --max-workers=2 build assembleDebugAndroidTest` (mit Build-Cache): **BUILD SUCCESSFUL** in 12 min 10 s. Der Lauf davor scheiterte an einem Test, der noch den entfernten Text „A password would encrypt that file only“ erwartete; nur dieser Test wurde angepasst |
+| Unit-Tests | **1014 von 1014 bestanden** (app 728, core 91, domain 195), 0 übersprungen, gezählt aus den XML-Berichten. core und domain liefen im ersten vollständigen Build mit denselben Eingaben und waren im zweiten aktuell |
+| Lint | 0 Fehler; 14 Warnungen (app 13, domain 1), wie vorher |
+| ktlint | sauber |
+| `reuse lint` | konform (1103 Dateien) |
+| Release-APK (unsigniert) | 16 802 212 Bytes |
+| Test-APK | 1 182 013 Bytes, kompiliert; nicht ausgeführt (kein Emulator) |
+
+**Grenzen / nicht verifiziert.**
+- Kein Lauf auf einem Gerät oder Emulator. Der echte Android Keystore (TEE, StrongBox) ist nur über
+  `DeviceProtectionTest` angesprochen, und der ist nur kompiliert. Wie sich Keystores einzelner Hersteller bei
+  Updates, Zurücksetzen oder Wechsel der Displaysperre verhalten, ist nicht geprüft.
+- Gerät-zu-Gerät-Übertragung und Sicherung nicht ausprobiert; dass das Profil danach nicht öffnet und der Bildschirm
+  erscheint, folgt aus dem Code und den Tests mit vertauschtem Schlüssel.
+- Export und Import über das Storage Access Framework (`ContactListViewModel`, Dateiauswahl, Löschen der leeren
+  Datei) sind nicht getestet; getestet sind der Dialog und das, was `Tox`/`ProfileStore` exportieren. Ob qTox oder
+  andere Clients die Datei öffnen, ist nicht ausprobiert; sie ist toxencryptsave, wie toxcore es schreibt und liest.
+- Dauer der Schlüsselableitung (scrypt) beim Start auf dem Haupt-Thread nicht gemessen; auf langsamen Geräten droht
+  ein ANR-Dialog, wie bisher schon mit Passwort.
+- Reste des alten Klartext-Profils auf dem Flash: weder geprüft noch beseitigt (siehe oben).
+- Die Commits auf `ui/t3b` sind nur zusammen gebaut, nicht einzeln.
+
+**Risiken für bestehende Identitäten.** Ein Profil ohne Passwort wird beim ersten Start nach dem Update ohne
+Rückfrage umgestellt und hängt danach am Keystore dieses Geräts. Wer nicht exportiert, verliert es mit einem
+zurückgesetzten Keystore oder beim Gerätewechsel per Übertragung der App-Daten; vorher kam es mit. Toxi löscht die
+Datei in keinem dieser Fälle, aber ohne den Schlüssel ist sie nicht zu öffnen. Die Einstellungen raten zum Export;
+einen eigenen Hinweis beim ersten Start gibt es nicht (offen).
