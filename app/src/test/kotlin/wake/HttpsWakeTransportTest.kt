@@ -56,7 +56,8 @@ class HttpsWakeTransportTest {
 
     /**
      * A port that refuses connections and that nobody else can take while the test runs: bound, but not
-     * listening. A port that was closed can be bound again by any listener before the call reaches it.
+     * listening. Closing a server instead is not enough: while its thread waits in `accept()`, `close()`
+     * returns before the socket stops listening, and the call can still be accepted and served (seen under load).
      */
     private fun refusingPort(): Int {
         val held = Socket().closeLater().apply {
