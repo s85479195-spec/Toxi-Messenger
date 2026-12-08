@@ -167,6 +167,7 @@
     <string name="group_failure_no_such_invite">Die Einladung gibt es nicht mehr.</string>
     <string name="group_failure_same_role">Das Mitglied hat diese Rolle schon.</string>
     <string name="group_failure_bad_peer_limit">Tox nimmt diese Mitgliedergrenze nicht an.</string>
+    <string name="group_setting_not_passed_on">Geändert. Tox konnte es gerade an keines der Mitglieder weitergeben; ihre Apps bekommen es, wenn sie sich das nächste Mal mit deiner abgleichen.</string>
     <string name="group_failure_failed">Tox konnte das gerade nicht tun.</string>
 
     <string name="group_notification_channel">Gruppennachrichten</string>

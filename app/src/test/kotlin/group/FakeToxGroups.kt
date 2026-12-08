@@ -194,10 +194,19 @@ class FakeToxGroups : ToxGroups {
         return number
     }
 
-    private fun changeGroup(chatId: ChatId, call: String, change: (GroupState) -> GroupState) {
-        check(call)
+    // Like toxcore (gc_founder_set_*), a setting it could not pass on to anyone (FAIL_SEND) is kept all the
+    // same, unless [keptOnFailSend] is false.
+    private fun changeGroup(
+        chatId: ChatId,
+        call: String,
+        keptOnFailSend: Boolean = true,
+        change: (GroupState) -> GroupState,
+    ) {
+        val failure = fail(call)
+        if (failure != null && (failure.code.name != "FAIL_SEND" || !keptOnFailSend)) throw failure
         val number = groupOf(chatId)
         groups[number] = change(groups.getValue(number))
+        failure?.let { throw it }
     }
 
     override fun groupStateOf(chatId: ChatId): GroupState? = numberOf(chatId)?.let { groups[it] }
@@ -229,7 +238,8 @@ class FakeToxGroups : ToxGroups {
     }
 
     override fun setGroupTopicLock(chatId: ChatId, locked: Boolean) =
-        changeGroup(chatId, "topicLock") { it.copy(topicLocked = locked) }
+        // Locking sends the topic again first; if that cannot be sent, toxcore leaves the lock as it was.
+        changeGroup(chatId, "topicLock", keptOnFailSend = !locked) { it.copy(topicLocked = locked) }
 
     override fun setGroupVoice(chatId: ChatId, voice: GroupVoice) =
         changeGroup(chatId, "voice") { it.copy(voice = voice) }

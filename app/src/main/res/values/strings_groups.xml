@@ -201,6 +201,7 @@
     <string name="group_failure_no_such_invite">The invite is gone.</string>
     <string name="group_failure_same_role">The member has this role already.</string>
     <string name="group_failure_bad_peer_limit">Tox does not take this member limit.</string>
+    <string name="group_setting_not_passed_on">Changed. Tox could not pass it on to the members right now; their apps get it when they next sync with yours.</string>
     <string name="group_failure_failed">Tox could not do this now.</string>
 
     <!-- Notifications -->

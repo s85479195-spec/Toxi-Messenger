@@ -16,6 +16,7 @@ import im.tox.tox4j.core.enums.ToxMessageType
 import im.tox.tox4j.core.exceptions.ToxGroupKickPeerException
 import im.tox.tox4j.core.exceptions.ToxGroupSetPasswordException
 import im.tox.tox4j.core.exceptions.ToxGroupSetRoleException
+import im.tox.tox4j.core.exceptions.ToxGroupSetTopicLockException
 import im.tox.tox4j.core.exceptions.ToxGroupSetVoiceStateException
 import im.toxi.core.db.Database
 import im.toxi.core.repository.GroupInviteRepository
@@ -218,6 +219,26 @@ class GroupModerationTest {
         with(storedPeer(group, bob)) { assertEquals(true to User, online to role) }
         with(stored(group)) { assertEquals(GroupVoice.All to false, voice to hasPassword) }
         assertEquals(emptyList(), tox.peerCalls)
+    }
+
+    @Test
+    fun `a setting toxcore kept but could not pass on is stored and said so, one it did not keep is not`() {
+        val group = group()
+
+        tox.fail = { ToxGroupSetVoiceStateException(ToxGroupSetVoiceStateException.Code.FAIL_SEND) }
+        assertEquals(failed(GroupFailure.NotPassedOn), act { setVoice(group.chatId, GroupVoice.Founder) })
+        tox.fail = { ToxGroupSetPasswordException(ToxGroupSetPasswordException.Code.FAIL_SEND) }
+        assertEquals(failed(GroupFailure.NotPassedOn), act { setPassword(group.chatId, "geheim") })
+        tox.fail = { ToxGroupSetTopicLockException(ToxGroupSetTopicLockException.Code.FAIL_SEND) }
+        assertEquals(failed(GroupFailure.NotPassedOn), act { setTopicLock(group.chatId, false) })
+        // Locking sends the topic again first, and toxcore takes nothing back if that cannot be sent.
+        assertEquals(failed(GroupFailure.SendFailed), act { setTopicLock(group.chatId, true) })
+        tox.fail = { null }
+
+        assertEquals(GroupVoice.Founder to true, tox.groupStateOf(group.chatId)!!.run { voice to hasPassword })
+        with(stored(group)) {
+            assertEquals(listOf(GroupVoice.Founder, true, false), listOf(voice, hasPassword, topicLocked))
+        }
     }
 
     // The founder's controls

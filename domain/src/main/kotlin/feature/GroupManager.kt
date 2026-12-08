@@ -82,6 +82,12 @@ enum class GroupFailure {
     /** A peer limit outside 1 to MAX_GROUP_PEER_LIMIT. */
     BadPeerLimit,
 
+    /**
+     * One of the founder's settings: toxcore made the change but could not pass it on to any member yet. The
+     * members get it when their apps next sync with ours; Toxi stored it.
+     */
+    NotPassedOn,
+
     /** Any other failure of toxcore, or Tox is not running. */
     Failed,
 }
@@ -372,21 +378,34 @@ class GroupManager @Inject constructor(
         .distinctUntilChanged()
 
     /** With the lock, only the founder and moderators may set the topic. */
-    suspend fun setTopicLock(chatId: ChatId, locked: Boolean): GroupResult<Unit> =
-        changeSetting(chatId, { tox.setGroupTopicLock(chatId, locked) }) { setTopicLocked(it, locked) }
+    suspend fun setTopicLock(chatId: ChatId, locked: Boolean): GroupResult<Unit> = changeSetting(
+        chatId,
+        { tox.setGroupTopicLock(chatId, locked) },
+        { it.topicLocked == locked },
+    ) { setTopicLocked(it, locked) }
 
     /** Who may send messages to the whole group. Private messages are not affected. */
-    suspend fun setVoice(chatId: ChatId, voice: GroupVoice): GroupResult<Unit> =
-        changeSetting(chatId, { tox.setGroupVoice(chatId, voice) }) { setVoice(it, voice) }
+    suspend fun setVoice(chatId: ChatId, voice: GroupVoice): GroupResult<Unit> = changeSetting(
+        chatId,
+        { tox.setGroupVoice(chatId, voice) },
+        { it.voice == voice },
+    ) { setVoice(it, voice) }
 
     /** Public: announced in the DHT, anyone with the chat ID may join. Private: by invite only. */
-    suspend fun setPrivacy(chatId: ChatId, privacy: GroupPrivacy): GroupResult<Unit> =
-        changeSetting(chatId, { tox.setGroupPrivacy(chatId, privacy) }) { setPrivacy(it, privacy) }
+    suspend fun setPrivacy(chatId: ChatId, privacy: GroupPrivacy): GroupResult<Unit> = changeSetting(
+        chatId,
+        { tox.setGroupPrivacy(chatId, privacy) },
+        { it.privacy == privacy },
+    ) { setPrivacy(it, privacy) }
 
     /** How many peers may be in the group; who is in already stays when the limit is lower. */
     suspend fun setPeerLimit(chatId: ChatId, limit: Int): GroupResult<Unit> {
         if (limit !in 1..MAX_GROUP_PEER_LIMIT) return GroupResult.Failed(GroupFailure.BadPeerLimit)
-        return changeSetting(chatId, { tox.setGroupPeerLimit(chatId, limit) }) { setPeerLimit(it, limit) }
+        return changeSetting(
+            chatId,
+            { tox.setGroupPeerLimit(chatId, limit) },
+            { it.peerLimit == limit },
+        ) { setPeerLimit(it, limit) }
     }
 
     /**
@@ -395,9 +414,11 @@ class GroupManager @Inject constructor(
      */
     suspend fun setPassword(chatId: ChatId, password: String?): GroupResult<Unit> {
         val hasPassword = !password.isNullOrEmpty()
-        return changeSetting(chatId, { tox.changeGroupPassword(chatId, password) }) {
-            setHasPassword(it, hasPassword)
-        }
+        return changeSetting(
+            chatId,
+            { tox.changeGroupPassword(chatId, password) },
+            { it.hasPassword == hasPassword },
+        ) { setHasPassword(it, hasPassword) }
     }
 
     /** The group's password as toxcore has it, empty if there is none; read when asked for, never stored. */
@@ -441,14 +462,26 @@ class GroupManager @Inject constructor(
         return peerId to peer
     }
 
+    // [kept]: whether toxcore has the change, asked after FAIL_SEND.
     private suspend fun changeSetting(
         chatId: ChatId,
         change: () -> Unit,
+        kept: (GroupState) -> Boolean,
         store: GroupRepository.(chatId: String) -> Unit,
     ): GroupResult<Unit> = act {
         val self = tox.groupStateOf(chatId)?.selfRole ?: return@act failed(GroupFailure.NotMember)
         if (!GroupPermissions.canChangeGroupSettings(self)) return@act failed(GroupFailure.NoPermission)
-        change()
+        try {
+            change()
+        } catch (e: ToxException) {
+            // FAIL_SEND: no member could be sent the change right now. toxcore mostly keeps it all the same
+            // (gc_founder_set_*: signed, then broadcast), and the members get it when their apps next sync with
+            // ours. Locking the topic signs the topic first and takes nothing back if that cannot be sent.
+            if (e.code.name != "FAIL_SEND") throw e
+            val now = tox.groupStateOf(chatId)
+            if (now == null || !kept(now)) return@act failed(GroupFailure.SendFailed)
+            return@act failed(GroupFailure.NotPassedOn, write { groupRepository.store(chatId.string()) })
+        }
         done(Unit, write { groupRepository.store(chatId.string()) })
     }
 

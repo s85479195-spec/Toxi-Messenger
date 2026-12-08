@@ -33,6 +33,7 @@ private fun failureRes(failure: GroupFailure): Int = when (failure) {
     GroupFailure.NoSuchInvite -> R.string.group_failure_no_such_invite
     GroupFailure.SameRole -> R.string.group_failure_same_role
     GroupFailure.BadPeerLimit -> R.string.group_failure_bad_peer_limit
+    GroupFailure.NotPassedOn -> R.string.group_setting_not_passed_on
     GroupFailure.Failed -> R.string.group_failure_failed
 }
 
