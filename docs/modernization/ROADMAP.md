@@ -82,7 +82,7 @@ Re-Bootstrap, per-Chat-Benachrichtigungskanäle, Ruhezeiten. Akkuoptimierungs-Hi
 
 ### Phase G – Sicherheit & Migration
 Ergänzend zu T3: Passwort als `CharArray`, Log-Audit, verschlüsseltes Backup (Profil + DB),
-Wiederherstellungstest, Profil-Import aus aTox (Export-Datei) mit Anleitung.
+Wiederherstellungstest, Profil-Import aus aTox (Export-Datei) mit Anleitung. Stand: Log-Audit erledigt (BUILD_LOG §33).
 
 ### Phase H – Performance & Release
 Messungen (Macrobenchmark/Microbenchmark, Perfetto), gezielte Optimierung, reproduzierbare Builds

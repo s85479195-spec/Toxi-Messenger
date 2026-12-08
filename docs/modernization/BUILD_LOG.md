@@ -3100,3 +3100,67 @@ Robolectric-Screenshots.
   Inhalte dann zu verbergen, wäre ein eigener Punkt.
 - Die instrumentierten Tests (`migrate_10_to_11`, `EncryptedDatabaseTest`) und ein Durchgang auf Geräten mit
   Android 9/10, 11 und 13+ stehen aus.
+
+### Nachtrag zu §31 und §32: Zusammenführen, zwei Korrekturen, geprüfter Stand auf `main`
+
+C5 und danach C4 sind auf `main` zusammengeführt (Konflikte nur in BUILD_LOG und ROADMAP; §31 steht vor §32). Die
+vollständigen Builds dazwischen haben zwei Fehler gezeigt, die keiner der beiden Zweige allein hatte:
+
+- **Ausgehende Datei, die hängen bleibt (Produktionscode, seit aTox).** Nach dem C5-Merge scheiterte
+  `OutgoingFilesTest` „a picture without metadata is sent as it is and nothing is claimed“ mit einem leeren
+  Download. Ursache in `FileTransferManager.create`: Die Datei wurde toxcore angeboten (`tox.sendFile`), dann wurden
+  Zeile und Nachricht in die Datenbank geschrieben, und erst danach war die Übertragung in `fileTransfers` und
+  `outgoingFiles` bekannt. Fragt der Client des Kontakts den ersten Block in dieser Lücke an (auf Tox' Thread), fand
+  `sendChunk` nichts: Die Anfrage verfiel, die Übertragung stand. Im Test genügte dafür ein langsamer Lauf; am Gerät
+  braucht es einen Kontakt, der das Angebot sehr schnell annimmt. **Korrektur:** Die gewählte Datei wird vor dem
+  Angebot geöffnet (eine unlesbare wird gar nicht erst angeboten, statt angeboten und dann abgelehnt zu werden), und
+  die Übertragung ist direkt nach dem Angebot registriert; ihre Datenbank-ID folgt, sobald die Zeile geschrieben ist.
+  Ein Block, der davor angefordert wird, schreibt seinen Fortschritt nicht in die Datenbank; der nächste holt das nach.
+  Geprüft mit den Testklassen `OutgoingFilesTest` und `DeliveryFlowTest` (frisch ausgeführt) und im Build unten.
+  Einen Test, der die Lücke gezielt trifft, gibt es nicht: Sie liegt zwischen zwei Threads ohne Haken dazwischen.
+- **`DeliveryFlowTest` nach T3b.** Der Zustelltest aus C4 (auf einem Stand vor T3b geschrieben) startete Bob mit der
+  Profildatei, wie sie auf der Platte liegt. Seit §30 ist sie verschlüsselt (`LOAD_ENCRYPTED`). Er nimmt jetzt das
+  Profil im Klartext über `TestGraph.savedProfile()`, wie die Tests aus §30.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Build | `./gradlew build assembleDebugAndroidTest --no-build-cache --rerun-tasks`, **BUILD SUCCESSFUL** in 18 min 50 s (der Lauf davor scheiterte nur an `DeliveryFlowTest`, siehe oben; ein weiterer wurde durch einen Neustart der Umgebung abgebrochen) |
+| Unit-Tests | **1158 von 1158 bestanden** (app 871, core 91, domain 196), 0 übersprungen |
+| Lint | 0 Fehler; 14 Warnungen (app 13, domain 1), alle schon vorher vorhanden |
+| ktlint | sauber |
+| `reuse lint` | konform (1154 Dateien) |
+| Release-APK (unsigniert) | 17 184 989 Bytes |
+| Test-APK | 1 182 113 Bytes, kompiliert; nicht ausgeführt (kein Emulator), also auch nicht die Migration 10 → 11 auf SQLCipher und `DeviceProtectionTest` |
+
+Nicht geprüft bleibt, was §31 und §32 aufzählen: Gerät und Emulator, echte Entsperr-Abfrage und Biometrie, das Bild in
+der Liste der zuletzt benutzten Apps, TalkBack, andere Tox-Clients als Gegenseite, Zeiten am Telefon.
+
+## 33. G: Log-Audit – keine Schlüssel, Tox-IDs, Texte oder Dateinamen in Logs
+
+**Was.** Ein Punkt aus Phase G („Log-Audit“) und eine Regel des Projekts: keine Schlüssel oder Zugangsdaten in
+Logs. Der Release-Build entfernt `android.util.Log`-Aufrufe nicht (keine ProGuard-Regel dafür); jede Zeile landet im
+Logcat, den auf aktuellen Android-Versionen nur die App selbst, `adb` und Systemkomponenten lesen, bei Fehlerberichten
+aber auch Dritte. Durchgesehen: alle 168 `Log.*`-Aufrufe in `app`, `core` und `domain` (124 mit eingesetzten Werten),
+dazu `toString`-Ausgaben der geloggten Objekte. `println`/`printStackTrace` kommen nicht vor; toxcores eigenes Log
+wird nicht weitergeleitet.
+
+**Gefunden und behoben:**
+
+| Stelle | Was im Log stand | Jetzt |
+|---|---|---|
+| `MainActivity` (tox:-Link) | der ganze Link mit der Tox-ID, auch wenn er fehlerhaft war | nur „Got a tox: link“ bzw. die Länge |
+| `MainActivity` (Teilen) | **der ganze geteilte Text** | nur die Länge |
+| `ToxWrapper.acceptFriendRequest`, `ChatFragment` | voller öffentlicher Schlüssel des Kontakts (`PublicKey` hat kein eigenes `toString`) | Fingerabdruck (8 Zeichen) bzw. Fehlercode |
+| `FileTransferManager` | Dokument-URIs (können Dateiname und Ordner enthalten), ganze `FileTransfer`-Zeilen mit Dateiname und Ziel, Schlüssel bei zu großem Avatar | ohne URI, nur die Dateiart, Fingerabdruck |
+| `ChatFragment`, `ChatViewModel`, `GroupChatFragment` | Ausnahmetexte mit dem angetippten Link oder der URI bzw. dem Pfad einer gewählten Datei | nur die Klasse der Ausnahme |
+
+**Geprüft und unverändert:** `ToxOptions` im Start-Log enthält das Profil, `SavedataOptions.ToxSave`/`SecretKey`
+geben in `toString` aber nur die Länge aus (seit B3c); der geheime Schlüssel kam also nicht ins Log. Gruppen-IDs,
+Kontakte und Peers werden schon überall als Fingerabdruck geloggt; Push-Adressen nur als „https“ oder Fehlerart (§23);
+Intent-Ausgaben zeigen keine Extras. Proxy-Host und -Port stehen im Start-Log; das ist Konfiguration, kein Geheimnis
+(Tox-Proxys haben keine Zugangsdaten), bleibt aber ein Hinweis auf den Aufbau des Geräts.
+
+**Grenzen.** Eine Durchsicht, kein Werkzeug: Neue Log-Zeilen können wieder etwas ausgeben. Ein automatischer Test
+dafür wäre ein Textmuster über den Quellcode und würde mehr übersehen als finden; offen bleibt, Logs im Release-Build
+über R8 auf Warnungen und Fehler zu beschränken (`-assumenosideeffects` für `Log.v/d/i`), was die Ausgabe im
+Fehlerfall aber nicht ändert. Geprüft: kompiliert, domain-Tests, ktlint, und im Build oben.
