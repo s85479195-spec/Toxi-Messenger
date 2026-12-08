@@ -21,6 +21,7 @@ import android.graphics.Rect
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.util.Log
+import androidx.annotation.RequiresPermission
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
@@ -236,6 +237,7 @@ class NotificationHelper @Inject constructor(private val context: Context, priva
      * read then, and the reply is not shown either. It is not grouped by the contact's public key, which
      * apps that read notifications could see.
      */
+    @RequiresPermission(Manifest.permission.POST_NOTIFICATIONS)
     private fun showMessageNotificationWithout(
         contact: Contact,
         content: NotificationContent,
