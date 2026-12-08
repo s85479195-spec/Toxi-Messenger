@@ -15,6 +15,7 @@ import im.toxi.app.ToxService
 import im.toxi.app.vpn.VpnPolicy
 import im.toxi.core.vo.PublicKey
 import im.toxi.domain.feature.FileTransferManager
+import im.toxi.domain.feature.GroupManager
 import im.toxi.domain.feature.UserManager
 import im.toxi.domain.tox.SaveManager
 import im.toxi.domain.tox.Tox
@@ -36,10 +37,12 @@ class ToxStarter @Inject constructor(
     private val avEventListener: ToxAvEventListener,
     private val context: Context,
     private val vpnPolicy: VpnPolicy,
+    private val groupManager: GroupManager,
 ) {
     fun startTox(save: ByteArray? = null, password: String? = null): ToxSaveStatus {
         listenerCallbacks.setUp(eventListener)
         listenerCallbacks.setUp(avEventListener)
+        groupManager.attach(eventListener)
         // The one place Tox is started from. Under "only through a VPN" and without one, the instance
         // is made off the network; VpnEnforcer, run by the service, puts it on when the VPN is there.
         val options = vpnPolicy.toxOptions(save)

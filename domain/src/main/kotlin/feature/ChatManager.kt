@@ -15,9 +15,6 @@ import im.toxi.core.vo.PublicKey
 import im.toxi.core.vo.Sender
 import im.toxi.domain.tox.MAX_MESSAGE_LENGTH
 import im.toxi.domain.tox.Tox
-import java.nio.ByteBuffer
-import java.nio.CharBuffer
-import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -27,24 +24,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private const val TAG = "ChatManager"
-
-private fun String.chunked(chunkSizeInBytes: Int): MutableList<String> {
-    val encoder = StandardCharsets.UTF_8.newEncoder()
-    val tmp = ByteBuffer.allocate(chunkSizeInBytes - 1)
-    val input = CharBuffer.wrap(this)
-    val chunks: MutableList<String> = ArrayList()
-    var currentIdx = 0
-
-    do {
-        val res = encoder.encode(input, tmp, true)
-        val nextIdx = this.length - input.length
-        chunks.add(this.substring(currentIdx, nextIdx))
-        currentIdx = nextIdx
-        tmp.rewind()
-    } while (res.isOverflow)
-
-    return chunks
-}
 
 @Singleton
 class ChatManager @Inject constructor(
@@ -78,7 +57,7 @@ class ChatManager @Inject constructor(
             return@launch
         }
 
-        val msgs = message.chunked(MAX_MESSAGE_LENGTH)
+        val msgs = message.splitUtf8(MAX_MESSAGE_LENGTH)
         while (msgs.size > 1) {
             tox.sendMessage(publicKey, msgs.removeAt(0), type)
         }
@@ -99,7 +78,7 @@ class ChatManager @Inject constructor(
 
     fun resend(messages: List<Message>) = scope.launch {
         for (message in messages) {
-            val msgs = message.message.chunked(MAX_MESSAGE_LENGTH)
+            val msgs = message.message.splitUtf8(MAX_MESSAGE_LENGTH)
 
             while (msgs.size > 1) {
                 tox.sendMessage(PublicKey(message.publicKey), msgs.removeAt(0), message.type)

@@ -15,20 +15,31 @@ import im.tox.tox4j.core.data.ToxDhtId
 import im.tox.tox4j.core.data.ToxFileId
 import im.tox.tox4j.core.data.ToxFileNumber
 import im.tox.tox4j.core.data.ToxFriendNumber
+import im.tox.tox4j.core.data.ToxGroupChatId
+import im.tox.tox4j.core.data.ToxGroupNumber
+import im.tox.tox4j.core.data.ToxGroupPeerNumber
 import im.tox.tox4j.core.data.ToxPort
 import im.tox.tox4j.core.data.ToxPublicKey
 import im.tox.tox4j.core.enums.ToxFileControl
+import im.tox.tox4j.core.enums.ToxGroupTopicLock
 import im.tox.tox4j.core.exceptions.ToxBootstrapException
 import im.tox.tox4j.core.exceptions.ToxFileControlException
 import im.tox.tox4j.core.exceptions.ToxFileSendChunkException
 import im.tox.tox4j.core.exceptions.ToxFriendAddException
 import im.tox.tox4j.core.exceptions.ToxFriendCustomPacketException
+import im.tox.tox4j.core.exceptions.ToxGroupLeaveException
+import im.tox.tox4j.core.exceptions.ToxGroupSendPrivateMessageException
+import im.tox.tox4j.core.exceptions.ToxGroupStateQueryException
+import im.tox.tox4j.exceptions.ToxException
 import im.tox.tox4j.impl.jni.ToxAvImpl
 import im.tox.tox4j.impl.jni.ToxCoreImpl
+import im.toxi.core.vo.ChatId
 import im.toxi.core.vo.FileKind
+import im.toxi.core.vo.GroupPrivacy
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.PublicKey
 import im.toxi.core.vo.UserStatus
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
 
 private const val TAG = "ToxWrapper"
@@ -202,6 +213,145 @@ class ToxWrapper(
     }
 
     private fun contactByKey(pk: PublicKey): ToxFriendNumber = tox.friendByPublicKey(ToxPublicKey(pk.bytes()))
+
+    // Groups (NGC). Toxi names a group by its chat ID; the group numbers belong to this instance. The bindings
+    // have no tox_group_by_id, so the number is looked up among the groups toxcore lists. That list leaves out
+    // the groups that have not synced yet (gc_get_group_list lists only groups with shared state), so the
+    // numbers this instance handed out are kept as well, and checked before use: toxcore reuses them.
+    private val groupNumbers = ConcurrentHashMap<ChatId, Int>()
+
+    /** The groups this instance has, e.g. from the profile it was made with. */
+    fun getGroups(): List<GroupState> = tox.groupList.mapNotNull { groupState(it.value) }
+
+    fun groupChatId(groupNumber: Int): ChatId? = try {
+        ChatId.fromBytes(tox.groupGetChatId(ToxGroupNumber(groupNumber)).value)
+    } catch (_: ToxException) {
+        null
+    }
+
+    fun groupState(groupNumber: Int): GroupState? = try {
+        val group = ToxGroupNumber(groupNumber)
+        GroupState(
+            number = groupNumber,
+            chatId = ChatId.fromBytes(tox.groupGetChatId(group).value),
+            name = tox.groupGetName(group).decodeToString(),
+            topic = tox.groupGetTopic(group).decodeToString(),
+            privacy = tox.groupGetPrivacyState(group).toGroupPrivacy(),
+            voice = tox.groupGetVoiceState(group).toGroupVoice(),
+            topicLocked = tox.groupGetTopicLock(group) == ToxGroupTopicLock.ENABLED,
+            peerLimit = tox.groupGetPeerLimit(group),
+            hasPassword = tox.groupGetPassword(group).isNotEmpty(),
+            selfPublicKey = PublicKey.fromBytes(tox.groupSelfGetPublicKey(group).value),
+            selfName = tox.groupSelfGetName(group).decodeToString(),
+            selfRole = tox.groupSelfGetRole(group).toGroupRole(),
+            connecting = tox.groupIsConnected(group),
+        )
+    } catch (_: ToxException) {
+        null
+    }
+
+    fun groupPeer(groupNumber: Int, peerId: Int): GroupPeerState? = try {
+        val group = ToxGroupNumber(groupNumber)
+        val peer = ToxGroupPeerNumber(peerId)
+        GroupPeerState(
+            peerId = peerId,
+            publicKey = PublicKey.fromBytes(tox.groupPeerGetPublicKey(group, peer).value),
+            name = tox.groupPeerGetName(group, peer).decodeToString(),
+            role = tox.groupPeerGetRole(group, peer).toGroupRole(),
+            status = tox.groupPeerGetStatus(group, peer).toUserStatus(),
+        )
+    } catch (_: ToxException) {
+        null
+    }
+
+    fun createGroup(privacy: GroupPrivacy, name: String, selfName: String): GroupState =
+        stateOfNew(tox.groupNew(privacy.toToxType(), name.toByteArray(), selfName.toByteArray()))
+
+    fun joinGroup(chatId: ChatId, selfName: String, password: String?): GroupState {
+        val existing = findGroup(chatId)
+        val number =
+            tox.groupJoin(ToxGroupChatId(chatId.bytes()), selfName.toByteArray(), password.orEmpty().toByteArray())
+        // For a group it has already, toxcore reconnects and returns 0 instead of its number (gc_group_join).
+        return stateOfNew(existing ?: number)
+    }
+
+    fun acceptGroupInvite(friend: PublicKey, inviteData: ByteArray, selfName: String, password: String?): GroupState {
+        // For a group it has already, toxcore would make a second one with the same chat ID (gc_accept_invite).
+        chatIdOfInvite(inviteData)?.let(::findGroup)?.let { return stateOfNew(it) }
+        return stateOfNew(
+            tox.groupInviteAccept(
+                contactByKey(friend),
+                inviteData,
+                selfName.toByteArray(),
+                password.orEmpty().toByteArray(),
+            ),
+        )
+    }
+
+    fun inviteToGroup(chatId: ChatId, friend: PublicKey) =
+        tox.groupInviteFriend(groupByChatId(chatId), contactByKey(friend))
+
+    // toxcore removes the group on its next iteration.
+    fun leaveGroup(chatId: ChatId, partMessage: String) {
+        try {
+            tox.groupLeave(groupByChatId(chatId), partMessage.toByteArray())
+        } catch (e: ToxGroupLeaveException) {
+            // tox.h: the group is left even if the parting message could not be sent.
+            if (e.code != ToxGroupLeaveException.Code.FAIL_SEND) throw e
+        }
+        groupNumbers.remove(chatId)
+    }
+
+    fun sendGroupMessage(chatId: ChatId, type: MessageType, message: String): Int =
+        tox.groupSendMessage(groupByChatId(chatId), type.toToxType(), message.toByteArray()).value
+
+    /**
+     * Peer IDs are handed to the next peer once one leaves: the message goes out only if [peerId] still
+     * belongs to [peerKey].
+     */
+    fun sendGroupPrivateMessage(
+        chatId: ChatId,
+        peerId: Int,
+        peerKey: PublicKey,
+        type: MessageType,
+        message: String,
+    ): Int {
+        val group = groupByChatId(chatId)
+        val peer = ToxGroupPeerNumber(peerId)
+        val current = try {
+            PublicKey.fromBytes(tox.groupPeerGetPublicKey(group, peer).value)
+        } catch (_: ToxException) {
+            null
+        }
+        if (current != peerKey) {
+            throw ToxGroupSendPrivateMessageException(ToxGroupSendPrivateMessageException.Code.PEER_NOT_FOUND)
+        }
+        return tox.groupSendPrivateMessage(group, peer, type.toToxType(), message.toByteArray()).value
+    }
+
+    fun setGroupTopic(chatId: ChatId, topic: String) = tox.groupSetTopic(groupByChatId(chatId), topic.toByteArray())
+
+    fun setGroupSelfName(chatId: ChatId, name: String) = tox.groupSelfSetName(groupByChatId(chatId), name.toByteArray())
+
+    // A group toxcore just made or found can be queried at once; if it cannot, that is a failure of toxcore.
+    private fun stateOfNew(group: ToxGroupNumber): GroupState {
+        val state = groupState(group.value)
+            ?: throw ToxGroupStateQueryException(ToxGroupStateQueryException.Code.GROUP_NOT_FOUND)
+        groupNumbers[state.chatId] = group.value
+        return state
+    }
+
+    private fun findGroup(chatId: ChatId): ToxGroupNumber? {
+        val wanted = ToxGroupChatId(chatId.bytes())
+
+        // A group left a moment ago can vanish between listing and asking: it is then not the one wanted.
+        fun isWanted(group: ToxGroupNumber) = runCatching { tox.groupGetChatId(group) }.getOrNull() == wanted
+        return tox.groupList.firstOrNull(::isWanted)
+            ?: groupNumbers[chatId]?.let(::ToxGroupNumber)?.takeIf(::isWanted)
+    }
+
+    private fun groupByChatId(chatId: ChatId): ToxGroupNumber = findGroup(chatId)
+        ?: throw ToxGroupStateQueryException(ToxGroupStateQueryException.Code.GROUP_NOT_FOUND)
 
     // ToxAv, probably move these.
     fun startCall(pk: PublicKey) = av.call(contactByKey(pk), ToxAvBitRate(AUDIO_BIT_RATE), ToxAvBitRate(0))

@@ -17,6 +17,9 @@ import im.toxi.core.db.ContactDao
 import im.toxi.core.db.Database
 import im.toxi.core.db.FileTransferDao
 import im.toxi.core.db.FriendRequestDao
+import im.toxi.core.db.GroupDao
+import im.toxi.core.db.GroupInviteDao
+import im.toxi.core.db.GroupMessageDao
 import im.toxi.core.db.MessageDao
 import im.toxi.core.db.UserDao
 import javax.inject.Singleton
@@ -61,4 +64,16 @@ class DaoModule {
     @Singleton
     @Provides
     internal fun provideUserDao(db: Database): UserDao = db.userDao()
+
+    @Singleton
+    @Provides
+    internal fun provideGroupDao(db: Database): GroupDao = db.groupDao()
+
+    @Singleton
+    @Provides
+    internal fun provideGroupMessageDao(db: Database): GroupMessageDao = db.groupMessageDao()
+
+    @Singleton
+    @Provides
+    internal fun provideGroupInviteDao(db: Database): GroupInviteDao = db.groupInviteDao()
 }

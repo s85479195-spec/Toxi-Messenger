@@ -25,6 +25,9 @@ import im.toxi.core.db.Database
 import im.toxi.core.repository.ContactRepository
 import im.toxi.core.repository.FileTransferRepository
 import im.toxi.core.repository.FriendRequestRepository
+import im.toxi.core.repository.GroupInviteRepository
+import im.toxi.core.repository.GroupMessageRepository
+import im.toxi.core.repository.GroupRepository
 import im.toxi.core.repository.MessageRepository
 import im.toxi.core.repository.UserRepository
 import im.toxi.core.vo.ConnectionStatus
@@ -35,6 +38,7 @@ import im.toxi.domain.feature.ChatManager
 import im.toxi.domain.feature.ContactManager
 import im.toxi.domain.feature.ExportManager
 import im.toxi.domain.feature.FileTransferManager
+import im.toxi.domain.feature.GroupManager
 import im.toxi.domain.feature.UserManager
 import im.toxi.domain.metadata.MetadataScrubber
 import im.toxi.domain.tox.BootstrapNode
@@ -153,8 +157,11 @@ class TestGraph {
     )
     val db: Database = Room.inMemoryDatabaseBuilder(context, Database::class.java).allowMainThreadQueries().build()
     val saveManager = RecordingSaveManager()
+
+    /** Where Tox bootstraps from: nowhere, unless a test adds another instance on this machine. */
+    val bootstrapNodes = CopyOnWriteArrayList<BootstrapNode>()
     val nodeRegistry = object : BootstrapNodeRegistry {
-        override fun get(n: Int): List<BootstrapNode> = emptyList()
+        override fun get(n: Int): List<BootstrapNode> = bootstrapNodes.take(n)
         override fun reset() = Unit
     }
 
@@ -165,6 +172,9 @@ class TestGraph {
     val messageRepository: MessageRepository = moduleInternal(db.messageDao(), contactRepository)
     val fileTransferRepository: FileTransferRepository = moduleInternal(db.fileTransferDao())
     val friendRequestRepository: FriendRequestRepository = moduleInternal(db.friendRequestDao())
+    val groupRepository = GroupRepository(db.groupDao())
+    val groupMessageRepository = GroupMessageRepository(db.groupMessageDao())
+    val groupInviteRepository = GroupInviteRepository(db.groupInviteDao())
 
     val settings = Settings(context)
     val tox = RecordingTox(scope, contactRepository, userRepository, saveManager, nodeRegistry)
@@ -181,6 +191,7 @@ class TestGraph {
         fileTransferRepository,
         tox,
     )
+    val groupManager = GroupManager(scope, groupRepository, groupMessageRepository, groupInviteRepository, tox)
     val metadataScrubber = MetadataScrubber(context)
     val notificationHelper = NotificationHelper(context)
     val vpnGuard = FakeVpnGuard()
@@ -222,23 +233,30 @@ class TestGraph {
         ToxAvEventListener(),
         context,
         vpnPolicy,
+        groupManager,
     )
 
     /**
-     * Starts a new profile on real toxcore, without a password. Needs libtox4j-c for the build machine
-     * (`scripts/native/build-tox4j.sh host`): without it the test is skipped, unless
-     * TOXI_REQUIRE_NATIVE_TESTS=1 makes that a failure, as in the domain module.
+     * Starts a new profile on real toxcore, without a password, or the profile in [saveData]. Needs libtox4j-c
+     * for the build machine (`scripts/native/build-tox4j.sh host`): without it the test is skipped, unless
+     * TOXI_REQUIRE_NATIVE_TESTS=1 makes that a failure, as in the domain module. Without UDP, and with no
+     * [bootstrapNodes], the instance reaches nobody.
      */
-    fun startTox() {
-        val options = SaveOptions(saveData = null, udpEnabled = false, ProxyType.None, "", 0, ipv6Enabled = false)
+    fun startTox(
+        listener: ToxEventListener = ToxEventListener(),
+        udpEnabled: Boolean = false,
+        saveData: ByteArray? = null,
+    ) {
+        val options = SaveOptions(saveData, udpEnabled, ProxyType.None, "", 0, ipv6Enabled = false)
+        val savesBefore = saveManager.saves.size
         try {
-            tox.start(options, null, ToxEventListener(), ToxAvEventListener())
+            tox.start(options, null, listener, ToxAvEventListener())
         } catch (e: UnsatisfiedLinkError) {
             check(System.getenv("TOXI_REQUIRE_NATIVE_TESTS") != "1") { "libtox4j-c is required but missing: $e" }
             assumeTrue("libtox4j-c not built for this machine: $e", false)
         }
         // Starting writes the profile once.
-        awaitUntil("the first save") { saveManager.saves.isNotEmpty() }
+        awaitUntil("the first save") { saveManager.saves.size > savesBefore }
     }
 
     /**
