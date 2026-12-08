@@ -131,7 +131,7 @@ class GroupChatFragment : Fragment() {
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, uri.toUri()))
             } catch (e: ActivityNotFoundException) {
-                Log.w(TAG, "Nothing can open the link: $e")
+                Log.w(TAG, "Nothing can open the link (${e.javaClass.simpleName})")
             }
         },
     )

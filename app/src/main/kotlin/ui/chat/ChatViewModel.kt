@@ -460,7 +460,7 @@ class ChatViewModel @Inject constructor(
             if (column >= 0 && cursor.moveToFirst()) cursor.getString(column) else null
         }
     } catch (e: Exception) {
-        Log.w(TAG, "No name for the picked file: $e")
+        Log.w(TAG, "No name for the picked file (${e.javaClass.simpleName})")
         null
     }
 
@@ -484,7 +484,7 @@ class ChatViewModel @Inject constructor(
             try {
                 Picasso.get().load(location).resize(widthPx, 0).onlyScaleDown().get()?.asImageBitmap()
             } catch (e: Exception) {
-                Log.w(TAG, "No preview: $e")
+                Log.w(TAG, "No preview (${e.javaClass.simpleName})")
                 null
             }
         }

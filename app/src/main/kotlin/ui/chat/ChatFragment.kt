@@ -164,7 +164,7 @@ class ChatFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         viewModel.contact.observe(viewLifecycleOwner) { contact ->
             if (contact == null) {
-                Log.e(TAG, "Contact $contactPubKey does not exist, leaving chat")
+                Log.e(TAG, "Contact ${contactPubKey.take(8)} does not exist, leaving chat")
                 findNavController().popBackStack()
                 return@observe
             }
@@ -277,7 +277,7 @@ class ChatFragment : Fragment() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, uri.toUri()))
         } catch (e: ActivityNotFoundException) {
-            Log.w(TAG, "Nothing can open the link: $e")
+            Log.w(TAG, "Nothing can open the link (${e.javaClass.simpleName})")
         }
     }
 
@@ -322,7 +322,7 @@ class ChatFragment : Fragment() {
                     try {
                         resolver.openInputStream(uri.toUri())?.use(BitmapFactory::decodeStream)?.asImageBitmap()
                     } catch (e: Exception) {
-                        Log.w(TAG, "No avatar: $e")
+                        Log.w(TAG, "No avatar (${e.javaClass.simpleName})")
                         null
                     }
                 }
