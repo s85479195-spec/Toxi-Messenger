@@ -8,11 +8,13 @@ package im.toxi.app.ui.settings
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import android.os.PowerManager
 import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.getSystemService
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -104,12 +106,28 @@ class SettingsViewModel @Inject constructor(
         confirmCalling = getConfirmCalling(),
         runAtStartup = getRunAtStartup(),
         confirmQuitting = getConfirmQuitting(),
+        batteryOptimization = readBatteryOptimization(),
         udpEnabled = getUdpEnabled(),
         proxyType = getProxyType(),
         proxyAddress = getProxyAddress(),
         proxyPort = getProxyPort(),
         bootstrapNodeSource = getBootstrapNodeSource(),
     )
+
+    private fun readBatteryOptimization(): BatteryOptimization {
+        val power = context.getSystemService<PowerManager>() ?: return BatteryOptimization.Unknown
+        return if (power.isIgnoringBatteryOptimizations(context.packageName)) {
+            BatteryOptimization.Off
+        } else {
+            BatteryOptimization.On
+        }
+    }
+
+    /** Reads again whether battery optimisation applies to Toxi: the user may have changed it in Android's settings. */
+    fun refreshBatteryOptimization() {
+        val now = readBatteryOptimization()
+        if (now != state.batteryOptimization) state = state.copy(batteryOptimization = now)
+    }
 
     fun nospamAvailable(): Boolean = tox.started
     fun getNospam(): Int = tox.nospam

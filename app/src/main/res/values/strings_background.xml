@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="background_section">Background</string>
+    <string name="background_optimisation_off">Battery optimisation is off for Toxi</string>
+    <string name="background_optimisation_off_hint">Toxi stays reachable through its foreground service, which shows the permanent notification. Some manufacturers still stop apps in the background. No push server is involved.</string>
+    <string name="background_optimisation_on">Battery optimisation is on for Toxi</string>
+    <string name="background_optimisation_on_hint">Toxi stays reachable through its foreground service, which shows the permanent notification. With battery optimisation on, Android or the manufacturer may still stop it; then Toxi is offline until it runs again. No push server is involved.</string>
+    <string name="background_optimisation_unknown">Android does not say whether battery optimisation applies to Toxi</string>
+    <string name="background_optimisation_unknown_hint">Toxi stays reachable through its foreground service, which shows the permanent notification, as long as Android lets it run. No push server is involved.</string>
+    <string name="background_open_settings">Battery optimisation settings</string>
+    <string name="background_open_settings_hint">Opens Android\'s list of apps and their battery optimisation. The steps there differ between devices.</string>
+    <string name="background_settings_missing">Android could not open the settings for battery optimisation on this device.</string>
+</resources>

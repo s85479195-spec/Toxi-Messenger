@@ -62,12 +62,21 @@ class ContactProfileFragment : Fragment() {
                         publicKey = contact.publicKey,
                         picture = picture,
                         selfConnected = loaded?.second != false,
+                        pushUrlOffered = contact.pushUrlOffered,
+                        pushUrlApproved = contact.pushUrlApproved,
+                        pushUrlDeclined = contact.pushUrlDeclined,
                     )
                 },
                 onBack = { requireActivity().onBackPressedDispatcher.onBackPressed() },
                 onMessage = ::openChat,
                 onCopyKey = ::copyKey,
                 onDelete = ::delete,
+                pushUrlActions = PushUrlActions(
+                    onAgree = viewModel::approvePushUrl,
+                    onDecline = viewModel::declinePushUrl,
+                    onRemove = viewModel::removeApprovedPushUrl,
+                    onAskAgain = viewModel::forgetDeclinedPushUrl,
+                ),
                 snackbarState = snackbar,
             )
         }

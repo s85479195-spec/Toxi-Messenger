@@ -81,6 +81,10 @@ android {
                 // libtox4j-c for the build machine (scripts/native/build-tox4j.sh host): screens that start
                 // or probe Tox, like the proxy check in the settings, load it.
                 it.systemProperty("java.library.path", rootProject.file("build/native/host/lib").path)
+                // The exported Room schemas: the migration test builds the old database from them.
+                val schemas = rootProject.file("core/schemas")
+                it.systemProperty("toxi.roomSchemaDir", schemas.path)
+                it.inputs.dir(schemas).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("roomSchemas")
             }
         }
     }

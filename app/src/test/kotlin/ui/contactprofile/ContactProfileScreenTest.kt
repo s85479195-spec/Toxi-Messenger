@@ -35,6 +35,7 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 
 private const val KEY = "76518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
+private const val PUSH_URL = "https://ntfy.example.net/upT0x1Wak3AbCdEf0123456789?up=1"
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -55,6 +56,10 @@ class ContactProfileScreenTest {
     private var messages = 0
     private var copies = 0
     private var deletions = 0
+    private val agreed = mutableListOf<String>()
+    private val declined = mutableListOf<String>()
+    private val removed = mutableListOf<String>()
+    private val askedAgain = mutableListOf<String>()
 
     @Test
     fun `the profile shows name, status message, presence in words, connection and the whole key`() {
@@ -206,6 +211,156 @@ class ContactProfileScreenTest {
         saveScreenshot(rule.activity.window.decorView, "profile-contact-dark-small-large-font-end")
     }
 
+    // --- Push URL (waking the contact) ---
+
+    private val offline = grace.copy(connection = ConnectionStatus.None)
+
+    @Test
+    fun `there is no wake-up section while the contact offered no push URL`() {
+        show(offline)
+        rule.onNodeWithText("Delete contact").performScrollTo()
+        rule.onNodeWithText("Wake-up address").assertDoesNotExist()
+        rule.onNodeWithText("Agree").assertDoesNotExist()
+        rule.onNodeWithText("Remove").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an offered push URL is shown in full with what agreeing means, and the answer names that URL`() {
+        // The longest address a contact can send: 1000 bytes.
+        val long = "https://push.example/" + "a".repeat(979)
+        var state: ContactProfileState by mutableStateOf(offline)
+        rule.setContent { ToxiTheme { Screen(state) } }
+        for (url in listOf(PUSH_URL, long)) {
+            agreed.clear()
+            declined.clear()
+            state = offline.copy(pushUrlOffered = url)
+            rule.waitForIdle()
+
+            rule.onNodeWithText("Wake-up address").performScrollTo().assertIsDisplayed()
+            rule.onNodeWithText(
+                "Grace Hopper sent a push address so that you can wake up their device when they are offline:",
+            ).assertIsDisplayed()
+            rule.onNodeWithText(url).performScrollTo().assertIsDisplayed()
+            rule.onNodeWithText(
+                "If you agree, Toxi calls this address when you write to or call Grace Hopper while Grace Hopper " +
+                    "is offline. Whoever runs this server sees your IP address (unless Tox runs through a VPN or " +
+                    "proxy) and when you try to reach Grace Hopper. No message content is sent. Toxi cannot tell " +
+                    "who runs the server.",
+            ).performScrollTo().assertIsDisplayed()
+            rule.onNodeWithText("Remove").assertDoesNotExist()
+
+            rule.onNodeWithText("Agree").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+            rule.onNodeWithText("Decline").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+            assertEquals(listOf(url), agreed)
+            assertEquals(listOf(url), declined)
+        }
+        assertEquals(emptyList(), removed)
+    }
+
+    @Test
+    fun `an agreed push URL is shown with what it means and can be removed`() {
+        show(offline.copy(pushUrlApproved = PUSH_URL))
+
+        rule.onNodeWithText("You agreed that Toxi calls this address to wake up Grace Hopper:")
+            .performScrollTo()
+            .assertIsDisplayed()
+        rule.onNodeWithText(PUSH_URL).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(
+            "Toxi calls it when you write to or call Grace Hopper while Grace Hopper is offline, at most once a " +
+                "minute. Whoever runs this server sees your IP address (unless Tox runs through a VPN or proxy) " +
+                "and when you try to reach Grace Hopper. No message content is sent. After “Remove”, Toxi stops " +
+                "calling it and does not ask again for this address.",
+        ).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Agree").assertDoesNotExist()
+        rule.onNodeWithText("Decline").assertDoesNotExist()
+
+        rule.onNodeWithText("Remove").performScrollTo().performClick()
+        assertEquals(listOf(PUSH_URL), removed)
+        assertEquals(emptyList(), agreed)
+    }
+
+    @Test
+    fun `a declined push URL is shown with the way to be asked again, which calls nothing`() {
+        show(offline.copy(pushUrlDeclined = PUSH_URL))
+
+        rule.onNodeWithText("Wake-up address").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(
+            "You declined this address of Grace Hopper. Toxi does not call it and does not ask again when Grace " +
+                "Hopper sends it again:",
+        ).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(PUSH_URL).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(
+            "With “Ask again”, Toxi asks you the next time Grace Hopper sends this address. It is not called " +
+                "before you agree.",
+        ).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Agree").assertDoesNotExist()
+        rule.onNodeWithText("Remove").assertDoesNotExist()
+
+        rule.onNodeWithText("Ask again").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf(PUSH_URL), askedAgain)
+        assertEquals(emptyList(), agreed)
+        // The whole section with its button in view.
+        rule.onNodeWithText("Delete contact").performScrollTo()
+        saveScreenshot(rule.activity.window.decorView, "profile-contact-push-url-declined-en")
+    }
+
+    @Test
+    fun `an old decline is not shown once the contact sent a newer URL`() {
+        val newer = "https://push.example/new"
+        var state: ContactProfileState by mutableStateOf(
+            offline.copy(pushUrlDeclined = PUSH_URL, pushUrlOffered = newer),
+        )
+        rule.setContent { ToxiTheme { Screen(state) } }
+
+        rule.onNodeWithText(newer).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Agree").assertExists()
+        rule.onNodeWithText(PUSH_URL).assertDoesNotExist()
+        rule.onNodeWithText("Ask again").assertDoesNotExist()
+
+        state = offline.copy(pushUrlDeclined = PUSH_URL, pushUrlApproved = newer)
+        rule.onNodeWithText(newer).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Remove").assertExists()
+        rule.onNodeWithText(PUSH_URL).assertDoesNotExist()
+        rule.onNodeWithText("Ask again").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the offered push URL in English`() {
+        show(offline.copy(pushUrlOffered = PUSH_URL))
+        rule.onNodeWithText("Agree").performScrollTo().assertIsDisplayed()
+        // The whole section with its buttons in view.
+        rule.onNodeWithText("Delete contact").performScrollTo()
+        saveScreenshot(rule.activity.window.decorView, "profile-contact-push-url-offered-en")
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-notnight-xxhdpi")
+    fun `the offered push URL in German`() {
+        show(offline.copy(pushUrlOffered = PUSH_URL))
+        rule.onNodeWithText("Aufweck-Adresse").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(
+            "Wenn du zustimmst, ruft Toxi diese Adresse auf, wenn du Grace Hopper schreibst oder anrufst, während " +
+                "Grace Hopper offline ist. Wer diesen Server betreibt, sieht deine IP-Adresse (außer Tox läuft über " +
+                "ein VPN oder einen Proxy) und wann du versuchst, Grace Hopper zu erreichen. Nachrichteninhalte " +
+                "werden nicht gesendet. Toxi kann nicht erkennen, wer den Server betreibt.",
+        ).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Ablehnen").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Zustimmen").performScrollTo().assertIsDisplayed()
+        // The whole section with its buttons in view.
+        rule.onNodeWithText("Kontakt löschen").performScrollTo()
+        saveScreenshot(rule.activity.window.decorView, "profile-contact-push-url-offered-de")
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-night-xxhdpi")
+    fun `the agreed push URL in German, dark`() {
+        show(offline.copy(pushUrlApproved = PUSH_URL))
+        rule.onNodeWithText("Entfernen").performScrollTo().assertIsDisplayed()
+        // The whole section with its buttons in view.
+        rule.onNodeWithText("Kontakt löschen").performScrollTo()
+        saveScreenshot(rule.activity.window.decorView, "profile-contact-push-url-approved-de-dark")
+    }
+
     private fun render(name: String, state: ContactProfileState) {
         show(state)
         rule.onNodeWithText("Message").assertIsDisplayed()
@@ -224,5 +379,11 @@ class ContactProfileScreenTest {
         onMessage = { messages++ },
         onCopyKey = { copies++ },
         onDelete = { deletions++ },
+        pushUrlActions = PushUrlActions(
+            onAgree = { agreed += it },
+            onDecline = { declined += it },
+            onRemove = { removed += it },
+            onAskAgain = { askedAgain += it },
+        ),
     )
 }

@@ -119,6 +119,7 @@ class OutgoingFilesTest {
                 scope,
                 settings,
                 metadataScrubber,
+                friendWaker,
             )
         }
         vm.setActiveChat(PublicKey(PK))

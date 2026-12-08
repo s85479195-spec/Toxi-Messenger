@@ -59,6 +59,8 @@ path = [
     "app/src/debug/res/values/strings.xml",
     "app/src/main/AndroidManifest.xml",
     "app/src/main/res/navigation/nav_graph.xml",
+    # Exported by Room from the entities, which Toxi changed for this version.
+    "core/schemas/im.toxi.core.db.Database/6.json",
     "app/src/main/res/values*/strings.xml",
     "app/src/main/res/values/attrs.xml",
     "app/src/main/res/values/colors.xml",

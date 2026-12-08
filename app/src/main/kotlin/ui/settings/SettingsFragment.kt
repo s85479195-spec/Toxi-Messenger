@@ -6,7 +6,10 @@
 
 package im.toxi.app.ui.settings
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -27,6 +30,8 @@ import im.toxi.app.settings.BootstrapNodeSource
 import im.toxi.app.ui.design.composeScreen
 import im.toxi.app.vmFactory
 import kotlinx.coroutines.launch
+
+private const val TAG = "SettingsFragment"
 
 class SettingsFragment : Fragment() {
     private val vm: SettingsViewModel by viewModels { vmFactory }
@@ -61,6 +66,12 @@ class SettingsFragment : Fragment() {
         vm.committed.observe(viewLifecycleOwner) { committed ->
             if (committed) findNavController().popBackStack()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Back from Android's settings, where the user may have changed it.
+        vm.refreshBatteryOptimization()
     }
 
     private val actions = SettingsActions(
@@ -113,7 +124,24 @@ class SettingsFragment : Fragment() {
                 nav.navigate(R.id.action_settingsFragment_to_vpnFragment)
             }
         },
+        onBatterySettings = ::openBatterySettings,
     )
+
+    /**
+     * Android's list of apps and their battery optimisation. Some devices have no such screen or do not let
+     * apps open it; then the user is told so.
+     */
+    private fun openBatterySettings() {
+        try {
+            startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        } catch (e: ActivityNotFoundException) {
+            Log.w(TAG, "No battery optimisation settings: $e")
+            say(R.string.background_settings_missing)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Battery optimisation settings refused: $e")
+            say(R.string.background_settings_missing)
+        }
+    }
 
     private fun say(@StringRes text: Int) {
         viewLifecycleOwner.lifecycleScope.launch {

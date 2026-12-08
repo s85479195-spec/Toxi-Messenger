@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wake_for_call">%1$s aufwecken</string>
+    <string name="wake_requested">Toxi ruft die Push-Adresse von %1$s auf. Ob das Gerät aufwacht, hängt von der anderen Seite ab. Ruf an, sobald %1$s online ist.</string>
+    <string name="wake_recently">Toxi hat die Push-Adresse von %1$s schon vor weniger als einer Minute aufgerufen.</string>
+    <string name="wake_now_online">%1$s ist jetzt online. Du kannst anrufen.</string>
+    <string name="wake_vpn_paused">Tox ist pausiert, weil kein VPN aktiv ist. Toxi hat die Push-Adresse von %1$s nicht aufgerufen.</string>
+    <string name="wake_proxy_incomplete">Die Proxy-Einstellung ist unvollständig. Toxi hat die Push-Adresse von %1$s nicht aufgerufen.</string>
+    <string name="wake_unavailable">Toxi kann %1$s nicht aufwecken.</string>
+
+    <string name="wake_section">Aufweck-Adresse</string>
+    <string name="wake_offered_intro">%1$s hat eine Push-Adresse geschickt, damit du das Gerät aufwecken kannst, wenn %1$s offline ist:</string>
+    <string name="wake_offered_consequence">Wenn du zustimmst, ruft Toxi diese Adresse auf, wenn du %1$s schreibst oder anrufst, während %1$s offline ist. Wer diesen Server betreibt, sieht deine IP-Adresse (außer Tox läuft über ein VPN oder einen Proxy) und wann du versuchst, %1$s zu erreichen. Nachrichteninhalte werden nicht gesendet. Toxi kann nicht erkennen, wer den Server betreibt.</string>
+    <string name="wake_agree">Zustimmen</string>
+    <string name="wake_decline">Ablehnen</string>
+    <string name="wake_approved_intro">Du hast zugestimmt, dass Toxi diese Adresse aufruft, um %1$s aufzuwecken:</string>
+    <string name="wake_approved_consequence">Toxi ruft sie auf, wenn du %1$s schreibst oder anrufst, während %1$s offline ist, höchstens einmal pro Minute. Wer diesen Server betreibt, sieht deine IP-Adresse (außer Tox läuft über ein VPN oder einen Proxy) und wann du versuchst, %1$s zu erreichen. Nachrichteninhalte werden nicht gesendet. Nach „Entfernen“ ruft Toxi sie nicht mehr auf und fragt für diese Adresse nicht wieder.</string>
+    <string name="wake_remove">Entfernen</string>
+    <string name="wake_declined_intro">Du hast diese Adresse von %1$s abgelehnt. Toxi ruft sie nicht auf und fragt nicht wieder, wenn %1$s sie erneut schickt:</string>
+    <string name="wake_declined_consequence">Mit „Wieder fragen“ fragt Toxi dich, wenn %1$s diese Adresse das nächste Mal schickt. Aufgerufen wird sie erst nach deiner Zustimmung.</string>
+    <string name="wake_ask_again">Wieder fragen</string>
+
+    <string name="wake_offer_banner">%1$s bietet eine Aufweck-Adresse an – prüfe sie im Profil.</string>
+    <string name="wake_offer_review">Prüfen</string>
+</resources>

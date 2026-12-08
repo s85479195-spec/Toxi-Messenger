@@ -69,6 +69,16 @@ enum class NodeImportError { NoNodes, CopyFailed }
 
 /** Everything the settings screen shows. */
 @Immutable
+/** Whether Android's battery optimisation applies to Toxi (`PowerManager.isIgnoringBatteryOptimizations`). */
+enum class BatteryOptimization {
+    /** Toxi is exempt: Android does not restrict it to save battery. */
+    Off,
+    On,
+
+    /** Android did not answer. */
+    Unknown,
+}
+
 data class SettingsState(
     /** 0 follows the system, 1 is light, 2 is dark. */
     val theme: Int = 2,
@@ -89,6 +99,8 @@ data class SettingsState(
     val confirmCalling: Boolean = true,
     val runAtStartup: Boolean = false,
     val confirmQuitting: Boolean = true,
+    /** Read when the screen is shown and each time the user comes back to it, e.g. from Android's settings. */
+    val batteryOptimization: BatteryOptimization = BatteryOptimization.Unknown,
     val udpEnabled: Boolean = false,
     val proxyType: ProxyType = ProxyType.None,
     val proxyAddress: String = "",
@@ -136,6 +148,8 @@ data class SettingsActions(
     /** Show the open-source licences. */
     val onLicenses: () -> Unit = {},
     val onVpn: () -> Unit = {},
+    /** Open Android's list of apps and their battery optimisation. */
+    val onBatterySettings: () -> Unit = {},
 )
 
 private enum class Overlay { None, Password, Nospam, FtAutoAccept, ProxyType }
@@ -152,7 +166,7 @@ private fun digits(max: Int) = InputTransformation {
 
 /**
  * The settings, in groups: appearance, privacy and security, chats and
- * files, calls, general, network, about. Every explanation says what the
+ * files, calls, general, background, network, about. Every explanation says what the
  * code does and nothing more. A change is passed on at once; there is no
  * "save" for the screen as a whole. The network settings need Tox to
  * restart, which happens when the screen is left.
@@ -219,6 +233,7 @@ fun SettingsScreen(
                             leading = { RowIcon(ToxiIcons.LogOut) },
                         )
                     }
+                    BackgroundSection(state, actions)
                     NetworkSection(state, actions) { overlay = Overlay.ProxyType }
                     Section(stringResource(R.string.settings_section_about)) {
                         ListRow(
@@ -296,6 +311,49 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * Whether Android's battery optimisation applies to Toxi, and the way to Android's settings for it. Toxi does
+ * not ask for the exemption itself (no REQUEST_IGNORE_BATTERY_OPTIMIZATIONS): the user decides there.
+ */
+@Composable
+private fun BackgroundSection(state: SettingsState, actions: SettingsActions) {
+    Section(stringResource(R.string.background_section)) {
+        ListRow(
+            stringResource(
+                when (state.batteryOptimization) {
+                    BatteryOptimization.Off -> R.string.background_optimisation_off
+                    BatteryOptimization.On -> R.string.background_optimisation_on
+                    BatteryOptimization.Unknown -> R.string.background_optimisation_unknown
+                },
+            ),
+            supporting = stringResource(
+                when (state.batteryOptimization) {
+                    BatteryOptimization.Off -> R.string.background_optimisation_off_hint
+                    BatteryOptimization.On -> R.string.background_optimisation_on_hint
+                    BatteryOptimization.Unknown -> R.string.background_optimisation_unknown_hint
+                },
+            ),
+            leading = {
+                RowIcon(
+                    when (state.batteryOptimization) {
+                        BatteryOptimization.Off -> ToxiIcons.CircleCheck
+                        BatteryOptimization.On -> ToxiIcons.Alert
+                        BatteryOptimization.Unknown -> ToxiIcons.Info
+                    },
+                )
+            },
+        )
+        RowDivider()
+        ListRow(
+            stringResource(R.string.background_open_settings),
+            supporting = stringResource(R.string.background_open_settings_hint),
+            leading = { RowIcon(ToxiIcons.Settings) },
+            trailing = { RowIcon(ToxiIcons.ChevronRight) },
+            onClick = actions.onBatterySettings,
+        )
     }
 }
 

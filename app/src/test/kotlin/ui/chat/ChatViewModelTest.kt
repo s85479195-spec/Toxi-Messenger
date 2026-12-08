@@ -11,6 +11,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.app.ui.TestGraph
 import im.toxi.app.ui.awaitUntil
 import im.toxi.app.ui.ensurePicasso
+import im.toxi.app.wake.WakeDecision
+import im.toxi.app.wake.WakeSkipped
+import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.FileKind
 import im.toxi.core.vo.FileTransfer
@@ -18,11 +21,13 @@ import im.toxi.core.vo.Message
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.PublicKey
 import im.toxi.core.vo.Sender
+import im.toxi.domain.feature.CallState
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -38,6 +43,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
 
 private const val PK = "76518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
+private const val PUSH_URL = "https://push.example/up/ROBIN"
 
 /**
  * The view model of the chat over the real managers and a database in memory: what the screen asks for
@@ -49,10 +55,13 @@ class ChatViewModelTest {
     private lateinit var graph: TestGraph
     private lateinit var vm: ChatViewModel
     private lateinit var collecting: Job
+    private var now = 1_000_000L
+    private val wakeCalls get() = graph.wakeTransport.calls
 
     @BeforeTest
     fun setUp() {
         graph = TestGraph()
+        graph.friendWaker.clock = { now }
         graph.db.contactDao().save(Contact(PK, name = "Robin"))
         vm = graph.run {
             ChatViewModel(
@@ -67,6 +76,7 @@ class ChatViewModelTest {
                 scope,
                 settings,
                 metadataScrubber,
+                friendWaker,
             )
         }
         vm.setActiveChat(PublicKey(PK))
@@ -201,5 +211,65 @@ class ChatViewModelTest {
         // Sending a file means its content may be new.
         vm.createFt(picture.toUri())
         awaitUntil("the cached preview to be dropped") { vm.cachedPreview(location, 400) == null }
+    }
+
+    // --- Waking an offline contact ---
+
+    private fun agreeToPushUrl() {
+        graph.contactRepository.offerPushUrl(PK, PUSH_URL)
+        check(graph.contactRepository.approvePushUrl(PK, PUSH_URL))
+    }
+
+    private fun awaitCallState(expected: CallAvailability) =
+        awaitUntil("the call button to be $expected") { vm.callState.value == expected }
+
+    @Test
+    fun `the call button wakes an offline contact only with an agreed push URL`() {
+        vm.callState.observeForever {}
+        awaitCallState(CallAvailability.Unavailable)
+
+        agreeToPushUrl()
+        awaitCallState(CallAvailability.Wake)
+
+        graph.contactRepository.setConnectionStatus(PK, ConnectionStatus.UDP)
+        awaitCallState(CallAvailability.Available)
+        graph.contactRepository.setConnectionStatus(PK, ConnectionStatus.None)
+        awaitCallState(CallAvailability.Wake)
+
+        graph.contactRepository.removeApprovedPushUrl(PK, PUSH_URL)
+        awaitCallState(CallAvailability.Unavailable)
+        // An offer the user has not agreed to does not make the button wake anyone.
+        graph.contactRepository.offerPushUrl(PK, "https://push.example/up/ROBIN-NEW")
+        graph.contactRepository.setConnectionStatus(PK, ConnectionStatus.TCP)
+        awaitCallState(CallAvailability.Available)
+        graph.contactRepository.setConnectionStatus(PK, ConnectionStatus.None)
+        awaitCallState(CallAvailability.Unavailable)
+        assertEquals(emptyList(), wakeCalls)
+    }
+
+    @Test
+    fun `the wake button calls the push URL and starts no call`() {
+        agreeToPushUrl()
+
+        assertIs<WakeDecision.Send>(runBlocking { vm.wakeForCall() })
+        awaitUntil("the call to the push URL") { wakeCalls.isNotEmpty() }
+        assertEquals(PUSH_URL, wakeCalls.single().first.toString())
+        assertEquals(CallState.NotInCall, graph.callManager.inCall.value)
+
+        assertEquals(WakeSkipped.RecentlyWoken, runBlocking { vm.wakeForCall() })
+        assertEquals(1, wakeCalls.size)
+    }
+
+    @Test
+    fun `a message to an offline contact with an agreed push URL wakes it, also when it is queued`() {
+        vm.send("hello", MessageType.Normal)
+        awaitUntil("the first message to be queued") { messages().size == 1 }
+        assertEquals(emptyList(), wakeCalls, "nothing is called without the user's agreement")
+
+        agreeToPushUrl()
+        vm.send("are you there?", MessageType.Normal)
+        awaitUntil("the call to the push URL") { wakeCalls.isNotEmpty() }
+        assertEquals(PUSH_URL, wakeCalls.single().first.toString())
+        awaitUntil("the second message to be queued") { messages().size == 2 }
     }
 }

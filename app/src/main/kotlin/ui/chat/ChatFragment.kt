@@ -45,6 +45,8 @@ import im.toxi.app.requireStringArg
 import im.toxi.app.ui.design.Presence
 import im.toxi.app.ui.design.composeScreen
 import im.toxi.app.vmFactory
+import im.toxi.app.wake.WakeDecision
+import im.toxi.app.wake.WakeSkipped
 import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.PublicKey
@@ -139,6 +141,7 @@ class ChatFragment : Fragment() {
                     canAttach = contact != null && contact?.connectionStatus != ConnectionStatus.None,
                     preparingFiles = preparing,
                     uncleanable = uncleanable.map { it.displayName },
+                    wakeOffer = contact?.pushUrlOffered != null,
                 ),
                 input = viewModel.input,
                 actions = actions,
@@ -184,6 +187,7 @@ class ChatFragment : Fragment() {
             )
         },
         onCall = ::navigateToCallScreen,
+        onWake = ::wakeForCall,
         onEndCall = viewModel::onEndCall,
         onExportHistory = {
             val time = SimpleDateFormat("""yyyy-MM-dd'T'HH-mm-ss""", Locale.getDefault()).format(Date())
@@ -234,6 +238,25 @@ class ChatFragment : Fragment() {
             R.id.action_chatFragment_to_callFragment,
             bundleOf(CONTACT_PUBLIC_KEY to contactPubKey),
         )
+    }
+
+    /**
+     * The call button while the contact is offline and the user agreed to their push address: Toxi calls that
+     * address and says so; no call is started, toxcore cannot call a friend who is offline.
+     */
+    private fun wakeForCall() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val text = when (viewModel.wakeForCall()) {
+                is WakeDecision.Send -> R.string.wake_requested
+                WakeSkipped.RecentlyWoken -> R.string.wake_recently
+                WakeSkipped.Online -> R.string.wake_now_online
+                WakeSkipped.VpnPaused -> R.string.wake_vpn_paused
+                WakeSkipped.ProxyIncomplete -> R.string.wake_proxy_incomplete
+                WakeSkipped.NoContact, WakeSkipped.NotAgreed, WakeSkipped.NotHttps -> R.string.wake_unavailable
+            }
+            val name = viewModel.contact.value?.name.orEmpty().ifEmpty { getString(R.string.contact_default_name) }
+            Toast.makeText(requireContext(), getString(text, name), Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun openLink(uri: String) {

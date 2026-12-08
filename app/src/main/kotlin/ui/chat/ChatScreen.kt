@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import im.toxi.app.R
 import im.toxi.app.truncated
 import im.toxi.app.ui.design.Avatar
+import im.toxi.app.ui.design.Banner
 import im.toxi.app.ui.design.DateSeparator
 import im.toxi.app.ui.design.EmptyState
 import im.toxi.app.ui.design.ListRow
@@ -141,6 +142,11 @@ data class ChatState(
     val preparingFiles: Int = 0,
     /** The names of picked files whose metadata cannot be removed: the user is asked whether to send them. */
     val uncleanable: List<String> = emptyList(),
+    /**
+     * The contact sent a push URL to be woken with and the user has not answered yet. The chat only points
+     * to the contact profile, where the address and what agreeing means are shown; it decides nothing.
+     */
+    val wakeOffer: Boolean = false,
 )
 
 /** What the user can do on the chat screen. */
@@ -149,6 +155,8 @@ class ChatActions(
     val onOpenProfile: () -> Unit = {},
     /** Open the call screen: from the call button (after the confirmation, if asked for) and the ongoing-call bar. */
     val onCall: () -> Unit = {},
+    /** The call button while [ChatState.call] is [CallAvailability.Wake]: wake the contact; no call is started. */
+    val onWake: () -> Unit = {},
     val onEndCall: () -> Unit = {},
     val onExportHistory: () -> Unit = {},
     /** After the confirmation. */
@@ -200,7 +208,13 @@ fun ChatScreen(
                 state = state,
                 onBack = actions.onBack,
                 onOpenProfile = actions.onOpenProfile,
-                onCall = { if (state.confirmCall) overlay = Overlay.ConfirmCall else actions.onCall() },
+                onCall = {
+                    when {
+                        state.call == CallAvailability.Wake -> actions.onWake()
+                        state.confirmCall -> overlay = Overlay.ConfirmCall
+                        else -> actions.onCall()
+                    }
+                },
                 onExportHistory = actions.onExportHistory,
                 onClearHistory = { overlay = Overlay.ConfirmClear },
             )
@@ -211,6 +225,13 @@ fun ChatScreen(
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             if (state.callStartedAt != null) {
                 OngoingCallBar(state.name, state.callStartedAt, elapsedRealtime, actions.onCall, actions.onEndCall)
+            }
+            if (state.wakeOffer) {
+                Banner(
+                    stringResource(R.string.wake_offer_banner, state.name),
+                    icon = ToxiIcons.Bell,
+                    action = stringResource(R.string.wake_offer_review) to actions.onOpenProfile,
+                )
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val items = state.items
@@ -394,10 +415,13 @@ private fun ChatTopBar(
             }
             PlainIconButton(
                 icon = ToxiIcons.Phone,
-                // During a call with this contact the button leads back to it.
-                contentDescription = stringResource(
-                    if (state.call == CallAvailability.Active) R.string.ongoing_call else R.string.call,
-                ),
+                // During a call with this contact the button leads back to it; while they are offline with
+                // an agreed push address it wakes them.
+                contentDescription = when (state.call) {
+                    CallAvailability.Active -> stringResource(R.string.ongoing_call)
+                    CallAvailability.Wake -> stringResource(R.string.wake_for_call, state.name)
+                    else -> stringResource(R.string.call)
+                },
                 onClick = onCall,
                 enabled = state.call != CallAvailability.Unavailable,
             )

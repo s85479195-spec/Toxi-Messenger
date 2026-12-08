@@ -3,6 +3,8 @@
 
 package im.toxi.app.ui.settings
 
+import android.os.PowerManager
+import androidx.core.content.getSystemService
 import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.app.FakeDatabaseStartup
@@ -32,6 +34,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
 
 private const val NEW_NOSPAM = 0x1234ABCD
@@ -68,6 +71,25 @@ class SettingsViewModelTest {
             FakeDatabaseStartup(),
         )
     }.also { jobs += it.viewModelScope.coroutineContext.job }
+
+    @Test
+    fun `whether battery optimisation applies is read at the start and again when asked`() {
+        val power = shadowOf(checkNotNull(graph.context.getSystemService<PowerManager>()))
+        val app = graph.context.packageName
+        power.setIgnoringBatteryOptimizations(app, false)
+        val vm = viewModel()
+        assertEquals(BatteryOptimization.On, vm.state.batteryOptimization)
+
+        // The user turned it off in Android's settings and came back.
+        power.setIgnoringBatteryOptimizations(app, true)
+        assertEquals(BatteryOptimization.On, vm.state.batteryOptimization)
+        vm.refreshBatteryOptimization()
+        assertEquals(BatteryOptimization.Off, vm.state.batteryOptimization)
+
+        power.setIgnoringBatteryOptimizations(app, false)
+        vm.refreshBatteryOptimization()
+        assertEquals(BatteryOptimization.On, vm.state.batteryOptimization)
+    }
 
     @Test
     fun `the state carries the protection of the database that is open`() {

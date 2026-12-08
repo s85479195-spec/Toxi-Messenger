@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2019-2021 aTox contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -53,4 +54,22 @@ data class Contact(
 
     @ColumnInfo(name = "draft_message")
     var draftMessage: String = "",
+
+    /**
+     * The push URL the contact sent to wake their device (TRIfA's packet 181), waiting for the user's
+     * answer. Never called. At most one of this and [pushUrlApproved] is set.
+     */
+    @ColumnInfo(name = "push_url_offered")
+    var pushUrlOffered: String? = null,
+
+    /** The push URL the user agreed to: Toxi calls it to wake the contact. Only ever the one that was shown. */
+    @ColumnInfo(name = "push_url_approved")
+    var pushUrlApproved: String? = null,
+
+    /**
+     * The push URL the user declined, or agreed to and then removed. When the contact sends it again (TRIfA
+     * does at every connection), it is not offered again. Never called.
+     */
+    @ColumnInfo(name = "push_url_declined")
+    var pushUrlDeclined: String? = null,
 )

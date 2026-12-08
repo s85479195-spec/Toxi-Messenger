@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -34,6 +35,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.app.ui.design.Presence
 import im.toxi.app.ui.saveScreenshot
@@ -251,6 +253,64 @@ class ChatScreenTest {
         show(state(presence = Presence.Offline), ChatActions(onCall = { calls++ }))
         rule.onNodeWithContentDescription("Call").assertIsNotEnabled().performClick()
         assertEquals(0, calls)
+    }
+
+    @Test
+    fun `an offline contact with an agreed push address is woken by the call button, without a call`() {
+        val fired = mutableListOf<String>()
+        show(
+            state(presence = Presence.Offline).copy(call = CallAvailability.Wake, confirmCall = true),
+            ChatActions(onCall = { fired += "call" }, onWake = { fired += "wake" }),
+        )
+
+        rule.onNodeWithContentDescription("Call").assertDoesNotExist()
+        // The confirmation is about calling; waking calls nobody, so it is not asked.
+        rule.onNodeWithContentDescription("Wake up Ada Lovelace").assertIsEnabled().performClick()
+        rule.onNodeWithText("Are you sure you wish to call?").assertDoesNotExist()
+        assertEquals(listOf("wake"), fired)
+    }
+
+    // --- A push address on offer ---
+
+    private val conversation get() = items(
+        listOf(
+            message("Are you there?", Sender.Sent, now - 5 * MINUTE),
+            message("Back tomorrow", Sender.Received, now - 2 * MINUTE),
+        ),
+    )
+
+    @Test
+    fun `a push address on offer is pointed out, and answered only in the profile`() {
+        val fired = mutableListOf<String>()
+        show(
+            state(conversation, presence = Presence.Offline).copy(wakeOffer = true),
+            ChatActions(onOpenProfile = { fired += "profile" }, onWake = { fired += "wake" }),
+        )
+
+        rule.onNodeWithText("Ada Lovelace offers a wake-up address – review it in the profile.").assertIsDisplayed()
+        // Nothing is decided here.
+        rule.onNodeWithText("Agree").assertDoesNotExist()
+        rule.onNodeWithText("Decline").assertDoesNotExist()
+        saveScreenshot(rule.activity.window.decorView, "chat-wake-offer-en")
+
+        rule.onNodeWithText("Review").assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf("profile"), fired)
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-night-xxhdpi")
+    fun `the push address on offer in German`() {
+        show(state(conversation, presence = Presence.Offline).copy(wakeOffer = true))
+        rule.onNodeWithText("Ada Lovelace bietet eine Aufweck-Adresse an – prüfe sie im Profil.").assertIsDisplayed()
+        rule.onNodeWithText("Prüfen").assertIsDisplayed()
+        saveScreenshot(rule.activity.window.decorView, "chat-wake-offer-de-dark")
+    }
+
+    @Test
+    fun `without an offer there is no such note`() {
+        show(state(conversation, presence = Presence.Offline))
+        rule.onNodeWithText("offers a wake-up address", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Review").assertDoesNotExist()
     }
 
     @Test

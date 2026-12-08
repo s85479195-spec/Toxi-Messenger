@@ -66,4 +66,61 @@ interface ContactDao {
 
     @Query("UPDATE contacts SET draft_message = :draft WHERE public_key = :publicKey")
     fun setDraftMessage(publicKey: String, draft: String)
+
+    /**
+     * The contact sent [url] as their push URL (TRIfA sends it at every connection). The URL the user already
+     * agreed to changes nothing. Any other URL ends an earlier agreement: it is not where the contact listens
+     * any more. It waits for the user's answer, unless the user declined exactly this URL before: then nothing
+     * is offered.
+     */
+    @Query(
+        "UPDATE contacts SET push_url_approved = NULL, push_url_offered = " +
+            "CASE WHEN push_url_declined IS NOT NULL AND push_url_declined = :url THEN NULL ELSE :url END " +
+            "WHERE public_key = :publicKey AND (push_url_approved IS NULL OR push_url_approved != :url)",
+    )
+    fun offerPushUrl(publicKey: String, url: String)
+
+    /**
+     * The contact withdrew their push URL: neither the offered nor the agreed one stays. A declined URL stays
+     * declined.
+     */
+    @Query("UPDATE contacts SET push_url_offered = NULL, push_url_approved = NULL WHERE public_key = :publicKey")
+    fun withdrawPushUrl(publicKey: String)
+
+    /**
+     * The user agreed to [shownUrl]. Only taken while it is still the URL on offer, so that a URL that
+     * arrived while the question was on screen is not agreed to unseen. Returns whether it was taken.
+     */
+    @Query(
+        "UPDATE contacts SET push_url_approved = push_url_offered, push_url_offered = NULL " +
+            "WHERE public_key = :publicKey AND push_url_offered = :shownUrl",
+    )
+    fun approvePushUrl(publicKey: String, shownUrl: String): Int
+
+    /**
+     * The user declined [shownUrl]: it is not offered again. A different URL that arrived meanwhile stays on
+     * offer.
+     */
+    @Query(
+        "UPDATE contacts SET push_url_declined = push_url_offered, push_url_offered = NULL " +
+            "WHERE public_key = :publicKey AND push_url_offered = :shownUrl",
+    )
+    fun declinePushUrl(publicKey: String, shownUrl: String)
+
+    /** The user no longer wants Toxi to call the agreed push URL [shownUrl]: it counts as declined. */
+    @Query(
+        "UPDATE contacts SET push_url_declined = push_url_approved, push_url_approved = NULL " +
+            "WHERE public_key = :publicKey AND push_url_approved = :shownUrl",
+    )
+    fun removeApprovedPushUrl(publicKey: String, shownUrl: String)
+
+    /**
+     * The user takes back declining [shownUrl]. Nothing is offered or agreed to by this: the next time the
+     * contact sends the URL, the user is asked again.
+     */
+    @Query(
+        "UPDATE contacts SET push_url_declined = NULL " +
+            "WHERE public_key = :publicKey AND push_url_declined = :shownUrl",
+    )
+    fun forgetDeclinedPushUrl(publicKey: String, shownUrl: String)
 }

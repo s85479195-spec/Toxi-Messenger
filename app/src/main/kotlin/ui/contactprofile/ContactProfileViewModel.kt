@@ -52,6 +52,11 @@ class ContactProfileViewModel @Inject constructor(
     /** False when the screen was restored before the profile was unlocked. */
     fun isToxRunning() = tox.started
 
+    fun approvePushUrl(shownUrl: String) = contactManager.approvePushUrl(publicKey, shownUrl)
+    fun declinePushUrl(shownUrl: String) = contactManager.declinePushUrl(publicKey, shownUrl)
+    fun removeApprovedPushUrl(shownUrl: String) = contactManager.removeApprovedPushUrl(publicKey, shownUrl)
+    fun forgetDeclinedPushUrl(shownUrl: String) = contactManager.forgetDeclinedPushUrl(publicKey, shownUrl)
+
     /**
      * Removes the contact with everything Toxi keeps about it: a running
      * call, its notifications, the friend in Tox, the chat history and the

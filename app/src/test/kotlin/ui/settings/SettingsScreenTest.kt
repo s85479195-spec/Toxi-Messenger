@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -82,6 +83,7 @@ class SettingsScreenTest {
         onImportNodes = { calls += "nodes=import" },
         onLicenses = { calls += "licenses" },
         onVpn = { calls += "vpn" },
+        onBatterySettings = { calls += "battery" },
     )
 
     private val defaults = SettingsState(nospam = 0x12AB34CD, version = "Toxi v1.2.3 — 45")
@@ -153,6 +155,45 @@ class SettingsScreenTest {
             .performScrollTo()
             .performClick()
         assertEquals(listOf("vpn"), calls)
+    }
+
+    @Test
+    fun `the background section says whether battery optimisation applies and leads to Android's settings`() {
+        var state by mutableStateOf(defaults.copy(batteryOptimization = BatteryOptimization.On))
+        show { state }
+
+        rule.onNodeWithText("Background").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Battery optimisation is on for Toxi").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(
+            "Toxi stays reachable through its foreground service, which shows the permanent notification. With " +
+                "battery optimisation on, Android or the manufacturer may still stop it; then Toxi is offline " +
+                "until it runs again. No push server is involved.",
+        ).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Battery optimisation settings").performScrollTo()
+        saveScreenshot(rule.activity.window.decorView, "settings-background-light")
+
+        state = defaults.copy(batteryOptimization = BatteryOptimization.Off)
+        rule.onNodeWithText("Battery optimisation is off for Toxi").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Some manufacturers still stop apps in the background.", substring = true).assertExists()
+        rule.onNodeWithText("Battery optimisation is on for Toxi").assertDoesNotExist()
+
+        state = defaults.copy(batteryOptimization = BatteryOptimization.Unknown)
+        rule.onNodeWithText("Android does not say whether battery optimisation applies to Toxi")
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        assertEquals(emptyList(), calls)
+        rule.onNodeWithText("Battery optimisation settings").performScrollTo().assertHasClickAction().performClick()
+        assertEquals(listOf("battery"), calls)
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-night-xxhdpi")
+    fun `the background section in German`() {
+        show(defaults.copy(batteryOptimization = BatteryOptimization.Off))
+        rule.onNodeWithText("Akku-Optimierung ist für Toxi aus").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Einstellungen zur Akku-Optimierung").performScrollTo().assertIsDisplayed()
+        saveScreenshot(rule.activity.window.decorView, "settings-background-de-dark")
     }
 
     @Test
@@ -549,7 +590,7 @@ class SettingsScreenTest {
         render("settings-light-green-full", busy.copy(accent = ToxiVariant.Green), ToxiVariant.Green)
 
     @Test
-    @Config(qualifiers = "w360dp-h12000dp-night-xhdpi", fontScale = 2f)
+    @Config(qualifiers = "w360dp-h14000dp-night-xhdpi", fontScale = 2f)
     fun `all settings with the largest font`() {
         render("settings-dark-large-font-full", busy)
         // Nothing is cut off: the pickers wrap and the last row is still there.
