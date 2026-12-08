@@ -2731,3 +2731,35 @@ Rückfrage umgestellt und hängt danach am Keystore dieses Geräts. Wer nicht ex
 zurückgesetzten Keystore oder beim Gerätewechsel per Übertragung der App-Daten; vorher kam es mit. Toxi löscht die
 Datei in keinem dieser Fälle, aber ohne den Schlüssel ist sie nicht zu öffnen. Die Einstellungen raten zum Export;
 einen eigenen Hinweis beim ersten Start gibt es nicht (offen).
+
+### Nachtrag zu §30: Prüfung, eine Korrektur und geprüfter Stand auf `main`
+
+T3b ist auf `main` zusammengeführt (Konflikt nur im BUILD_LOG), zusammen mit der Korrektur aus dem Nachtrag zu §24
+(Gruppen beim Start). Beim Durchsehen fiel ein Fall auf, den ich korrigiert habe:
+
+- **Unlesbare Schlüsseldatei.** Lässt sich der Eintrag `<pk>.devicekey` nicht lesen, kann Toxi nicht sagen, ob die
+  verschlüsselte Profildatei die des Geräts ist oder ein Benutzerpasswort hat (etwa ein beschädigter Eintrag von vor
+  dem Setzen des Passworts). `ProfileStore.open` probiert in diesem Fall ein angegebenes Passwort schon, der
+  Bildschirm sagte aber „Dein Profil hat keins“ und bot keine Eingabe an. Jetzt hat dieser Fall einen eigenen Text
+  (die Schlüsseldatei ist nicht lesbar; wer ein Passwort gesetzt hat, gibt es ein) und den Knopf „Passwort eingeben“,
+  der zur gewohnten Passwortabfrage führt. Die anderen Fälle (Schlüssel weg, Keystore-Fehler, Datei beschädigt)
+  bleiben, wie §30 sie beschreibt: Dort ist sicher, dass die Datei die des Geräts ist.
+- **Tests:** `ProfileStoreTest` „a profile with a password opens with it when a record left over from before is
+  unreadable“ (echtes toxencryptsave: ohne Passwort der Bildschirm, falsches Passwort abgelehnt, richtiges öffnet);
+  `ProfileKeyLostScreenTest` „an unreadable key file does not say the profile has no password, and offers the
+  password“; im bestehenden Test für einen verlorenen Schlüssel wird geprüft, dass dort kein Passwort-Knopf erscheint.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Build | `./gradlew build assembleDebugAndroidTest --no-build-cache --rerun-tasks`, **BUILD SUCCESSFUL** in 21 min 11 s |
+| Unit-Tests | **1042 von 1042 bestanden** (app 755, core 91, domain 196), 0 übersprungen |
+| Lint | 0 Fehler; 14 Warnungen (app 13, domain 1), alle schon vorher vorhanden |
+| ktlint | sauber |
+| `reuse lint` | konform |
+| Release-APK (unsigniert) | 16 827 888 Bytes |
+| Test-APK | 1 182 013 Bytes, kompiliert; nicht ausgeführt (kein Emulator), also auch nicht `DeviceProtectionTest` |
+
+Nicht geprüft bleibt, was §30 aufzählt, vor allem der echte Android Keystore auf einem Gerät, die Übertragung auf ein
+anderes Gerät und die Dauer der Schlüsselableitung beim Start. Der Hinweis zum Export beim ersten Start, den §30 als
+offen nennt, folgt gesondert.
+
