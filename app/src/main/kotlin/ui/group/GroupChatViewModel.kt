@@ -35,6 +35,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 private const val STOP_TIMEOUT_MS = 5_000L
@@ -59,6 +61,7 @@ class GroupChatViewModel @Inject constructor(
 
     private val active = MutableStateFlow(false)
     private val failures = Channel<GroupFailure>(Channel.BUFFERED)
+    private val sending = Mutex()
 
     /** Why a message or a reconnection did not go out, once per try. */
     val sendFailures: Flow<GroupFailure> = failures.receiveAsFlow()
@@ -124,18 +127,23 @@ class GroupChatViewModel @Inject constructor(
      */
     fun send(text: String, type: MessageType) {
         val target = _privateTo.value
+        // One after the other, in the order they were sent: the mutex is fair, and the coroutine starts at once.
         viewModelScope.launch {
-            val stored = withContext(Dispatchers.IO) { groupRepository.find(chatId.string()) }
-            val connected = stored != null && statusOf(stored) == GroupStatus.Connected
-            val result = when {
-                !connected -> GroupResult.Failed(GroupFailure.Disconnected)
-                target == null -> groupManager.sendMessage(chatId, text, type)
-                else -> groupManager.sendPrivateMessage(chatId, PublicKey(target), text, type)
-            }
-            if (result is GroupResult.Failed) {
-                if (input.text.isEmpty()) input.setTextAndPlaceCursorAtEnd(text)
-                failures.send(result.failure)
-            }
+            sending.withLock { sendNow(text, type, target) }
+        }
+    }
+
+    private suspend fun sendNow(text: String, type: MessageType, target: String?) {
+        val stored = withContext(Dispatchers.IO) { groupRepository.find(chatId.string()) }
+        val connected = stored != null && statusOf(stored) == GroupStatus.Connected
+        val result = when {
+            !connected -> GroupResult.Failed(GroupFailure.Disconnected)
+            target == null -> groupManager.sendMessage(chatId, text, type)
+            else -> groupManager.sendPrivateMessage(chatId, PublicKey(target), text, type)
+        }
+        if (result is GroupResult.Failed) {
+            if (input.text.isEmpty()) input.setTextAndPlaceCursorAtEnd(text)
+            failures.send(result.failure)
         }
     }
 

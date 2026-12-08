@@ -173,7 +173,8 @@ class GroupViewModelsTest {
         chat.send("hello all", MessageType.Normal)
         chat.send("waves", MessageType.Action)
 
-        awaitUntil("both messages to be stored") { messages(id.string()).size == 2 }
+        awaitUntil("both messages to be stored or refused") { messages(id.string()).size + failures.size >= 2 }
+        assertEquals(emptyList(), failures.toList())
         assertEquals(
             listOf(Sender.Sent to "hello all", Sender.Sent to "waves"),
             messages(id.string()).map { it.sender to it.message },
