@@ -29,6 +29,7 @@ import im.toxi.app.R
 import im.toxi.app.settings.BootstrapNodeSource
 import im.toxi.app.ui.design.composeScreen
 import im.toxi.app.vmFactory
+import im.toxi.app.wake.Reachability
 import kotlinx.coroutines.launch
 
 private const val TAG = "SettingsFragment"
@@ -70,8 +71,9 @@ class SettingsFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        // Back from Android's settings, where the user may have changed it.
+        // Back from Android's settings, where the user may have changed it; or from installing a distributor.
         vm.refreshBatteryOptimization()
+        vm.refreshWakeUp()
     }
 
     private val actions = SettingsActions(
@@ -125,6 +127,18 @@ class SettingsFragment : Fragment() {
             }
         },
         onBatterySettings = ::openBatterySettings,
+        onReachability = { reachability ->
+            when (reachability) {
+                Reachability.UnifiedPush -> vm.turnOnWakeUp(requireActivity()) { found ->
+                    // The answer may come after the user left the screen.
+                    if (!found && view != null) say(R.string.reach_no_distributor_chosen)
+                }
+                Reachability.AlwaysOnline -> {
+                    vm.turnOffWakeUp()
+                    say(R.string.reach_off_done)
+                }
+            }
+        },
     )
 
     /**

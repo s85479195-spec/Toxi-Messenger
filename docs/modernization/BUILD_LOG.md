@@ -1353,3 +1353,205 @@ Verhalten des Systems ab Android 12 aus den AOSP-Quellen (`SplashscreenContentDr
   dahinter liegt. Kein Code der App setzt sie anders; nicht auf einem Gerät angesehen.
 - Navigation (Leiste unten oder Seitenleiste) bleibt offen: Frage an den Product Owner. Onboarding als eigene
   Seiten gibt es nicht.
+
+## 23. T5 Teil 2: Toxi per UnifiedPush weckbar
+
+Ziel (E9, T5 Teil 2): Toxi selbst lässt sich **auf Wunsch** über UnifiedPush wecken. Standard bleibt „Immer online
+(Vordergrunddienst)“; wer nichts ändert, merkt nichts davon. Im Modus „Aufwecken per UnifiedPush“ läuft `ToxService`
+(und damit Tox) nur, solange Toxi gebraucht wird, und danach etwa 3 Minuten; dazwischen ist Toxi offline. Kontakte
+bekommen die Push-Adresse in Paket 181 (GEMP), wie TRIfA sie schickt. Toxi selbst kontaktiert dafür keinen Server:
+Die Verteiler-App (etwa ntfy) hält die Verbindung zu ihrem Push-Server, liefert die Adresse und stellt Push-Nachrichten
+zu.
+
+**Grundlage.** GEMP wie in §21. Jeder Aufruf des Connectors stammt aus seinen Quellen (Sources-JAR 3.3.6) und dem AAR
+(Manifest, `classes.jar`, POM): `UnifiedPush.getDistributors`, `getSavedDistributor`,
+`tryUseCurrentOrDefaultDistributor`, `register(context, instance, messageForDistributor)`, `unregister(context,
+instance)` und `PushService` mit `onNewEndpoint`, `onMessage`, `onRegistrationFailed`, `onUnregistered`,
+`onTempUnavailable`. Wie TRIfA Paket 181 schickt und liest, aus seinen Quellen (Zweig `zoff99/dev003`:
+`MainActivity.java`, `HelperRelay.java`, `TRIFAGlobals.java`, gelesen am 2026-12-08).
+
+**Abhängigkeiten** (in `components.json`; `NOTICE.md` mit `:app:generateNotice` neu erzeugt; `checkLicenseInventory`
+und `checkNotice` grün):
+- `org.unifiedpush.android:connector` **3.3.6**, Apache-2.0. Das AAR enthält auch Web-Push-Code aus Tink
+  (`com.google.crypto.tink.apps.fixed_webpush`, „Copyright 2017 Google Inc.“, Apache-2.0); der Eintrag nennt ihn. Das
+  Manifest des AAR bringt `WAKE_LOCK` (hatte Toxi schon), `<queries>` für die Aktionen `LINK`, `REGISTER` und
+  `UNREGISTER` der Verteiler-Apps, die nicht exportierte `LinkActivity` und zwei **exportierte** Komponenten (siehe
+  Härtung).
+- Der POM des Connectors verlangt zur Laufzeit `com.google.crypto.tink:tink` 1.24.0, die JVM-Variante; deren POM zieht
+  `protobuf-java`, `google-http-client`, `conscrypt-openjdk-uber`, `gson`, `jsr305` und `error_prone_annotations`
+  nach. Toxi schließt sie aus (`exclude(group = "com.google.crypto.tink", module = "tink")`) und nimmt
+  **`com.google.crypto.tink:tink-android` 1.24.0**, dieselbe Version als Android-Variante. Sie enthält protobuf-javalite
+  4.33.6 unter `com.google.crypto.tink.shaded.protobuf` (BSD-3-Clause), daher im Eintrag „Apache-2.0 AND
+  BSD-3-Clause“ mit dem Lizenztext von protobuf.
+- Neu im Release-Graphen (`:app:dependencies`, `releaseRuntimeClasspath`) außerdem, über `tink-android`: `gson` 2.13.2
+  und `jsr305` 3.0.2 (beide Apache-2.0); `error_prone_annotations` steigt von 2.15.0 auf 2.41.0 (Apache-2.0). Kein
+  `protobuf-java`, kein zweites Tink. `checkReleaseDuplicateClasses` grün, R8 (`minifyReleaseWithR8`) ohne „Missing
+  class“.
+
+**Aufbau** (`app/src/main/kotlin/wake/`).
+- **Speicher:** `WakeUpStore`, eigene SharedPreferences `wake_up`, **keine** Datenbank-Migration: die Wahl
+  (`AlwaysOnline`, Standard, oder `UnifiedPush`), die Push-Adresse (nur eine, die `pushUrlProblem` aus §21 annimmt:
+  https, Host, höchstens 1000 Bytes UTF-8 …), der Stand der Registrierung mit dem Grund eines Fehlschlags und die
+  öffentlichen Schlüssel der Kontakte, die eine Adresse bekommen und noch nicht zurückgezogen bekommen haben.
+  Push-Dienst und Vordergrunddienst lesen ihn, bevor die Datenbank offen ist. Die Adresse wird nie geloggt (wer sie
+  hat, kann das Gerät wecken).
+- **Einstellungen → Hintergrund → Erreichbarkeit:** zwei Optionen, „Immer online (Vordergrunddienst)“ (Standard) und
+  „Aufwecken per UnifiedPush“. Ohne Verteiler-App (`getDistributors`, ohne Toxi selbst) ist die zweite gesperrt, und
+  ein Text sagt, was fehlt: eine UnifiedPush-Verteiler-App wie ntfy; Toxi betreibt keinen eigenen Server. Vor dem
+  Einschalten ein Dialog mit den Folgen: wann Toxi läuft und dass die dauerhafte Benachrichtigung dazwischen
+  verschwindet; dass jeder Kontakt, der online kommt, die Adresse bekommt und daran den Push-Server sieht; dass jeder,
+  der sie hat, das Telefon wecken, darüber aber nichts lesen kann (Toxi beachtet den Inhalt nicht); dass der Push-Server
+  sieht, wann geweckt wird, Nachrichten aber nie über ihn laufen; dass Kontakte ohne Unterstützung (fast alle außer
+  TRIfA und Toxi) Toxi nur erreichen, solange es online ist, und TRIfA nur Adressen einiger Push-Server aufruft; dass
+  Toxi selbst keinen Server kontaktiert; was geschieht, wenn Android den Start verweigert; mit Passwort, dass ein
+  Aufwecken Toxi nicht entsperren kann; dass Android nach der Verteiler-App fragen kann. Erst „Einschalten“ ändert
+  etwas. Danach zeigt der Abschnitt die Verteiler-App und den Stand (wartet; registriert, mit dem Host des
+  Push-Servers; fehlgeschlagen, mit Grund; Adresse wird nicht weitergegeben; beendet; Server vorübergehend nicht
+  erreichbar), bei „fehlgeschlagen“, „nicht weitergegeben“ und „beendet“ mit „Erneut registrieren“ (ohne zweiten
+  Dialog). Die drei Hinweise zur Akku-Optimierung haben je eine Fassung für den Weckmodus. Neu gelesen in `onResume`
+  und bei jeder Änderung im Speicher.
+- **Einschalten** (`WakeUpSwitch.turnOn`): Komponenten des Connectors einschalten, Stand „wartet“,
+  `tryUseCurrentOrDefaultDistributor` (gespeicherte oder Standard-Verteiler-App; bei mehreren ohne Standard zeigt der
+  Connector seine eigene Auswahl), dann `register(context, INSTANCE_DEFAULT, "Toxi")`. Wird keine gewählt, bleibt
+  alles wie vorher (Snackbar). Endet Toxi während der Auswahl, fällt es beim nächsten Start des Dienstes auf „Immer
+  online“ zurück. Bis eine https-Adresse da ist, bleibt Toxi online: Offline gehen darf es nur mit Wahl **und**
+  Adresse (`WakeUpStore.wakesUp`), damit das Einschalten Toxi nie stillschweigend unerreichbar macht.
+- **Ereignisse der Verteiler-App** (`ToxiPushService` erbt `PushService` des Connectors, nicht exportiert; die Logik
+  in `PushEvents`): beachtet nur für die Standard-Instanz und nur, solange der Weckmodus gewählt ist. Neue Adresse:
+  https → gespeichert, „registriert“, an alle Kontakte, die online sind; sonst nicht gespeichert, eine frühere Adresse
+  verworfen, Stand „wird nicht weitergegeben“, und Kontakte, die eine hatten, werden gebeten, sie zu vergessen.
+  Registrierung beendet (auch: Verteiler-App deinstalliert) → ebenso zurückgezogen. Fehlschlag → Grund in den
+  Einstellungen, eine Adresse von vorher bleibt. Server vorübergehend nicht erreichbar → nur Anzeige.
+- **Weitergabe** (`PushAddressSharer`): `decideShare` (reine Funktion): Weckmodus und https-Adresse → Paket 181 mit der
+  Adresse; sonst, falls der Kontakt eine Adresse haben kann → das leere Paket 181; sonst nichts. `pushAddressPacket`:
+  Byte 181, dann die Adresse in UTF-8, höchstens 1000 Bytes. Gesendet, sobald toxcore einen Kontakt als online meldet
+  (wie TRIfA; auch beim Wechsel zwischen UDP und TCP), und nach jeder Änderung der Adresse an alle, die online sind,
+  über `tox_friend_send_lossless_packet`
+  (`Tox.sendLosslessPacket`, neu offen für Tests). Nur bei `Success` gilt der Kontakt als „hat die Adresse“; nach dem
+  leeren Paket mit `Success` (oder wenn es den Freund nicht mehr gibt) wird er vergessen. Im Log nur Fingerabdruck und
+  Ergebnis.
+- **Ausschalten** (`turnOff`): `UnifiedPush.unregister`, Wahl zurück auf „Immer online“, Adresse und Stand gelöscht,
+  Komponenten aus, das leere Paket an alle, die die Adresse haben können und online sind; die übrigen bekommen es,
+  wenn sie das nächste Mal online sind, während Toxi läuft.
+- **Laufzeit** (`decideLifetime`, reine Funktion; Zustand in `WakeKeeper`, Schleife in
+  `ToxService.keepOnlineWhileNeeded`): Ohne Weckmodus oder ohne Adresse bleibt der Dienst immer, wie bisher. Im
+  Weckmodus bleibt er, solange die App auf dem Bildschirm ist (gestartete Activities, `ActivityLifecycleCallbacks`),
+  ein Anruf läuft oder klingelt oder eine Dateiübertragung läuft (`FileTransferDao.countRunning`, alle 15 s gefragt,
+  solange nur sie Toxi hält), und danach `WAKE_WINDOW_MS` = 3 min nach dem letzten Anlass: App verlässt den
+  Bildschirm, Anruf oder Übertragung endet, Push-Nachricht, Start des Dienstes, eingehende Nachricht,
+  Freundschaftsanfrage, Datei oder Anruf. Dann `tox.stop()` und `stopSelf()`; Uhr `elapsedRealtime`. Kommt die App
+  zurück, nachdem der Dienst für das Fenster gestoppt hat, wartet `MainActivity.onStart`, bis Tox gestoppt ist, und
+  startet es wieder (mit Passwort oder unvollständigem Proxy übernimmt die Kontaktliste, die danach fragt).
+- **Push-Nachricht** (`WakeKeeper.onPush`): Ihr Inhalt wird nicht beachtet. Höchstens alle 30 s beginnt eine Nachricht
+  ein neues Fenster, die anderen werden ignoriert. Läuft der Dienst, verlängert sie nur das Fenster; sonst
+  `startForegroundService`. Verweigert Android das (`ForegroundServiceStartNotAllowedException` ab Android 12, oder
+  `SecurityException`), kommt eine Benachrichtigung „Toxi wurde geweckt und ist noch offline“ – „Vielleicht will dich
+  jemand erreichen …“ (Kanal „Verpasstes Aufwecken“), die Toxi öffnet. Sie sagt nicht, dass ein Kontakt geschrieben
+  hat: Wecken kann jeder, der die Adresse hat. Ebenso, wenn der Dienst für eine Push-Nachricht startet und Tox nicht
+  von selbst starten kann; mit Passwort mit eigenem Text. `notifyToOpenToxi` (§17) zeigt den Text aufgeklappt jetzt
+  ganz (`BigTextStyle`), auch bei den Benachrichtigungen zur Datenbank.
+- **Registrierung erneuern:** Jeder Start des Dienstes, der nicht von einer Push-Nachricht kommt, ruft `register`
+  erneut auf, wie der Connector es empfiehlt; `getSavedDistributor` bemerkt dabei auch eine deinstallierte
+  Verteiler-App (der Connector meldet dann „beendet“).
+- **Härtung:** Der Connector bringt zwei exportierte Komponenten mit: `MessagingReceiverImpl` (der Empfänger für die
+  Verteiler-App) und `RaiseToForegroundService` (an den eine Verteiler-App bindet, um Toxi für die Zustellung kurz in
+  den Vordergrund zu heben). Toxis Manifest setzt beide auf `android:enabled="false"` (beim Empfänger mit
+  `tools:replace`, weil die Bibliothek `true` setzt). `PushComponents.setEnabled` schaltet sie mit
+  `setComponentEnabledSetting` nur ein, solange der Weckmodus gewählt ist, und gleicht sie bei jedem Start des Dienstes
+  der Wahl an. Im Release-Manifest (aapt2) nachgesehen: beide `enabled=false`, `ToxiPushService` `exported=false`. Aus
+  den Quellen: Der Empfänger beachtet nur Ereignisse mit einem Token, das der Connector bei der Registrierung vergeben
+  hat; `PushService.PushBinder` nimmt nur Aufrufe aus der eigenen UID an.
+- **Unverändert:** der Start beim Hochfahren (`BootReceiver` startet `ToxService`; im Weckmodus zählt der Start als
+  Anlass, nach 3 min geht Toxi offline), die Entscheidung über die Datenbank beim Start des Dienstes (§17) und „Tox nur
+  über ein VPN“ (§20, `VpnEnforcer` läuft, solange der Dienst läuft). Standard „Immer online“: Verhalten wie vorher.
+
+**Befunde zu TRIfA** (aus den Quellen, nicht gegen eine laufende TRIfA geprüft):
+- TRIfA schickt seine Adresse, wenn ein Freund online kommt, und allen bei einer neuen Adresse; Toxi tut dasselbe.
+- TRIfA übernimmt eine empfangene Adresse nur, wenn sie länger als `"https://".length() + 1` ist, und löscht sie nur
+  bei Länge 0. Das Paket kommt mit dem ID-Byte an; das leere Paket 181 hat Länge 1 und wird von TRIfA **nicht** als
+  Rückzug behandelt. Toxi schickt es trotzdem (GEMP sagt „leer = entfernen“, Toxi selbst versteht es, §21); bei
+  TRIfA-Kontakten bleibt eine zurückgezogene Adresse stehen, bis TRIfA eine neue bekommt.
+- TRIfA ruft nur Adressen bestimmter Push-Server auf (`HelperRelay.is_valid_pushurl_for_friend_with_whitelist`): seine
+  eigenen FCM-Gateways, `https://gotify1.unifiedpush.org/UP?token=`, `https://ntfy.sh/` nur, wenn sein Nutzer es
+  erlaubt, und einen Mozilla-Server nur mit eigener Einstellung. Eine Adresse eines selbst betriebenen ntfy weckt
+  Toxi über TRIfA also nicht. Der Dialog sagt das.
+
+**Tests (59 neue Unit-Tests, Robolectric/JVM).**
+- `WakeRulesTest` (10): `decideLifetime` (immer online wie bisher; beschäftigt; Fenster; genau 3 min),
+  `isNewPushWindow` (30 s), `decideShare`, Paket 181 (ID + UTF-8, ID allein, 1000/1001 Bytes), Adresse nicht in
+  `toString`.
+- `WakeKeeperTest` (10): Push startet Toxis Vordergrunddienst, höchstens einmal je 30 s; bei laufendem Dienst nur
+  Verlängerung; `ForegroundServiceStartNotAllowedException` und `SecurityException` → Benachrichtigung (Text
+  geprüft), eigener Text mit Passwort; Fenster beginnt, wenn die letzte Activity geht, und wandert nie zurück.
+- `PushEventsTest` (9): https-Adresse gespeichert und weitergegeben, nicht-https verworfen (auch eine frühere),
+  Adresse nicht im Log, Fehlschlag, Ende der Registrierung, vorübergehend nicht erreichbar, Push weckt, fremde
+  Instanz und ausgeschalteter Weckmodus ändern nichts.
+- `WakeUpSwitchTest` (7): Zustand der beiden Connector-Komponenten im `PackageManager` (aus bis zur Wahl, an beim
+  Einschalten, aus beim Ausschalten und ohne gewählte Verteiler-App), Angebot nur mit Verteiler-App, Erneuern beim
+  Start, Rückfall nach abgebrochener Auswahl. Die Verteiler-App spielt dabei `FakeUnifiedPush`.
+- `PushAddressSharerTest` (8, auf echtem toxcore über die Callbacks der App; die Pakete schreibt `RecordingTox`
+  mit, statt sie zu senden): wer online ist, bekommt Byte 181 + Adresse und gilt als Halter; bei jedem
+  Online-Kommen erneut; offline nichts; Rückzug an jeden Halter beim nächsten Online-Sein, dann vergessen; kommt
+  `FriendNotConnected` zurück (vorgegeben), wird niemand Halter, und ein Halter bleibt einer, bis der Rückzug
+  angekommen ist; nicht-https nie; Adresse nicht im Log; ohne laufendes Tox nichts. Dass toxcore Paket 181
+  überträgt, zeigt §21 (`ToxWrapperIntegrationTest`).
+- `ConnectorRoundTripTest` (1, echtes toxcore): eine nachgestellte Verteiler-App (im `ShadowPackageManager`
+  installiert) bekommt vom echten `UnifiedPush.register` den `REGISTER`-Broadcast (Paket, Name „Toxi“, Token) und
+  schickt mit diesem Token `NEW_ENDPOINT`, `MESSAGE` und `UNREGISTERED` an den **echten** `MessagingReceiverImpl` des
+  Connectors, der `ToxiPushService` bindet: Die Adresse geht als Paket 181 an den Kontakt, der online ist; die
+  Nachricht fordert den Start von `ToxService` an; ein unbekanntes Token ändert nichts; das Ende der Registrierung
+  zieht die Adresse zurück. `register` läuft mit einem `KeyManager` ohne Schlüssel (der Android-Keystore fehlt in
+  Robolectric).
+- `ToxServiceWakeTest` (6, echter `ToxService` mit echtem toxcore, Robolectric-Uhr): offline etwa 3 min nach dem
+  Start; bleibt, solange die App sichtbar ist, Fenster ab dem Verlassen; laufende Übertragung hält online, Fenster ab
+  ihrem Ende; ohne Adresse und mit „Immer online“ bleibt er; Ausschalten während des Fensters hält ihn.
+- `ReachabilitySettingsTest` (8): Standard „Immer online“, ohne Verteiler-App gesperrt mit Erklärung; Einschalten nur
+  über den Dialog („Abbrechen“ ändert nichts); Passwort-Absatz; Stände in den Einstellungen; zurück zu „Immer online“
+  sofort. Bilder EN hell und DE dunkel.
+- Angepasst: `TestGraph`, `SettingsViewModelTest`, `VpnEnforcementTest` (neue Konstruktorparameter),
+  `SettingsScreenTest` (höhere Bildfläche für die längere Seite). Neu in `TestGraph`:
+  `startToxAndAwaitContactsOffline`. Tox setzt nach jedem Start im Hintergrund alle Kontakte offline
+  (`Tox.loadContacts`); ein Kontakt, den ein Test gleich nach dem Start online setzt, konnte dadurch wieder offline
+  werden. So war `ConnectorRoundTripTest` im ersten Gesamtlauf rot (im Einzellauf grün); jetzt warten er und
+  `PushAddressSharerTest`, bis das geschehen ist.
+
+Bilder in `docs/modernization/evidence/t5/` (aus `app/build/outputs/screenshots`, verkleinert):
+`reachability-settings.jpg` (registriert, EN hell und DE dunkel), `reachability-dialog.jpg` (Dialog EN hell und DE
+dunkel, beide mit Passwort-Absatz), `reachability-no-distributor.jpg` (ohne Verteiler-App, EN und DE hell).
+
+| Schritt (Stand dieses Abschnitts) | Ergebnis |
+|---|---|
+| `./gradlew build` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | **gebaut + getestet**: BUILD SUCCESSFUL (12 min 1 s); 761 Unit-Tests (app 585, core 80, domain 96), davon 59 neu, 0 übersprungen, 0 fehlgeschlagen. Der erste Gesamtlauf war rot: `LicenseInventoryTest` (Adresse von FindBugs mit `http://`, jetzt `https://`) und `ConnectorRoundTripTest` (Rennen beim Start von Tox, siehe Tests). In einem Teillauf danach war einmal `OutgoingFilesTest` „the orientation of a jpeg is all that is left of its Exif“ rot (Test aus §19, hier nicht geändert; in beiden folgenden Gesamtläufen grün) |
+| Abhängigkeiten | `:app:dependencies` wie oben; `checkReleaseDuplicateClasses`, `checkLicenseInventory` und `checkNotice` grün; `minifyReleaseWithR8` ohne „Missing class“ |
+| `assembleRelease` (unsigniert) | 16 549 960 Bytes, +92 949 gegenüber 16 457 011 Bytes (Stand vor diesem Abschnitt, `7b69ab73`, gleich gebaut) |
+| Release-Manifest (`aapt2`) | `MessagingReceiverImpl` und `RaiseToForegroundService` `enabled=false`, `ToxiPushService` `exported=false`; Berechtigungen unverändert |
+| Lint | app 0 Fehler, 13 Warnungen (dieselben wie in §22; ein Lauf meldete zusätzlich `UseKtx` für `Uri.parse` in `SettingsViewModel`, jetzt `toUri()`); domain 1 Warnung (alt); core, tox4j keine |
+| ktlint | sauber |
+| `reuse lint` | konform (1017 Dateien mit Urheber- und Lizenzangabe) |
+| Gerätetests | kompiliert (`:app:` und `:core:compileDebugAndroidTestKotlin`), **nicht gelaufen** (kein Gerät/Emulator); eigene für Teil 2 gibt es keine |
+
+**Offen / nicht verifiziert:**
+- **Kein Lauf auf Gerät oder Emulator, keine echte Verteiler-App, kein Test gegen TRIfA.** Ob ntfy (oder eine andere
+  Verteiler-App) Toxi registriert, eine Adresse liefert und Toxi mit einer Push-Nachricht startet, ist nicht
+  beobachtet. Geprüft sind der Connector mit einer nachgestellten Verteiler-App in Robolectric und, in §21, Paket 181
+  zwischen zwei toxcore-Instanzen.
+- **Start aus dem Hintergrund ab Android 12** nicht geprüft: ob Android den Start des Vordergrunddienstes nach einer
+  Push-Nachricht erlaubt (der Connector setzt dafür auf `RaiseToForegroundService`, an den die Verteiler-App bindet),
+  hängt von Verteiler-App, Android-Version und Hersteller ab. Die Benachrichtigung bei einer Weigerung ist nur in
+  Robolectric geprüft.
+- Nicht gelaufen: `ConnectorUnifiedPush.register`/`unregister` mit dem `DefaultKeyManager` des Connectors (Schlüssel
+  für Web Push im Android-Keystore), die Auswahl der Verteiler-App (`LinkActivity`), das Verhalten bei einer
+  Verteiler-App, die deinstalliert wird.
+- Dass Android einem abgeschalteten Empfänger nichts zustellt und an einen abgeschalteten Dienst nicht binden lässt,
+  ist Android-Verhalten; geprüft ist nur der Zustand im `PackageManager`.
+- „Etwa 3 Minuten“: Das Fenster misst `elapsedRealtime`, aber die Verzögerung läuft über den Handler des
+  Hauptthreads; im Tiefschlaf kann sie länger dauern. Die Zeitpunkte leben im Speicher.
+- Eine Übertragung, die begonnen hat und dann hängt, hält Toxi online, bis Tox sie beim Offline-Gehen des Kontakts
+  zurücksetzt.
+- TRIfA: Rückzug wirkt dort nicht, nur bestimmte Push-Server (siehe oben).
+- Der Connector führt eine eigene SQLite-Datenbank (`unifiedpush-connector`, Registrierung und Schlüssel), außerhalb
+  von Toxis verschlüsselter Datenbank; sie enthält keine Nachrichten.
+- „Tox nur über ein VPN“ ohne VPN: Ein Aufwecken startet Tox pausiert, Toxi geht also nicht online, bis das VPN da ist.
+- „Beenden“ im Weckmodus beendet Toxi bis zur nächsten Push-Nachricht, die es wieder startet (der Dialog sagt das).
+- Tox speichert nichts für Kontakte, die offline sind: Eine Nachricht, vor der ein Kontakt Toxi weckt, kommt nur an,
+  wenn sein Client sie sendet, sobald Toxi online ist. Ob TRIfA das tut, ist nicht geprüft.

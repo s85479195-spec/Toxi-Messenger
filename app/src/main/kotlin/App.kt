@@ -6,14 +6,20 @@
 
 package im.toxi.app
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AppCompatDelegate
 import im.toxi.app.db.DatabaseStartup
+import im.toxi.app.db.DatabaseStatus
 import im.toxi.app.db.EncryptedDatabaseStartup
 import im.toxi.app.di.AppComponent
 import im.toxi.app.di.DaggerAppComponent
 import im.toxi.app.settings.Settings
+import im.toxi.app.wake.PushEvents
+import im.toxi.app.wake.WakeKeeper
+import im.toxi.app.wake.WakeUpStore
 
 open class App : Application() {
     /**
@@ -35,6 +41,23 @@ open class App : Application() {
     @VisibleForTesting
     internal var componentOverride: AppComponent? = null
 
+    /** How long Toxi stays online in wake-up mode; needs no database, unlike [component]. */
+    val wakeKeeper: WakeKeeper by lazy { WakeKeeper(this, WakeUpStore(this)) }
+
+    /**
+     * What the distributor app's events do (wake-up via UnifiedPush). They can come before the database is open:
+     * the sharer is only asked for while the database is ready and Tox runs.
+     */
+    val pushEvents: PushEvents by lazy {
+        PushEvents(WakeUpStore(this), wakeKeeper) {
+            if (databaseStartup.decided is DatabaseStatus.Ready && component.tox().started) {
+                component.pushAddressSharer()
+            } else {
+                null
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         // Before the first activity is created, so it does not start in the
@@ -43,5 +66,17 @@ open class App : Application() {
         // Loading the key and checking it against the database starts now, on a thread of its own, so
         // that whoever needs the database first (activity, service, receiver) waits as little as possible.
         databaseStartup.warmUp()
+        // Whether the app is on the screen, for wake-up via UnifiedPush (Toxi then stays online while it is).
+        registerActivityLifecycleCallbacks(
+            object : ActivityLifecycleCallbacks {
+                override fun onActivityStarted(activity: Activity) = wakeKeeper.activityStarted()
+                override fun onActivityStopped(activity: Activity) = wakeKeeper.activityStopped()
+                override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+                override fun onActivityResumed(activity: Activity) = Unit
+                override fun onActivityPaused(activity: Activity) = Unit
+                override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+                override fun onActivityDestroyed(activity: Activity) = Unit
+            },
+        )
     }
 }

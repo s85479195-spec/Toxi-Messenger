@@ -13,6 +13,8 @@ import im.toxi.app.R
 import im.toxi.app.settings.FtAutoAccept
 import im.toxi.app.settings.Settings
 import im.toxi.app.ui.NotificationHelper
+import im.toxi.app.wake.PushAddressSharer
+import im.toxi.app.wake.WakeKeeper
 import im.toxi.core.repository.ContactRepository
 import im.toxi.core.repository.FriendRequestRepository
 import im.toxi.core.repository.MessageRepository
@@ -71,6 +73,8 @@ class EventListenerCallbacks @Inject constructor(
     private val notificationHelper: NotificationHelper,
     private val tox: Tox,
     private val settings: Settings,
+    private val pushAddressSharer: PushAddressSharer,
+    private val wakeKeeper: WakeKeeper,
 ) {
     private var maxFriendRequestsWarningActive = false
     private var audioPlayer: AudioPlayer? = null
@@ -99,6 +103,8 @@ class EventListenerCallbacks @Inject constructor(
 
         friendConnectionStatusHandler = { publicKey, status ->
             contactRepository.setConnectionStatus(publicKey, status)
+            // This device's push address (wake-up via UnifiedPush), or the request to forget it.
+            pushAddressSharer.onFriendConnection(publicKey, status)
             if (status != ConnectionStatus.None) {
                 scope.launch {
                     val pending = messageRepository.getPending(publicKey)
@@ -122,12 +128,15 @@ class EventListenerCallbacks @Inject constructor(
             }
 
             maxFriendRequestsWarningActive = false
+            wakeKeeper.markActive()
             val request = FriendRequest(publicKey, message)
             friendRequestRepository.add(request)
             notificationHelper.showFriendRequestNotification(request, silent = tox.getStatus() == UserStatus.Busy)
         }
 
         friendMessageHandler = { publicKey, type, msg ->
+            // In wake-up mode Toxi stays online for another window: the contact may write again.
+            wakeKeeper.markActive()
             messageRepository.add(
                 Message(publicKey, msg, Sender.Received, type.toMessageType(), Int.MIN_VALUE, Date().time),
             )
@@ -150,6 +159,7 @@ class EventListenerCallbacks @Inject constructor(
         }
 
         fileRecvHandler = { publicKey, fileNo, kind, fileSize, filename ->
+            wakeKeeper.markActive()
             val name = if (kind == FileKind.Avatar.ordinal) publicKey else filename
 
             val id = fileTransferManager.add(FileTransfer(publicKey, fileNo, kind, fileSize, name, outgoing = false))
@@ -203,6 +213,7 @@ class EventListenerCallbacks @Inject constructor(
     fun setUp(listener: ToxAvEventListener) = with(listener) {
         callHandler = { pk, audioEnabled, videoEnabled ->
             Log.e(TAG, "call ${pk.fingerprint()} $audioEnabled $videoEnabled")
+            wakeKeeper.markActive()
             scope.launch {
                 val contact = tryGetContact(pk, "Call") ?: return@launch
                 notificationHelper.showPendingCallNotification(tox.getStatus(), contact)

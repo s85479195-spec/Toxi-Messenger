@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reach_heading">Erreichbarkeit</string>
+    <string name="reach_always">Immer online (Vordergrunddienst)</string>
+    <string name="reach_always_hint">Toxi läuft dauerhaft und zeigt eine dauerhafte Benachrichtigung. Jede Tox-App kann dich erreichen. Es ist kein Push-Server beteiligt.</string>
+    <string name="reach_push">Aufwecken per UnifiedPush</string>
+    <string name="reach_push_hint">Toxi läuft, während du es benutzt, bei Anrufen und Dateiübertragungen und danach oder nach einem Aufwecken etwa 3 Minuten. Dazwischen ist es offline. Kontakte, deren App das unterstützt, können es über deine Verteiler-App wecken.</string>
+    <string name="reach_no_distributor">Aufwecken braucht eine UnifiedPush-Verteiler-App wie ntfy, und keine ist installiert. Toxi betreibt keinen eigenen Server: Die Verteiler-App und der Push-Server, den sie nutzt, würden das Aufwecken zustellen.</string>
+
+    <string name="reach_distributor_name">Verteiler-App: %1$s.</string>
+    <string name="reach_status_pending">Warte darauf, dass die Verteiler-App Toxi registriert. Bis dahin bleibt Toxi online.</string>
+    <string name="reach_status_registered">Registriert. Push-Server: %1$s. Kontakte bekommen diese Adresse jedes Mal, wenn sie online kommen, während Toxi online ist.</string>
+    <string name="reach_status_failed">Die Verteiler-App konnte Toxi nicht registrieren: %1$s. Toxi bleibt online, bis es klappt.</string>
+    <string name="reach_failed_network">Es gibt keine Netzwerkverbindung</string>
+    <string name="reach_failed_action">Die Verteiler-App braucht deine Aufmerksamkeit</string>
+    <string name="reach_failed_vapid">Sie verlangt einen Server-Schlüssel, den Toxi nicht hat</string>
+    <string name="reach_failed_internal">Die Verteiler-App meldet einen Fehler</string>
+    <string name="reach_status_not_https">Die Verteiler-App hat eine Adresse gegeben, die Toxi nicht weitergibt: Toxi gibt nur einfache https-Adressen bis 1000 Byte weiter. Toxi bleibt online.</string>
+    <string name="reach_status_unregistered">Die Verteiler-App hat die Registrierung beendet. Toxi bleibt online, bis es wieder registriert ist.</string>
+    <string name="reach_register_again">Erneut registrieren</string>
+    <string name="reach_status_unavailable">Die Verteiler-App meldet, dass ihr Push-Server gerade nicht erreichbar ist. Bis er zurück ist, können Kontakte Toxi womöglich nicht wecken.</string>
+
+    <string name="reach_dialog_title">Aufwecken per UnifiedPush</string>
+    <string name="reach_dialog_running">Toxi läuft dann, während du es benutzt, bei Anrufen und Dateiübertragungen und danach oder nach einem Aufwecken etwa 3 Minuten. Dazwischen ist es offline, und die dauerhafte Benachrichtigung verschwindet. „Beenden“ beendet es bis zum nächsten Aufwecken.</string>
+    <string name="reach_dialog_address">Toxi schickt deinen Kontakten jedes Mal, wenn sie online kommen, eine Push-Adresse. Daran sehen sie, welchen Push-Server du nutzt.</string>
+    <string name="reach_dialog_anyone">Wer die Adresse hat, kann dein Telefon wecken. Lesen kann er darüber nichts: Toxi beachtet nicht, was in einer Push-Nachricht steht.</string>
+    <string name="reach_dialog_server">Der Push-Server sieht, wann dich jemand weckt. Nachrichten laufen nie über ihn.</string>
+    <string name="reach_dialog_others">Kontakte, deren App das nicht unterstützt – die meisten außer TRIfA und Toxi –, erreichen dich nur, solange Toxi online ist. TRIfA ruft nur Adressen einiger Push-Server auf, die es kennt, die von ntfy.sh nur, wenn sein Nutzer es erlaubt.</string>
+    <string name="reach_dialog_no_server">Toxi selbst kontaktiert dafür keinen Server; das tut deine Verteiler-App.</string>
+    <string name="reach_dialog_refused">Lässt Android Toxi nicht im Hintergrund starten, bekommst du stattdessen eine Benachrichtigung, Toxi zu öffnen.</string>
+    <string name="reach_dialog_password">Dein Profil hat ein Passwort: Ein Aufwecken kann Toxi nicht von selbst starten. Du bekommst eine Benachrichtigung und entsperrst Toxi, wenn du es öffnest.</string>
+    <string name="reach_dialog_chooser">Android fragt danach womöglich, welche Verteiler-App es nehmen soll.</string>
+    <string name="reach_dialog_confirm">Einschalten</string>
+
+    <string name="reach_off_done">Toxi bleibt wieder dauerhaft online. Kontakte, die deine Push-Adresse haben, werden gebeten, sie zu vergessen, wenn sie das nächste Mal online sind.</string>
+    <string name="reach_no_distributor_chosen">Es wurde keine Verteiler-App gewählt. Toxi bleibt dauerhaft online.</string>
+
+    <string name="background_optimisation_off_wake_hint">Mit Aufwecken ist Toxi zwischen den Benutzungen offline, und eine Push-Nachricht deiner Verteiler-App startet es wieder. Manche Hersteller bremsen Apps im Hintergrund trotzdem.</string>
+    <string name="background_optimisation_on_wake_hint">Mit Aufwecken ist Toxi zwischen den Benutzungen offline, und eine Push-Nachricht deiner Verteiler-App startet es wieder. Mit Akku-Optimierung kann Android die Nachricht verzögern oder Toxi nicht starten lassen; dann bittet dich eine Benachrichtigung, Toxi zu öffnen.</string>
+    <string name="background_optimisation_unknown_wake_hint">Mit Aufwecken ist Toxi zwischen den Benutzungen offline, und eine Push-Nachricht deiner Verteiler-App startet es wieder, soweit Android es lässt.</string>
+
+    <string name="wakeup_channel">Verpasstes Aufwecken</string>
+    <string name="wakeup_channel_text">Erscheint, wenn eine Push-Nachricht Toxi geweckt hat und es nicht von selbst online gehen konnte.</string>
+    <string name="wakeup_missed_title">Toxi wurde geweckt und ist noch offline</string>
+    <string name="wakeup_missed_text">Vielleicht will dich jemand erreichen. Android hat Toxi im Hintergrund nicht online gehen lassen. Öffne Toxi, um online zu gehen.</string>
+    <string name="wakeup_missed_locked">Vielleicht will dich jemand erreichen. Dein Profil hat ein Passwort, daher kann Toxi nicht von selbst online gehen. Öffne Toxi und entsperre es.</string>
+</resources>

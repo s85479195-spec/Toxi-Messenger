@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings, Background: how Toxi is reachable while the app is not on the screen (T5 part 2) -->
+    <string name="reach_heading">Reachability</string>
+    <string name="reach_always">Always online (foreground service)</string>
+    <string name="reach_always_hint">Toxi keeps running and shows a permanent notification. Every Tox app can reach you. No push server is involved.</string>
+    <string name="reach_push">Wake-up via UnifiedPush</string>
+    <string name="reach_push_hint">Toxi runs while you use it, during calls and file transfers, and for about 3 minutes after that or after a wake-up. In between it is offline. Contacts whose app supports it can wake it through your distributor app.</string>
+    <string name="reach_no_distributor">Wake-up needs a UnifiedPush distributor app such as ntfy, and none is installed. Toxi runs no server of its own: the distributor app and the push server it uses would deliver the wake-ups.</string>
+
+    <!-- Where the registration stands. The name of the distributor app, when Android gives it, comes first. -->
+    <string name="reach_distributor_name">Distributor app: %1$s.</string>
+    <string name="reach_status_pending">Waiting for the distributor app to register Toxi. Until it has, Toxi stays online.</string>
+    <string name="reach_status_registered">Registered. Push server: %1$s. Contacts are sent this address each time they come online while Toxi is online.</string>
+    <string name="reach_status_failed">The distributor app could not register Toxi: %1$s. Toxi stays online until it can.</string>
+    <string name="reach_failed_network">there is no network connection</string>
+    <string name="reach_failed_action">the distributor app needs your attention</string>
+    <string name="reach_failed_vapid">it asks for a server key that Toxi does not have</string>
+    <string name="reach_failed_internal">the distributor app reported an error</string>
+    <string name="reach_status_not_https">The distributor app gave an address that Toxi does not share: it shares only plain https addresses of up to 1000 bytes. Toxi stays online.</string>
+    <string name="reach_status_unregistered">The distributor app ended the registration. Toxi stays online until it is registered again.</string>
+    <string name="reach_register_again">Register again</string>
+    <string name="reach_status_unavailable">The distributor app reports that its push server is unavailable for now. Until it is back, contacts may not be able to wake Toxi.</string>
+
+    <!-- Before wake-up is turned on -->
+    <string name="reach_dialog_title">Wake-up via UnifiedPush</string>
+    <string name="reach_dialog_running">Toxi then runs while you use it, during calls and file transfers, and for about 3 minutes after that or after a wake-up. In between it is offline and the permanent notification goes away. “Quit” ends it until the next wake-up.</string>
+    <string name="reach_dialog_address">Toxi sends your contacts a push address each time they come online. From it they learn which push server you use.</string>
+    <string name="reach_dialog_anyone">Anyone who has the address can wake your phone. They cannot read anything through it: Toxi ignores what a push message contains.</string>
+    <string name="reach_dialog_server">The push server sees when someone wakes you. Messages never go through it.</string>
+    <string name="reach_dialog_others">Contacts whose app does not support this – most apps apart from TRIfA and Toxi – reach you only while Toxi is online. TRIfA calls only the addresses of a few push servers it knows, those of ntfy.sh only if its user allows it.</string>
+    <string name="reach_dialog_no_server">Toxi itself contacts no server for this; your distributor app does.</string>
+    <string name="reach_dialog_refused">If Android does not let Toxi start in the background, you get a notification to open Toxi instead.</string>
+    <string name="reach_dialog_password">Your profile has a password: a wake-up cannot start Toxi by itself. You get a notification and unlock Toxi when you open it.</string>
+    <string name="reach_dialog_chooser">Android may then ask which distributor app to use.</string>
+    <string name="reach_dialog_confirm">Turn on</string>
+
+    <!-- After a change -->
+    <string name="reach_off_done">Toxi stays online again. Contacts who have your push address are asked to forget it when they are next online.</string>
+    <string name="reach_no_distributor_chosen">No distributor app was chosen. Toxi stays always online.</string>
+
+    <!-- Battery optimisation while wake-up is chosen -->
+    <string name="background_optimisation_off_wake_hint">With wake-up, Toxi is offline between uses, and a push message from your distributor app starts it again. Some manufacturers still hold back apps in the background.</string>
+    <string name="background_optimisation_on_wake_hint">With wake-up, Toxi is offline between uses, and a push message from your distributor app starts it again. With battery optimisation on, Android may delay the message or not let Toxi start; then a notification asks you to open Toxi.</string>
+    <string name="background_optimisation_unknown_wake_hint">With wake-up, Toxi is offline between uses, and a push message from your distributor app starts it again, as far as Android lets it.</string>
+
+    <!-- Notification when a wake-up could not bring Toxi online -->
+    <string name="wakeup_channel">Missed wake-ups</string>
+    <string name="wakeup_channel_text">Shown when a push message woke Toxi and it could not go online by itself.</string>
+    <string name="wakeup_missed_title">Toxi was woken up and is still offline</string>
+    <string name="wakeup_missed_text">Someone may be trying to reach you. Android did not let Toxi go online in the background. Open Toxi to go online.</string>
+    <string name="wakeup_missed_locked">Someone may be trying to reach you. Your profile has a password, so Toxi cannot go online by itself. Open Toxi and unlock it.</string>
+</resources>

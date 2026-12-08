@@ -36,4 +36,8 @@ interface FileTransferDao {
 
     @Query("UPDATE file_transfers SET progress = :progress WHERE progress < file_size")
     fun resetTransientData(progress: Long = FT_REJECTED)
+
+    /** Transfers that were accepted and are not complete yet (not counting offers nobody has accepted). */
+    @Query("SELECT COUNT(*) FROM file_transfers WHERE progress >= 0 AND progress < file_size")
+    fun countRunning(): Int
 }

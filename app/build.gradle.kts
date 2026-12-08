@@ -129,6 +129,12 @@ dependencies {
 
     implementation(libs.nayuki.qrcodegen)
 
+    // Wake-up via UnifiedPush (opt-in). See libs.versions.toml for why Tink is swapped.
+    implementation(libs.unifiedpush.connector) {
+        exclude(group = "com.google.crypto.tink", module = "tink")
+    }
+    implementation(libs.tink.android)
+
     implementation(libs.square.picasso)
 
     debugImplementation(libs.square.leakcanary)

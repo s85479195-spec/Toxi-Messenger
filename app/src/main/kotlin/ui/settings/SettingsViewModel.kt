@@ -5,8 +5,11 @@
 
 package im.toxi.app.ui.settings
 
+import android.app.Activity
 import android.content.ContentResolver
 import android.content.Context
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.PowerManager
 import android.util.Log
@@ -15,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.getSystemService
+import androidx.core.net.toUri
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -27,6 +31,8 @@ import im.toxi.app.settings.FtAutoAccept
 import im.toxi.app.settings.Settings
 import im.toxi.app.settings.ToxiVariant
 import im.toxi.app.tox.ToxStarter
+import im.toxi.app.wake.WakeUpStore
+import im.toxi.app.wake.WakeUpSwitch
 import im.toxi.domain.tox.BootstrapNodeJsonParser
 import im.toxi.domain.tox.BootstrapNodeRegistry
 import im.toxi.domain.tox.ProxyType
@@ -66,6 +72,8 @@ class SettingsViewModel @Inject constructor(
     private val nodeParser: BootstrapNodeJsonParser,
     private val nodeRegistry: BootstrapNodeRegistry,
     private val databaseStartup: DatabaseStartup,
+    private val wakeUpSwitch: WakeUpSwitch,
+    private val wakeUpStore: WakeUpStore,
 ) : ViewModel() {
     private var restartNeeded = false
     private var committing = false
@@ -81,10 +89,18 @@ class SettingsViewModel @Inject constructor(
     var state by mutableStateOf(readState())
         private set
 
+    // The distributor's answers arrive in the background (PushEvents); the screen follows them.
+    private val wakeUpListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refreshWakeUp() }
+
     init {
         // All traffic is meant to go through the proxy, so UDP is off (and locked) while one is set.
         if (getProxyType() != ProxyType.None) setUdpEnabled(false)
         checkProxy()
+        wakeUpStore.listen(wakeUpListener)
+    }
+
+    override fun onCleared() {
+        wakeUpStore.stopListening(wakeUpListener)
     }
 
     private fun readState() = SettingsState(
@@ -107,6 +123,7 @@ class SettingsViewModel @Inject constructor(
         runAtStartup = getRunAtStartup(),
         confirmQuitting = getConfirmQuitting(),
         batteryOptimization = readBatteryOptimization(),
+        wakeUp = readWakeUp(),
         udpEnabled = getUdpEnabled(),
         proxyType = getProxyType(),
         proxyAddress = getProxyAddress(),
@@ -127,6 +144,47 @@ class SettingsViewModel @Inject constructor(
     fun refreshBatteryOptimization() {
         val now = readBatteryOptimization()
         if (now != state.batteryOptimization) state = state.copy(batteryOptimization = now)
+    }
+
+    private fun readWakeUp() = WakeUpState(
+        reachability = wakeUpStore.reachability,
+        distributorAvailable = wakeUpSwitch.distributorAvailable(),
+        distributor = wakeUpSwitch.distributor()?.let(::appLabel),
+        registration = wakeUpStore.registration,
+        pushServer = wakeUpStore.endpoint?.toUri()?.host,
+        failure = wakeUpStore.failure,
+    )
+
+    private fun appLabel(packageName: String): String? = try {
+        val packages = context.packageManager
+        packages.getApplicationLabel(packages.getApplicationInfo(packageName, 0)).toString()
+    } catch (e: PackageManager.NameNotFoundException) {
+        Log.w(TAG, "Distributor not found: $e")
+        null
+    }
+
+    /** Reads again how Toxi is reachable: a distributor app may have been installed or removed meanwhile. */
+    fun refreshWakeUp() {
+        val now = readWakeUp()
+        if (now != state.wakeUp) state = state.copy(wakeUp = now)
+    }
+
+    /**
+     * Turns wake-up via UnifiedPush on, after the user confirmed what it means. [done] gets whether a
+     * distributor was picked; the push address comes later.
+     */
+    fun turnOnWakeUp(activity: Activity, done: (Boolean) -> Unit) {
+        wakeUpSwitch.turnOn(activity) { found ->
+            refreshWakeUp()
+            done(found)
+        }
+        refreshWakeUp()
+    }
+
+    /** Back to always online; contacts who may have the address are told to forget it. */
+    fun turnOffWakeUp() {
+        wakeUpSwitch.turnOff()
+        refreshWakeUp()
     }
 
     fun nospamAvailable(): Boolean = tox.started

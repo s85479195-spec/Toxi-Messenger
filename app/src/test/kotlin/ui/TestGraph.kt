@@ -14,14 +14,20 @@ import im.toxi.app.tox.ToxStarter
 import im.toxi.app.vpn.FakeVpnGuard
 import im.toxi.app.vpn.VpnEnforcer
 import im.toxi.app.vpn.VpnPolicy
+import im.toxi.app.wake.FakeUnifiedPush
 import im.toxi.app.wake.FriendWaker
+import im.toxi.app.wake.PushAddressSharer
 import im.toxi.app.wake.RecordingWakeTransport
+import im.toxi.app.wake.WakeKeeper
+import im.toxi.app.wake.WakeUpStore
+import im.toxi.app.wake.WakeUpSwitch
 import im.toxi.core.db.Database
 import im.toxi.core.repository.ContactRepository
 import im.toxi.core.repository.FileTransferRepository
 import im.toxi.core.repository.FriendRequestRepository
 import im.toxi.core.repository.MessageRepository
 import im.toxi.core.repository.UserRepository
+import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.FileKind
 import im.toxi.core.vo.PublicKey
 import im.toxi.domain.feature.CallManager
@@ -33,6 +39,7 @@ import im.toxi.domain.feature.UserManager
 import im.toxi.domain.metadata.MetadataScrubber
 import im.toxi.domain.tox.BootstrapNode
 import im.toxi.domain.tox.BootstrapNodeRegistry
+import im.toxi.domain.tox.CustomPacketError
 import im.toxi.domain.tox.ProxyType
 import im.toxi.domain.tox.SaveManager
 import im.toxi.domain.tox.SaveOptions
@@ -47,6 +54,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
@@ -93,6 +101,11 @@ class RecordingTox(
     val files = CopyOnWriteArrayList<OfferedFile>()
     val stopped = CopyOnWriteArrayList<Int>()
     val typing = CopyOnWriteArrayList<Pair<PublicKey, Boolean>>()
+    val packets = CopyOnWriteArrayList<Pair<PublicKey, ByteArray>>()
+
+    /** What toxcore answers to a lossless packet while [recording]. */
+    @Volatile
+    var packetResult = CustomPacketError.Success
 
     override fun sendFile(pk: PublicKey, fileKind: FileKind, fileSize: Long, fileName: String): Int {
         if (!recording) return super.sendFile(pk, fileKind, fileSize, fileName)
@@ -115,13 +128,20 @@ class RecordingTox(
         if (!recording) return super.setTyping(publicKey, typing)
         this.typing += publicKey to typing
     }
+
+    override fun sendLosslessPacket(pk: PublicKey, packet: ByteArray): CustomPacketError {
+        if (!recording) return super.sendLosslessPacket(pk, packet)
+        packets += pk to packet
+        return packetResult
+    }
 }
 
 /**
  * The real classes behind the view models, wired by hand the way Dagger wires them in the app, over a
  * database in memory. Nothing is faked but the interfaces at the edge: where profiles are written
  * ([saveManager]), the bootstrap nodes (none, so that Tox stays off the network), the VPN ([vpnGuard])
- * and the calls to push URLs ([wakeTransport]).
+ * and the calls to push URLs ([wakeTransport]). The wake-up state is the app's own ([wakeUpStore] in the
+ * preferences of the test's application), but [wakeKeeper] is a new one, not the application's.
  *
  * What fails in a coroutine of the app's scope ends up in [failures] instead of ending the process.
  */
@@ -170,6 +190,13 @@ class TestGraph {
     /** Calls to push URLs are written down instead of sent; see [RecordingWakeTransport]. */
     val wakeTransport = RecordingWakeTransport()
     val friendWaker = FriendWaker(scope, contactRepository, settings, vpnPolicy, wakeTransport)
+    val wakeUpStore = WakeUpStore(context)
+    val wakeKeeper = WakeKeeper(context, wakeUpStore)
+    val pushAddressSharer = PushAddressSharer(scope, tox, contactRepository, wakeUpStore)
+
+    /** The distributor apps and the connector; see [FakeUnifiedPush]. */
+    val unifiedPush = FakeUnifiedPush()
+    val wakeUpSwitch = WakeUpSwitch(context, wakeUpStore, unifiedPush, pushAddressSharer)
     val eventListenerCallbacks = EventListenerCallbacks(
         context,
         contactRepository,
@@ -182,6 +209,8 @@ class TestGraph {
         notificationHelper,
         tox,
         settings,
+        pushAddressSharer,
+        wakeKeeper,
     )
     val toxStarter = ToxStarter(
         fileTransferManager,
@@ -210,6 +239,21 @@ class TestGraph {
         }
         // Starting writes the profile once.
         awaitUntil("the first save") { saveManager.saves.isNotEmpty() }
+    }
+
+    /**
+     * [startTox] for a test that puts contacts online. After each start Tox sets every contact offline, in the
+     * background; a contact put online before that has happened would be set offline again behind the test's
+     * back. The contacts [witnesses], in the database and online before the start, show when it has happened.
+     */
+    fun startToxAndAwaitContactsOffline(vararg witnesses: String) {
+        require(witnesses.isNotEmpty()) { "Nothing would show that the contacts were set offline" }
+        startTox()
+        awaitUntil("Tox to set the contacts offline after its start") {
+            runBlocking { contactRepository.getAll().first() }
+                .filter { it.publicKey in witnesses }
+                .all { it.connectionStatus == ConnectionStatus.None }
+        }
     }
 
     /**

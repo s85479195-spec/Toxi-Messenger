@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2019-2021 aTox contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -11,6 +12,8 @@ import im.toxi.app.ActionReceiver
 import im.toxi.app.BootReceiver
 import im.toxi.app.MainActivity
 import im.toxi.app.ToxService
+import im.toxi.app.wake.PushAddressSharer
+import im.toxi.domain.tox.Tox
 import javax.inject.Singleton
 
 @Singleton
@@ -33,4 +36,7 @@ interface AppComponent {
     fun inject(service: ToxService)
     fun inject(receiver: BootReceiver)
     fun inject(receiver: ActionReceiver)
+
+    fun tox(): Tox
+    fun pushAddressSharer(): PushAddressSharer
 }

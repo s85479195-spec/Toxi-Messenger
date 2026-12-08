@@ -69,6 +69,8 @@ class SettingsViewModelTest {
             BootstrapNodeJsonParser(),
             nodeRegistry,
             FakeDatabaseStartup(),
+            wakeUpSwitch,
+            wakeUpStore,
         )
     }.also { jobs += it.viewModelScope.coroutineContext.job }
 
@@ -103,6 +105,8 @@ class SettingsViewModelTest {
                 BootstrapNodeJsonParser(),
                 nodeRegistry,
                 FakeDatabaseStartup(DatabaseStatus.Ready("name", null, protection)),
+                wakeUpSwitch,
+                wakeUpStore,
             ).state.databaseProtection
         }
         for (protection in DatabaseProtection.entries) assertEquals(protection, protectionWith(protection))

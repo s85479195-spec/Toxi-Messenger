@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+        xmlns:tools="http://schemas.android.com/tools"
         android:installLocation="auto">
     <!-- To see whether the network Toxi uses is a VPN (setting "Tox only through a VPN"). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -46,6 +47,22 @@
         </receiver>
 
         <receiver android:name=".ActionReceiver"/>
+
+        <!-- Wake-up via UnifiedPush (opt-in, settings "Background"). The connector's receiver binds this
+             service to pass on what the distributor app sends. -->
+        <service android:name=".wake.ToxiPushService"
+                android:exported="false">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.PUSH_EVENT"/>
+            </intent-filter>
+        </service>
+        <!-- The connector's two exported components stay off while wake-up via UnifiedPush is off;
+             wake.WakeUpSwitch turns them on and off with the setting. -->
+        <receiver android:name="org.unifiedpush.android.connector.internal.MessagingReceiverImpl"
+                android:enabled="false"
+                tools:replace="android:enabled"/>
+        <service android:name="org.unifiedpush.android.connector.internal.RaiseToForegroundService"
+                android:enabled="false"/>
 
         <provider
                 android:name="androidx.core.content.FileProvider"

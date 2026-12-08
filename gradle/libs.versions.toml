@@ -79,6 +79,12 @@ zetetic-sqlcipher-android = "net.zetetic:sqlcipher-android:4.21.0"
 
 nayuki-qrcodegen = "io.nayuki:qrcodegen:1.8.0"
 
+# UnifiedPush connector: lets a distributor app the user chose (e.g. ntfy) wake Toxi (T5 part 2, opt-in).
+# Its POM asks for Tink for the JVM, which brings protobuf-java next to the app's protobuf-javalite
+# (duplicate classes); the connector is taken without it and gets Tink for Android of the same version.
+unifiedpush-connector = "org.unifiedpush.android:connector:3.3.6"
+tink-android = "com.google.crypto.tink:tink-android:1.24.0"
+
 protobuf-javalite = { module = "com.google.protobuf:protobuf-javalite", version.ref = "protobuf" }
 protobuf-protoc = { module = "com.google.protobuf:protoc", version.ref = "protobuf" }
 

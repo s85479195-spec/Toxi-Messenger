@@ -44,6 +44,8 @@ fun notifyToOpenToxi(context: Context, channelId: String, channelName: Int, chan
     val notification = NotificationCompat.Builder(context, channelId)
         .setContentTitle(context.getString(title))
         .setContentText(context.getString(text))
+        // The texts are longer than one line; expanded, the notification shows them whole.
+        .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(text)))
         .setContentIntent(
             NavDeepLinkBuilder(context)
                 .setGraph(R.navigation.nav_graph)

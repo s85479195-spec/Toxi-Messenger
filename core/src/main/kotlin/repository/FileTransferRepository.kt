@@ -26,4 +26,7 @@ class FileTransferRepository @Inject internal constructor(private val dao: FileT
     fun updateProgress(id: Int, progress: Long) = dao.updateProgress(id, progress)
 
     fun resetTransientData() = dao.resetTransientData()
+
+    /** How many transfers are running: accepted and not complete. */
+    fun countRunning(): Int = dao.countRunning()
 }

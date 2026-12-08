@@ -20,11 +20,13 @@ import androidx.core.os.bundleOf
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.NavOptions
 import androidx.navigation.fragment.findNavController
 import im.toxi.app.db.DatabaseStartup
 import im.toxi.app.db.DatabaseStatus
 import im.toxi.app.di.ViewModelFactory
 import im.toxi.app.settings.Settings
+import im.toxi.app.tox.ToxStarter
 import im.toxi.app.ui.contactlist.ARG_ADD_CONTACT
 import im.toxi.app.ui.contactlist.ARG_SHARE
 import im.toxi.app.ui.database.DatabaseGate
@@ -32,6 +34,8 @@ import im.toxi.app.ui.database.DatabaseStartupState
 import im.toxi.app.ui.splash.keepStartScreen
 import im.toxi.app.ui.splash.updateStartScreenTheme
 import im.toxi.app.ui.theme.ToxiTheme
+import im.toxi.domain.tox.Tox
+import im.toxi.domain.tox.ToxSaveStatus
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -51,6 +55,12 @@ class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var settings: Settings
+
+    @Inject
+    lateinit var tox: Tox
+
+    @Inject
+    lateinit var toxStarter: ToxStarter
 
     /** The database is not open; this activity shows why instead of the app (see [DatabaseStartup]). */
     private var databaseGate: DatabaseStartupState? by mutableStateOf(null)
@@ -181,6 +191,32 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         if (::autoAway.isInitialized) autoAway.onBackground()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (::tox.isInitialized) resumeAfterWakeUpWindow()
+    }
+
+    /**
+     * Wake-up via UnifiedPush: the service may have stopped Tox while the app was away from the screen. The
+     * screen that is shown again needs it, so Tox is started again; if that does not work by itself (a password,
+     * a broken proxy), the home screen takes over, which asks for what is missing.
+     */
+    private fun resumeAfterWakeUpWindow() {
+        val stopping = (application as App).wakeKeeper.takeStoppedForWindow() ?: return
+        lifecycleScope.launch {
+            stopping.join()
+            if (tox.started) return@launch
+            if (toxStarter.tryLoadTox(null) == ToxSaveStatus.Ok) return@launch
+            val nav = supportFragmentManager.findFragmentById(R.id.nav_host_fragment)?.findNavController()
+                ?: return@launch
+            nav.navigate(
+                R.id.contactListFragment,
+                null,
+                NavOptions.Builder().setPopUpTo(R.id.contactListFragment, inclusive = true).build(),
+            )
+        }
     }
 
     override fun onStop() {
