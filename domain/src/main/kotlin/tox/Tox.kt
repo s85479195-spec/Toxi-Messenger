@@ -335,7 +335,8 @@ open class Tox @Inject constructor(
         save()
     }
 
-    fun sendLosslessPacket(pk: PublicKey, packet: ByteArray) = tox.sendLosslessPacket(pk, packet)
+    open fun sendLosslessPacket(pk: PublicKey, packet: ByteArray): CustomPacketError =
+        tox.sendLosslessPacket(pk, packet)
 
     // ToxAv, probably move these.
     fun startCall(pk: PublicKey) = tox.startCall(pk)
