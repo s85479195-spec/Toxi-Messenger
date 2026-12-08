@@ -162,6 +162,11 @@ class RawTlsServer(private val answer: (InputStream, OutputStream) -> Unit) : Cl
                 } catch (_: Exception) {
                     break
                 }
+                // See TunnelProxy: a connection that came in while the socket was being closed is not served.
+                if (socket.isClosed) {
+                    client.close()
+                    break
+                }
                 thread(isDaemon = true) {
                     try {
                         client.use {
@@ -230,6 +235,13 @@ class TunnelProxy(private val socks: Boolean) : Closeable {
                 val client = try {
                     server.accept()
                 } catch (_: Exception) {
+                    break
+                }
+                // close() does not stop an accept() that is already waiting: on Linux the socket keeps listening
+                // until this thread wakes up, and a connection that arrives in between is handed out here. Such a
+                // connection must not be served, or a proxy that was closed would still tunnel one call.
+                if (server.isClosed) {
+                    client.close()
                     break
                 }
                 thread(isDaemon = true) { client.use { if (socks) socks(it) else connect(it) } }
