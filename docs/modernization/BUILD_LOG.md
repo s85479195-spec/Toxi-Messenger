@@ -2755,7 +2755,7 @@ T3b ist auf `main` zusammengeführt (Konflikt nur im BUILD_LOG), zusammen mit de
 | Unit-Tests | **1042 von 1042 bestanden** (app 755, core 91, domain 196), 0 übersprungen |
 | Lint | 0 Fehler; 14 Warnungen (app 13, domain 1), alle schon vorher vorhanden |
 | ktlint | sauber |
-| `reuse lint` | konform |
+| `reuse lint` | konform (1112 Dateien) |
 | Release-APK (unsigniert) | 16 827 888 Bytes |
 | Test-APK | 1 182 013 Bytes, kompiliert; nicht ausgeführt (kein Emulator), also auch nicht `DeviceProtectionTest` |
 
