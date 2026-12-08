@@ -3164,3 +3164,88 @@ Intent-Ausgaben zeigen keine Extras. Proxy-Host und -Port stehen im Start-Log; d
 dafür wäre ein Textmuster über den Quellcode und würde mehr übersehen als finden; offen bleibt, Logs im Release-Build
 über R8 auf Warnungen und Fehler zu beschränken (`-assumenosideeffects` für `Log.v/d/i`), was die Ausgabe im
 Fehlerfall aber nicht ändert. Geprüft: kompiliert, domain-Tests, ktlint, und im Build oben.
+
+## 34. G: Was Benachrichtigungen zeigen
+
+**Was.** Die App-Sperre (§32) sagt ehrlich, dass Benachrichtigungen weiter Absender und Text zeigen. Diese Lücke
+schließt eine neue Einstellung unter Datenschutz und Sicherheit → „Benachrichtigungen zeigen“ mit drei Stufen. Die
+Voreinstellung ist die erste, so wie es bisher war.
+
+| Stufe | Nachricht | Gruppennachricht | Freundschaftsanfrage | Anruf |
+|---|---|---|---|---|
+| Name und Nachricht | Name, Unterhaltung mit Text, „Antworten“, „Als gelesen markieren“ (unverändert) | Gruppe, Absender, Text (unverändert) | öffentlicher Schlüssel und Text (unverändert) | Name (unverändert) |
+| Nur Name | Name, „2 neue Nachrichten“, „Antworten“, „Als gelesen markieren“ | Gruppenname, Anzahl | öffentlicher Schlüssel, ohne Text | Name |
+| Weder Name noch Nachricht | „2 neue Nachrichten“, nur „Als gelesen markieren“ | nur Anzahl | „Neue Freundschaftsanfrage“ | „Eingehender Anruf“ bzw. „Laufendes Gespräch“ ohne Namen |
+
+**Wie.**
+- Was eine Stufe weglässt, schreibt Toxi gar nicht erst in die Benachrichtigung. Es wird also nicht bloß über
+  Androids Sichtbarkeit verborgen. Sperrbildschirm, Benachrichtigungsleiste, Uhren und Apps mit
+  Benachrichtigungszugriff bekommen es deshalb nicht.
+- **Keine Übernahme alter Inhalte.** Ohne Text übernimmt Toxi die Unterhaltung der angezeigten Benachrichtigung
+  nicht. Sie könnte Text aus der Zeit vor der Umstellung enthalten. Gezählt wird über ein eigenes Extra; bei
+  einer älteren Benachrichtigung über die Zahl ihrer empfangenen Nachrichten.
+- **Kein Gruppenschlüssel mehr.** Reduzierte Benachrichtigungen haben keinen. Bisher war das der öffentliche
+  Schlüssel des Kontakts bzw. die Chat-ID der Gruppe. Apps mit Benachrichtigungszugriff können ihn lesen.
+- **Umstellen auf weniger.** Toxi schließt dann die angezeigten Benachrichtigungen zu Nachrichten,
+  Gruppennachrichten und Anfragen. Es erkennt sie an einem eigenen Extra, weil es Kanäle erst ab Android 8 gibt.
+  Ungelesenes bleibt in Toxi ungelesen. Ein laufender Anruf behält seine Benachrichtigung bis zur nächsten. Das
+  sagt der Text der Einstellung.
+- **Antworten.** Eine Antwort aus einer Benachrichtigung ohne Text schließt sie: Der Chat ist dann gelesen, und
+  Android erwartet nach einer Antwort eine Aktualisierung oder das Schließen. In „Weder Name noch Nachricht“ bietet
+  die Benachrichtigung keine Antwort an, weil sie nicht sagt, an wen diese ginge.
+- **Auswahlblatt.** Es öffnet ganz und scrollt. Halb geöffnet und ohne Scrollen war die letzte Wahl nicht zu sehen;
+  das hat der Test gefunden.
+- **Texte der App-Sperre** (Einstellung und Sperrbildschirm) verweisen jetzt auf die neue Einstellung.
+
+**Nebenbei berichtigt:**
+- Android fügt die Zeilen einer String-Ressource zu einer zusammen. Die vier Absätze zur Metadaten-Entfernung
+  (§19, §27) standen deshalb als ein Block da. Sie stehen jetzt als `\n\n` in der Ressource, und ein Test prüft
+  die Absätze.
+- `@Immutable` und die Doku von `SettingsState` standen versehentlich an `BatteryOptimization`.
+- `ContactListViewModelTest` schlug im ersten vollständigen Build dieses Abschnitts einmal fehl (Vorschau noch
+  „on my way“ statt der Datei). Die Ursache liegt im Test, nicht in dieser Änderung: Die Chatliste kombiniert zwei
+  Room-Abfragen (letzte Nachrichten, Ungelesen-Zähler), die unabhängig voneinander neu liefern. Der Test wartete nur
+  auf den Zähler und las dann die Vorschau. Er wartet jetzt auf beides. In der App ist das nur ein kurzer
+  Zwischenstand.
+
+**Grenzen.**
+- Jeder Kontakt und jede Gruppe hat weiter eine eigene Benachrichtigung. Man sieht also, wie viele verschiedene
+  geschrieben haben, aber nicht wer.
+- Die Benachrichtigungs-ID ist wie bisher ein 32-Bit-Hash des Schlüssels.
+- Tippen öffnet den richtigen Chat. Die Extras des PendingIntent sind für andere Apps nicht lesbar.
+- Androids eigene Einstellung für sensible Inhalte auf dem Sperrbildschirm setzt Toxi nicht. Die Stufen wirken
+  unabhängig davon.
+- **Nicht auf Gerät oder Emulator geprüft:**
+  - wie Sperrbildschirm und Leiste die Benachrichtigungen ohne `MessagingStyle` darstellen;
+  - Antworten aus der Benachrichtigung samt Schließen;
+  - Wear OS;
+  - Android 7 (ohne Kanäle).
+
+**Tests.**
+- `NotificationContentTest` (Robolectric, 10 Tests) sucht in jeder Stufe den gesamten Inhalt der Benachrichtigung
+  nach Name, Text und Schlüssel ab. Das umfasst alle Extras samt verschachtelter Unterhaltung und Personen,
+  Gruppenschlüssel und Aktionen. Weitere Fälle:
+  - Zählen;
+  - keine Übernahme alter Texte;
+  - Schließen beim Umstellen, aber nicht beim Anruf;
+  - Antwort schließt;
+  - Gruppen, Anfragen und Anrufe;
+  - unbekannter gespeicherter Wert.
+- `NotificationContentSettingsTest` (3 Tests, mit Screenshots englisch hell und deutsch dunkel) prüft Zeile,
+  Blatt, Texte und Auswahl.
+- Angepasst bzw. erweitert: `SettingsViewModelTest`, `AppLockSettingsTest`, `SettingsScreenTest`.
+- Lint meldete im zweiten vollständigen Build `MissingPermission`: Die ausgelagerte Funktion, die die
+  Benachrichtigung ohne Text zeigt, prüft die Berechtigung nicht selbst, das tut ihr Aufrufer. Sie trägt jetzt
+  `@RequiresPermission(POST_NOTIFICATIONS)`.
+
+**Geprüfter Stand** (vollständiger Build ohne Cache, `build assembleDebugAndroidTest --no-build-cache --rerun-tasks`):
+
+| Prüfung | Ergebnis |
+|---|---|
+| Dauer | 20 min 43 s, 523 Tasks |
+| Unit-Tests | 1171 von 1171 (app 884, core 91, domain 196), vorher 1158, +13 neue |
+| Lint | 0 Fehler, 14 Warnungen (app 13, domain 1; dieselben wie vorher) |
+| ktlint | sauber |
+| REUSE | konform, 1159 Dateien |
+| `assembleRelease` (unsigniert) | 17 193 173 Bytes (+8 184 gegenüber §33) |
+| Test-APK | 1 182 121 Bytes |
