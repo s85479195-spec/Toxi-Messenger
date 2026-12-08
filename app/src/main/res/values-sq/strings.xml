@@ -43,7 +43,6 @@
     <string name="import_tox_save">Importo</string>
     <string name="import_tox_save_failed">Importimi dështoi: %1$s</string>
     <string name="export_tox_save">Export Tox Ruaj</string>
-    <string name="tox_save_exported">Tox save u eksportua</string>
     <string name="info">Informacion</string>
     <string name="toxi_offline">Jashtë linje</string>
     <string name="toxi_connected_with_tcp">I lidhur (TCP)</string>

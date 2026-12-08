@@ -120,7 +120,6 @@
     <string name="pref_auto_away">تغییر وضعیت به «رفته» به صورت اتوماتیک</string>
     <string name="tox_save_export_failure">صادرکردن فایل tox با مشکل مواجه شد: %1$s</string>
     <string name="or_import_existing_save">یا از طریق فایل tox موجود وارد کنید</string>
-    <string name="tox_save_exported">Tox کا محفوظ شدہ ڈیٹا برآمد کر لیا گیا ہے</string>
     <string name="export_tox_save">Tox کا محفوظ شدہ ڈیٹا برآمد کریں</string>
     <string name="passwords_must_match">گذرواژه‌ها همخوانی ندارند</string>
     <string name="password_updated">گذرواژه به‌روز شد</string>

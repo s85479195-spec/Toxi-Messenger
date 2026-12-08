@@ -9,10 +9,9 @@
     <string name="settings_accent_hint">Color of buttons, switches and highlights in Toxi.</string>
     <string name="settings_app_icon_hint">The icon Toxi has in your launcher. It does not change the accent color.</string>
     <string name="settings_set_password">Set password</string>
-    <string name="settings_password_set_hint">Encrypts your Tox profile file on this device: your keys, name and contact list. Toxi asks for the password when it starts. The password does not protect messages or received files; how those are stored is described below.</string>
-    <string name="settings_password_none_hint">No password: your Tox profile file (your keys, name and contact list) is stored unencrypted on this device. A password would encrypt that file only; how messages and received files are stored is described below.</string>
+    <string name="settings_password_set_hint">Encrypts your Tox profile file on this device with your password: your keys, name and contact list. Toxi asks for the password when it starts; without it the file cannot be opened, not even on this device. The password does not protect messages or received files; how those are stored is described below.</string>
     <string name="settings_password_remove_hint">Leave both fields empty to remove the password.</string>
-    <string name="settings_password_remove_warning">Without a password your Tox profile file (your keys, name and contact list) is stored unencrypted on this device.</string>
+    <string name="settings_password_remove_warning">Without a password, your Tox profile file is protected only by a key held by this device\'s keystore. That does not protect against someone who can use the unlocked phone, against malware running as Toxi, or on a rooted device.</string>
     <string name="settings_remove_password">Remove password</string>
     <string name="settings_nospam_format">8 characters, 0–9 and A–F</string>
     <string name="settings_auto_away_hint">After this time in the background your status changes from Available to Away, and back when you return to Toxi.</string>

@@ -191,7 +191,7 @@ class GroupIntegrationTest {
         // the two find each other again.
         val saved = runBlocking {
             alice.graph.tox.stop().join()
-            alice.graph.saveManager.load(alice.publicKey)!!
+            alice.graph.savedProfile()
         }
         alice.graph.tox.isBootstrapNeeded = true
         alice.graph.startTox(alice.listener, udpEnabled = true, saveData = saved)

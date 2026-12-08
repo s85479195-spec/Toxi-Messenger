@@ -45,7 +45,6 @@
     <string name="import_tox_save">Importă</string>
     <string name="import_tox_save_failed">Importare eșuată: %1$s</string>
     <string name="export_tox_save">Salvează profil Tox</string>
-    <string name="tox_save_exported">Profil Tox salvat</string>
     <string name="info">Informație</string>
     <string name="toxi_offline">Deconectat</string>
     <string name="toxi_connected_with_tcp">Conectat (TCP)</string>

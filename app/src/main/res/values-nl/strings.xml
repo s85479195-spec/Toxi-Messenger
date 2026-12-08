@@ -22,7 +22,6 @@
     <string name="import_tox_save">Importeren</string>
     <string name="import_tox_save_failed">Import gefaald: %1$s</string>
     <string name="export_tox_save">Tox save exporteren</string>
-    <string name="tox_save_exported">Tox save geëxporteerd</string>
     <string name="toxi_connected_with_tcp">Verbonden (TCP)</string>
     <string name="pref_heading_theme">Thema</string>
     <string name="pref_theme_light">Licht</string>

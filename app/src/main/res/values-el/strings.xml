@@ -60,7 +60,6 @@
     <string name="toxi_connected_with_tcp">Συνδεδεμένο (TCP)</string>
     <string name="toxi_offline">Εκτός σύνδεσης</string>
     <string name="info">Πληροφορίες</string>
-    <string name="tox_save_exported">Η Εξαγωγή Tox save ολοκληρώθηκε</string>
     <string name="export_tox_save">Εξαγωγή Tox save</string>
     <string name="import_tox_save_failed">Η εισαγωγή απέτυχε: %1$s</string>
     <string name="import_tox_save">Εισαγωγή</string>

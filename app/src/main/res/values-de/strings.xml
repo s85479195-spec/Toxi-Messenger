@@ -48,7 +48,6 @@
     <string name="import_tox_save">Importieren</string>
     <string name="import_tox_save_failed">Importieren hat nicht funktioniert: %1$s</string>
     <string name="export_tox_save">Tox-Profil exportieren</string>
-    <string name="tox_save_exported">Tox-Profil exportiert</string>
     <string name="info">Informationen</string>
     <string name="toxi_offline">Offline</string>
     <string name="toxi_connected_with_tcp">Verbunden (TCP)</string>

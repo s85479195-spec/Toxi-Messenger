@@ -10,7 +10,20 @@ server.
 claim your identity on Tox.
 
 2.3 As a consequence of storing the profile only on the device, you can't
-restore your Tox profile if you lose it.
+restore your Tox profile if you lose it, unless you exported it (menu, Export
+Tox save) and kept the exported file.
+
+2.4 With a password, Toxi encrypts the Tox profile file with it. Without a
+password, Toxi encrypts the file with a random key that it stores only wrapped
+by a key of the device's keystore. That protects copies of the file taken off
+the device. It does not protect against someone who can use your unlocked
+device, against malware running as Toxi, or on a rooted device. If the
+device's keystore is reset, or the app's data is moved to another device, a
+profile without a password can be restored only from an export.
+
+2.5 An export with a password is encrypted with that password, in the format
+that other Tox clients read. An export without a password is not encrypted:
+anyone who gets the file can claim your identity on Tox.
 
 3. Toxi stores the message and audio/video call logs only on your device, they
 are not stored on any other server.

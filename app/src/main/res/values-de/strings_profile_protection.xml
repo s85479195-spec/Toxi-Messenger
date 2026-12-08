@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_profile_device_hint">Kein Passwort: Deine Tox-Profildatei (deine Schlüssel, dein Name und deine Kontaktliste) ist mit einem Schlüssel verschlüsselt, den der Schlüsselspeicher dieses Geräts verwahrt, hardwaregestützt, sofern das Gerät das unterstützt. Das schützt die Datei, wenn sie vom Gerät kopiert wird. Es schützt nicht vor jemandem, der das entsperrte Telefon benutzen kann, nicht vor Schadsoftware, die als Toxi läuft, und nicht auf einem gerooteten Gerät. Ein Passwort schützt mehr; Toxi fragt dann bei jedem Start danach. Wird der Schlüsselspeicher dieses Geräts zurückgesetzt oder werden die Daten der App auf ein anderes Gerät übertragen, lässt sich das Profil nur aus einem Export wiederherstellen: Exportiere es (Menü, Tox-Profil exportieren) und bewahre die Datei sicher auf.</string>
+    <string name="settings_profile_pending_hint">Kein Passwort. Wie deine Tox-Profildatei geschützt ist, steht hier, sobald Toxi sie geschrieben hat.</string>
+    <string name="settings_profile_unprotected_hint">Kein Passwort: Deine Tox-Profildatei (deine Schlüssel, dein Name und deine Kontaktliste) ist unverschlüsselt auf diesem Gerät gespeichert, weil ihr Schutz mit dem Schlüsselspeicher dieses Geräts nicht eingerichtet werden konnte (%1$s). Toxi versucht es bei jedem Start erneut. Ein Passwort würde die Datei verschlüsseln.</string>
+    <string name="settings_password_not_removed">Das Passwort wurde nicht entfernt: Der Schutz mit dem Schlüsselspeicher dieses Geräts konnte nicht eingerichtet werden. Dein Profil behält sein Passwort.</string>
+    <string name="settings_password_not_changed">Das Passwort wurde nicht geändert: Das Profil konnte nicht geschrieben werden. Es ist gespeichert wie zuvor.</string>
+
+    <string name="profile_export_title">Profil exportieren</string>
+    <string name="profile_export_text">Die Datei enthält deine Tox-Identität mit ihrem geheimen Schlüssel, deinen Namen und deine Kontaktliste. Wähle ein Passwort für sie: Toxi und andere Tox-Programme wie qTox öffnen die Datei mit diesem Passwort. Ohne das Passwort lässt sich die Datei nicht öffnen, und niemand kann es wiederherstellen.</string>
+    <string name="profile_export_password">Passwort für die Datei</string>
+    <string name="profile_export_repeat">Passwort wiederholen</string>
+    <string name="profile_export_confirm">Exportieren</string>
+    <string name="profile_export_unencrypted">Ohne Passwort exportieren …</string>
+    <string name="profile_export_unencrypted_title">Ohne Passwort exportieren?</string>
+    <string name="profile_export_unencrypted_text">Die Datei enthält dann deine Tox-Identität mit ihrem geheimen Schlüssel unverschlüsselt. Wer die Datei bekommt, etwa über eine andere App, ein Cloud-Backup oder einen verlorenen USB-Stick, kann deine Identität benutzen und deine Kontaktliste sehen. Wähle das nur für ein Tox-Programm, das kein Profil mit Passwort öffnen kann, und lösche die Datei danach.</string>
+    <string name="profile_export_unencrypted_confirm">Unverschlüsselt exportieren</string>
+    <string name="profile_exported_password">Profil exportiert, mit deinem Passwort geschützt</string>
+    <string name="profile_exported_unencrypted">Profil ohne Passwort exportiert</string>
+    <string name="profile_export_interrupted">Der Export wurde unterbrochen, bevor etwas geschrieben wurde. Bitte exportiere erneut.</string>
+
+    <string name="profile_key_lost_title">Dieses Profil lässt sich auf diesem Gerät nicht öffnen</string>
+    <string name="profile_key_lost_body">Dein Tox-Profil hat kein Passwort. Deshalb verschlüsselt Toxi es mit einem Schlüssel, den nur der Schlüsselspeicher dieses Geräts verwahrt. Dieser Schlüssel ist nicht mehr vorhanden oder passt nicht mehr: Der Schlüsselspeicher wurde zurückgesetzt, oder die Daten der App stammen von einem anderen Gerät. Ohne ihn lässt sich das Profil nicht öffnen. Mit einem Passwort hat das nichts zu tun: Dein Profil hat keins.</string>
+    <string name="profile_key_error_body">Dein Tox-Profil hat kein Passwort. Deshalb verschlüsselt Toxi es mit einem Schlüssel, den nur der Schlüsselspeicher dieses Geräts verwahrt. Diesmal hat der Schlüsselspeicher den Schlüssel nicht herausgegeben: Er hat einen Fehler gemeldet, oder dem Gerät fehlte Speicher. Mit einem Passwort hat das nichts zu tun: Dein Profil hat keins.</string>
+    <string name="profile_damaged_body">Dein Tox-Profil hat kein Passwort. Deshalb verschlüsselt Toxi es mit einem Schlüssel, den nur der Schlüsselspeicher dieses Geräts verwahrt. Der Schlüssel ist vorhanden, aber die Profildatei lässt sich damit nicht entschlüsseln: Die Datei ist beschädigt. Mit einem Passwort hat das nichts zu tun: Dein Profil hat keins.</string>
+    <string name="profile_key_lost_notification">Dein Tox-Profil lässt sich auf diesem Gerät nicht öffnen. Öffne Toxi, um den Grund zu sehen.</string>
+    <string name="profile_key_lost_untouched">Toxi hat die Profildatei weder verändert noch gelöscht.</string>
+    <string name="profile_key_lost_retry_hint">Ist die Ursache vorübergehend, hilft ein erneuter Versuch, etwa nach einem Neustart des Geräts.</string>
+    <string name="profile_key_lost_restore">Hast du dein Profil früher exportiert (Menü, Tox-Profil exportieren), kannst du es wiederherstellen: Lege dieses Profil beiseite, importiere dann die exportierte Datei und gib das Passwort ein, das du dafür gewählt hast. Ein Profil, das ein anderes Tox-Programm exportiert hat, geht ebenso.</string>
+    <string name="profile_key_lost_retry">Erneut versuchen</string>
+    <string name="profile_key_lost_set_aside">Beiseitelegen und wiederherstellen …</string>
+    <string name="profile_key_lost_set_aside_title">Dieses Profil beiseitelegen?</string>
+    <string name="profile_key_lost_set_aside_text">Toxi benennt die Profildatei und ihre Schlüsseldatei um und versucht nicht mehr, sie zu öffnen. Gelöscht wird nichts, aber Toxi bietet keinen Weg zurück zu ihnen. Danach kannst du ein exportiertes Profil importieren oder ein neues anlegen. Der Nachrichtenverlauf auf diesem Gerät bleibt erhalten.</string>
+    <string name="profile_key_lost_set_aside_confirm">Beiseitelegen</string>
+    <string name="profile_key_lost_set_aside_failed">Das Profil konnte nicht beiseitegelegt werden. Es wurde nichts verändert; du kannst es erneut versuchen.</string>
+</resources>

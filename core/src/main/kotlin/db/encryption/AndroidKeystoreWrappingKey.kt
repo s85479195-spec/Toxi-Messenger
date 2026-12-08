@@ -32,6 +32,9 @@ private const val KEY_BITS = 256
  * someone who has the files (a copy of the storage, a backup, another
  * app's leak) but not against someone who can run code as this app on the
  * unlocked device.
+ *
+ * The Tox profile uses the same kind of key, under aliases of its own, to
+ * wrap the random secret its file is encrypted with when it has no password.
  */
 class AndroidKeystoreWrappingKey(context: Context, private val alias: String = DEFAULT_ALIAS) : WrappingKeySource {
     private val packageManager = context.applicationContext.packageManager

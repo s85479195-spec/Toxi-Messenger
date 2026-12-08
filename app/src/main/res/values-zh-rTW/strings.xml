@@ -59,7 +59,6 @@
     <string name="delete_message_confirm">確定要刪除訊息 \"%1$s\" 嗎？</string>
     <string name="import_tox_save_failed">匯入失敗： %1$s</string>
     <string name="export_tox_save">匯出 Tox 設定</string>
-    <string name="tox_save_exported">已匯出 Tox 設定</string>
     <string name="info">資訊</string>
     <string name="toxi_offline">離線</string>
     <string name="toxi_connected_with_udp">已連接 (UDP)</string>

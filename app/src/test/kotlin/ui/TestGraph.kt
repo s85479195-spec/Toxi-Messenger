@@ -23,6 +23,8 @@ import im.toxi.app.wake.WakeKeeper
 import im.toxi.app.wake.WakeUpStore
 import im.toxi.app.wake.WakeUpSwitch
 import im.toxi.core.db.Database
+import im.toxi.core.db.encryption.DurableFiles
+import im.toxi.core.db.encryption.WrappingKeySource
 import im.toxi.core.repository.ContactRepository
 import im.toxi.core.repository.FileTransferRepository
 import im.toxi.core.repository.FriendRequestRepository
@@ -45,15 +47,25 @@ import im.toxi.domain.metadata.MetadataScrubber
 import im.toxi.domain.tox.BootstrapNode
 import im.toxi.domain.tox.BootstrapNodeRegistry
 import im.toxi.domain.tox.CustomPacketError
+import im.toxi.domain.tox.OpenedProfile
+import im.toxi.domain.tox.ProfileStore
 import im.toxi.domain.tox.ProxyType
 import im.toxi.domain.tox.SaveManager
 import im.toxi.domain.tox.SaveOptions
 import im.toxi.domain.tox.Tox
 import im.toxi.domain.tox.ToxAvEventListener
 import im.toxi.domain.tox.ToxEventListener
+import im.toxi.domain.tox.WrappedDeviceProfileKeys
+import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,14 +85,66 @@ class RecordingSaveManager : SaveManager {
     private val current = ConcurrentHashMap<String, ByteArray>()
     val saves = CopyOnWriteArrayList<ByteArray>()
 
+    /** The profiles that were set aside, by public key and suffix. */
+    val setAside = ConcurrentHashMap<String, ByteArray>()
+
     override fun list(): List<String> = current.keys.toList()
 
     override fun save(pk: PublicKey, saveData: ByteArray) {
-        current[pk.string()] = saveData
-        saves += saveData
+        current[pk.string()] = saveData.copyOf()
+        saves += saveData.copyOf()
     }
 
-    override fun load(pk: PublicKey): ByteArray? = current[pk.string()]
+    override fun load(pk: PublicKey): ByteArray? = current[pk.string()]?.copyOf()
+
+    override fun setAside(pk: PublicKey, suffix: String) {
+        current.remove(pk.string())?.let { setAside["${pk.string()}.$suffix"] = it }
+    }
+}
+
+/**
+ * Stands for the Android Keystore: plain AES keys by alias, in memory. [failure], while set, is thrown by
+ * every call, as by a keystore that does not work; [lose] is a keystore reset.
+ */
+class TestKeystore {
+    val keys = ConcurrentHashMap<String, SecretKey>()
+
+    @Volatile
+    var failure: Exception? = null
+
+    fun source(alias: String): WrappingKeySource = object : WrappingKeySource {
+        override fun get(): SecretKey? {
+            failure?.let { throw it }
+            return keys[alias]
+        }
+
+        override fun create(): SecretKey {
+            failure?.let { throw it }
+            return KeyGenerator.getInstance("AES").apply { init(256) }.generateKey().also { keys[alias] = it }
+        }
+
+        override fun delete() {
+            failure?.let { throw it }
+            keys.remove(alias)
+        }
+    }
+
+    fun lose() = keys.clear()
+}
+
+/** [DurableFiles] on the build machine: the device's fsync of a directory is left out. */
+object JvmDurableFiles : DurableFiles {
+    override fun sync(file: File) = RandomAccessFile(file, "rw").use { it.fd.sync() }
+
+    override fun syncDirectory(directory: File) = Unit
+
+    override fun rename(from: File, to: File) {
+        Files.move(from.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    }
+
+    override fun delete(file: File) {
+        if (!file.delete() && file.exists()) throw IOException("Cannot delete ${file.name}")
+    }
 }
 
 /**
@@ -92,9 +156,9 @@ class RecordingTox(
     scope: CoroutineScope,
     contactRepository: ContactRepository,
     userRepository: UserRepository,
-    saveManager: SaveManager,
+    profileStore: ProfileStore,
     nodeRegistry: BootstrapNodeRegistry,
-) : Tox(scope, contactRepository, userRepository, saveManager, nodeRegistry) {
+) : Tox(scope, contactRepository, userRepository, profileStore, nodeRegistry) {
     class OfferedFile(val contact: PublicKey, val size: Long, val name: String) {
         /** The chunks that were sent, by position. */
         val chunks = ConcurrentHashMap<Long, ByteArray>()
@@ -144,8 +208,9 @@ class RecordingTox(
 /**
  * The real classes behind the view models, wired by hand the way Dagger wires them in the app, over a
  * database in memory. Nothing is faked but the interfaces at the edge: where profiles are written
- * ([saveManager]), the bootstrap nodes (none, so that Tox stays off the network), the VPN ([vpnGuard])
- * and the calls to push URLs ([wakeTransport]). The wake-up state is the app's own ([wakeUpStore] in the
+ * ([saveManager]), the keystore that protects a profile without a password ([keystore], with the records
+ * of [deviceKeys] in a temporary directory), the bootstrap nodes (none, so that Tox stays off the
+ * network), the VPN ([vpnGuard]) and the calls to push URLs ([wakeTransport]). The wake-up state is the app's own ([wakeUpStore] in the
  * preferences of the test's application), but [wakeKeeper] is a new one, not the application's.
  *
  * What fails in a coroutine of the app's scope ends up in [failures] instead of ending the process.
@@ -158,6 +223,10 @@ class TestGraph {
     )
     val db: Database = Room.inMemoryDatabaseBuilder(context, Database::class.java).allowMainThreadQueries().build()
     val saveManager = RecordingSaveManager()
+    val keystore = TestKeystore()
+    private val profileDirectory: File = Files.createTempDirectory("profiles").toFile()
+    val deviceKeys = WrappedDeviceProfileKeys(profileDirectory, keystore::source, JvmDurableFiles)
+    val profileStore = ProfileStore(saveManager, deviceKeys)
 
     /** Where Tox bootstraps from: nowhere, unless a test adds another instance on this machine. */
     val bootstrapNodes = CopyOnWriteArrayList<BootstrapNode>()
@@ -178,7 +247,7 @@ class TestGraph {
     val groupInviteRepository = GroupInviteRepository(db.groupInviteDao())
 
     val settings = Settings(context)
-    val tox = RecordingTox(scope, contactRepository, userRepository, saveManager, nodeRegistry)
+    val tox = RecordingTox(scope, contactRepository, userRepository, profileStore, nodeRegistry)
     val callManager = CallManager(tox, scope, context)
     val chatManager = ChatManager(scope, contactRepository, messageRepository, tox)
     val contactManager = ContactManager(scope, contactRepository, tox)
@@ -227,7 +296,7 @@ class TestGraph {
     )
     val toxStarter = ToxStarter(
         fileTransferManager,
-        saveManager,
+        profileStore,
         UserManager(scope, userRepository, tox),
         eventListenerCallbacks,
         tox,
@@ -263,6 +332,18 @@ class TestGraph {
     }
 
     /**
+     * The profile as Tox last wrote it, in the clear. Tox writes it encrypted: with the password, or protected
+     * by [keystore].
+     */
+    fun savedProfile(password: String? = tox.password): ByteArray {
+        val pk = PublicKey(saveManager.list().single())
+        val opened = profileStore.open(pk, password)
+        check(opened is OpenedProfile.Ready) { "The profile does not open: $opened" }
+        opened.key?.close()
+        return opened.saveData
+    }
+
+    /**
      * [startTox] for a test that puts contacts online. After each start Tox sets every contact offline, in the
      * background; a contact put online before that has happened would be set offline again behind the test's
      * back. The contacts [witnesses], in the database and online before the start, show when it has happened.
@@ -295,6 +376,7 @@ class TestGraph {
         // Not a blocking join: some of the coroutines finish on the main looper, which this drives.
         awaitUntil("the coroutines that use the database to end") { jobs.all { it.isCompleted } }
         db.close()
+        profileDirectory.deleteRecursively()
     }
 
     private inline fun <reified T> moduleInternal(vararg args: Any): T =

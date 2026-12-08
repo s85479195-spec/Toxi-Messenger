@@ -37,7 +37,6 @@
     <string name="toxi_connected_with_tcp">Підключено (TCP)</string>
     <string name="toxi_offline">Офлайн</string>
     <string name="info">Інформація</string>
-    <string name="tox_save_exported">Профіль Tox експортований</string>
     <string name="export_tox_save">Експортувати профіль Tox</string>
     <string name="import_tox_save_failed">Не вдалося імпортувати: %1$s</string>
     <string name="import_tox_save">Імпортувати</string>

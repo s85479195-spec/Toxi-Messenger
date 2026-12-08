@@ -24,6 +24,7 @@ import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import im.toxi.app.db.DatabaseStatus
 import im.toxi.app.db.notifyDatabaseNotReady
+import im.toxi.app.db.notifyProfileNotOpened
 import im.toxi.app.settings.Settings
 import im.toxi.app.tox.ToxStarter
 import im.toxi.app.vpn.VpnEnforcer
@@ -181,7 +182,13 @@ class ToxService : LifecycleService() {
             val status = toxStarter.tryLoadTox(null)
             if (status != ToxSaveStatus.Ok) {
                 Log.e(TAG, "Tox service started without a Tox save")
-                if (fromPush) notifyMissedWakeUp(this, locked = status == ToxSaveStatus.Encrypted)
+                if (fromPush) {
+                    if (status == ToxSaveStatus.DeviceKeyUnavailable) {
+                        notifyProfileNotOpened(this)
+                    } else {
+                        notifyMissedWakeUp(this, locked = status == ToxSaveStatus.Encrypted)
+                    }
+                }
                 stopSelf()
             }
         }

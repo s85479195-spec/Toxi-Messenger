@@ -65,6 +65,7 @@ import im.toxi.app.ui.design.ToxiTextField
 import im.toxi.app.ui.theme.Spacing
 import im.toxi.app.wake.PushRegistration
 import im.toxi.app.wake.Reachability
+import im.toxi.domain.tox.ProfileProtection
 import im.toxi.domain.tox.ProxyType
 import kotlinx.coroutines.flow.drop
 
@@ -104,6 +105,8 @@ data class SettingsState(
     val accent: ToxiVariant = ToxiVariant.Default,
     val appIcon: ToxiVariant = ToxiVariant.Default,
     val hasPassword: Boolean = false,
+    /** How the profile file is stored, as of Tox's last write of it; without a password the row says exactly this. */
+    val profileProtection: ProfileProtection = ProfileProtection.Pending,
     /** How the message database in use is stored; the note below the password says exactly this. */
     val databaseProtection: DatabaseProtection = DatabaseProtection.NotEncrypted,
     /** Null when Tox is not running; the NoSpam cannot be read or changed then. */
@@ -546,6 +549,19 @@ private fun AppearanceSection(state: SettingsState, actions: SettingsActions) {
     }
 }
 
+/** What the password row says about how the profile file is stored: only what Tox's last write did. */
+@Composable
+private fun profileProtectionText(hasPassword: Boolean, protection: ProfileProtection): String = when {
+    hasPassword -> stringResource(R.string.settings_password_set_hint)
+    protection == ProfileProtection.Device -> stringResource(R.string.settings_profile_device_hint)
+    protection is ProfileProtection.Unprotected -> stringResource(
+        R.string.settings_profile_unprotected_hint,
+        protection.code,
+    )
+    // Not written yet: nothing is claimed.
+    else -> stringResource(R.string.settings_profile_pending_hint)
+}
+
 @Composable
 private fun PrivacySection(
     state: SettingsState,
@@ -558,9 +574,7 @@ private fun PrivacySection(
             stringResource(
                 if (state.hasPassword) R.string.pref_heading_change_password else R.string.settings_set_password,
             ),
-            supporting = stringResource(
-                if (state.hasPassword) R.string.settings_password_set_hint else R.string.settings_password_none_hint,
-            ),
+            supporting = profileProtectionText(state.hasPassword, state.profileProtection),
             leading = { RowIcon(ToxiIcons.Key) },
             trailing = { RowIcon(ToxiIcons.ChevronRight) },
             onClick = onPassword,

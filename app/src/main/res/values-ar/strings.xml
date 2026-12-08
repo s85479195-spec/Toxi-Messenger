@@ -105,7 +105,6 @@
     <string name="toxi_connected_with_tcp">متصل (TCP)</string>
     <string name="toxi_offline">غير متصل</string>
     <string name="info">المعلومات</string>
-    <string name="tox_save_exported">تم تصدير ملف Tox</string>
     <string name="export_tox_save">تصدير ملف حفظ Tox</string>
     <string name="import_tox_save_failed">فشل استيراد: %1$s</string>
     <string name="import_tox_save">استورد</string>

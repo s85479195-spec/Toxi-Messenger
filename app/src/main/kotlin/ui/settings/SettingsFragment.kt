@@ -30,6 +30,7 @@ import im.toxi.app.settings.BootstrapNodeSource
 import im.toxi.app.ui.design.composeScreen
 import im.toxi.app.vmFactory
 import im.toxi.app.wake.Reachability
+import im.toxi.domain.tox.Tox
 import kotlinx.coroutines.launch
 
 private const val TAG = "SettingsFragment"
@@ -64,6 +65,19 @@ class SettingsFragment : Fragment() {
             vm.nospamSaved.collect { say(R.string.saved) }
         }
 
+        // Said once the profile is written with the new key, or is not: then it stays as it was.
+        viewLifecycleOwner.lifecycleScope.launch {
+            vm.passwordChanged.collect { change ->
+                say(
+                    when (change) {
+                        Tox.PasswordChange.Done -> R.string.password_updated
+                        Tox.PasswordChange.DeviceProtectionFailed -> R.string.settings_password_not_removed
+                        Tox.PasswordChange.NotWritten -> R.string.settings_password_not_changed
+                    },
+                )
+            }
+        }
+
         vm.committed.observe(viewLifecycleOwner) { committed ->
             if (committed) findNavController().popBackStack()
         }
@@ -86,7 +100,8 @@ class SettingsFragment : Fragment() {
         onAccent = { if (vm.setAccent(it)) requireActivity().recreate() },
         onAppIcon = { if (vm.setAppIcon(it)) say(R.string.pref_app_icon_changed) },
         isCurrentPassword = { vm.isCurrentPassword(it) },
-        onPassword = { if (vm.setPassword(it)) say(R.string.password_updated) },
+        // What came of it is said from passwordChanged.
+        onPassword = { vm.setPassword(it) },
         // "Saved" is said from nospamSaved, once the profile is written.
         onNospam = { vm.setNospam(it) },
         onDisableScreenshots = { disable ->

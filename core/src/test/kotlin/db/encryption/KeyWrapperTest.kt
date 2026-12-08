@@ -6,6 +6,8 @@ package im.toxi.core.db.encryption
 
 import java.security.SecureRandom
 import javax.crypto.AEADBadTagException
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -68,6 +70,41 @@ class KeyWrapperTest {
     fun `another wrapping key does not unwrap the blob`() {
         val blob = AesGcmKeyWrapper.wrap(wrappingKey, secret)
         assertFailsWith<AEADBadTagException> { AesGcmKeyWrapper.unwrap(FakeWrappingKeys.newAesKey(), blob) }
+    }
+
+    @Test
+    fun `the database key is still wrapped as before, with its purpose as additional data`() {
+        // Made with the platform's Cipher alone, as the format is documented: a stored database key
+        // must unwrap after the wrapper was made usable for other purposes.
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, wrappingKey)
+        val header = byteArrayOf(1, 12)
+        cipher.updateAAD("im.toxi.core_db.key".toByteArray(Charsets.US_ASCII))
+        cipher.updateAAD(header)
+        val blob = header + cipher.iv + cipher.doFinal(secret)
+        assertContentEquals(secret, AesGcmKeyWrapper.unwrap(wrappingKey, blob))
+        // And the other way round.
+        val wrapped = AesGcmKeyWrapper.wrap(wrappingKey, secret)
+        val decrypt = Cipher.getInstance("AES/GCM/NoPadding")
+        decrypt.init(Cipher.DECRYPT_MODE, wrappingKey, GCMParameterSpec(128, wrapped, 2, 12))
+        decrypt.updateAAD("im.toxi.core_db.key".toByteArray(Charsets.US_ASCII))
+        decrypt.updateAAD(wrapped, 0, 2)
+        assertContentEquals(secret, decrypt.doFinal(wrapped, 14, wrapped.size - 14))
+    }
+
+    @Test
+    fun `a blob wrapped for one purpose does not unwrap for another`() {
+        val profile = AesGcmWrapper("im.toxi.profile.test".toByteArray())
+        val blob = profile.wrap(wrappingKey, secret)
+        assertContentEquals(secret, profile.unwrap(wrappingKey, blob))
+        assertContentEquals(secret, AesGcmWrapper("im.toxi.profile.test".toByteArray()).unwrap(wrappingKey, blob))
+        assertFailsWith<AEADBadTagException> { AesGcmKeyWrapper.unwrap(wrappingKey, blob) }
+        assertFailsWith<AEADBadTagException> {
+            AesGcmWrapper("im.toxi.profile.other".toByteArray()).unwrap(wrappingKey, blob)
+        }
+        assertFailsWith<AEADBadTagException> {
+            profile.unwrap(wrappingKey, AesGcmKeyWrapper.wrap(wrappingKey, secret))
+        }
     }
 
     private fun contains(haystack: ByteArray, needle: ByteArray): Boolean =

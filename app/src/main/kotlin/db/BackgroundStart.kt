@@ -77,6 +77,19 @@ fun notifyDatabaseNotReady(context: Context) = notifyToOpenToxi(
 )
 
 /**
+ * Tells the user that Toxi did not start in the background because this device cannot open the profile
+ * (it has no password, and the keystore does not give out its key). The app says why and what can be done.
+ */
+fun notifyProfileNotOpened(context: Context) = notifyToOpenToxi(
+    context,
+    NOT_STARTED_CHANNEL,
+    R.string.database_boot_not_started,
+    R.string.database_boot_channel,
+    R.string.database_boot_not_started,
+    R.string.profile_key_lost_notification,
+)
+
+/**
  * Runs [onReady] on the main thread once the database is ready for a start
  * without a screen; if it is not, the user is told and nothing else
  * happens. The decision is never made on the calling (main) thread: a

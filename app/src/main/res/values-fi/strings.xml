@@ -109,7 +109,6 @@
     <string name="tox_id_error_hex">Vain hex sallittu</string>
     <string name="tox_id_share">Jaa Tox-tunnus</string>
     <string name="export_tox_save">Vie Tox-tallennus</string>
-    <string name="tox_save_exported">Tox-tallennus viety</string>
     <string name="pref_bootstrap_node_user_provided">Käyttäjän tarjoama</string>
     <string name="pref_bootstrap_nodes_description">Käyttäjän tarjoamien JSON-tiedostojen on oltava samassa muodossa kuin täällä https://nodes.tox.chat/json</string>
     <string name="tox_id_error_already_exists">Yhteyshenkilö tällä Tox-tunnuksella on jo olemassa</string>

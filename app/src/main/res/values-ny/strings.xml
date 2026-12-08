@@ -29,7 +29,6 @@
     <string name="import_tox_save">Bwelesani Tox</string>
     <string name="import_tox_save_failed">Kubweletsa kwalepheleka:%1$s</string>
     <string name="export_tox_save">Tulutsani Tox</string>
-    <string name="tox_save_exported">Tox tinamutulutsa uja wasungendwa</string>
     <string name="info">Uthenga</string>
     <string name="toxi_offline">Yathima</string>
     <string name="toxi_connected_with_tcp">Tapanga konekiti ku (TCP)</string>

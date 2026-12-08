@@ -133,7 +133,6 @@
     <string name="clear_history_cleared">ההיסטוריה נוקתה</string>
     <string name="import_tox_save">יבא</string>
     <string name="import_tox_save_failed">הייבוא נכשל: %1$s</string>
-    <string name="tox_save_exported">פרופיל Tox יוצא</string>
     <string name="call_mic_permission_needed">נדרשת הרשאת מיקרופון בשביל לאפשר שליחת אודיו</string>
     <string name="passwords_must_match">הסיסמות מוכרחות להיות תואמות</string>
     <string name="contact_list_delete_contact_confirm">האם אתה בטוח שברצונך למחוק את \"%1$s\" מאנשי הקשר\?</string>

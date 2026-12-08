@@ -66,7 +66,8 @@ class DatabaseStartupScreenTest {
 
         rule.onNodeWithText("Toxi cannot read your message history").assertExists()
         rule.onNodeWithText("Toxi has not changed or deleted anything.", substring = true).assertExists()
-        rule.onNodeWithText("is not affected", substring = true).assertExists()
+        // The profile is a file of its own, but without a password the same key storage protects it.
+        rule.onNodeWithText("is stored in a separate file. If it has no password", substring = true).assertExists()
         rule.onNodeWithText("Details for a bug report: WrappingKeyMissing").assertExists()
         rule.onNodeWithText("Continue without encryption").assertDoesNotExist()
         screenshot("database-unreadable")

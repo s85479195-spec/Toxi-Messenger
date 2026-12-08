@@ -32,7 +32,6 @@
     <string name="import_tox_save">இறக்குமதி</string>
     <string name="import_tox_save_failed">இறக்குமதி தோல்வியுற்றது: %1$s</string>
     <string name="export_tox_save">ஏற்றுமதி டாக்ச் சேமிக்கவும்</string>
-    <string name="tox_save_exported">டாக்ச் சேமிப்பு ஏற்றுமதி</string>
     <string name="info">தகவல்</string>
     <string name="toxi_offline">இணையமில்லாமல்</string>
     <string name="toxi_connected_with_tcp">இணைக்கப்பட்ட (டி.சி.பி)</string>

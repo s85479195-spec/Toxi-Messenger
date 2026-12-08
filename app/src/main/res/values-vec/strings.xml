@@ -44,7 +44,6 @@
     <string name="import_tox_save">Mandar fora</string>
     <string name="import_tox_save_failed">Menar rento fałìo: %1$s</string>
     <string name="export_tox_save">Mandar fora el Tox save</string>
-    <string name="tox_save_exported">Tox save menà fora</string>
     <string name="info">Informasion</string>
     <string name="toxi_offline">Fora rede</string>
     <string name="toxi_connected_with_tcp">Łigà (TCP)</string>

@@ -39,7 +39,6 @@
     <string name="import_tox_save">Enpòte</string>
     <string name="import_tox_save_failed">Enpòte echwe: %1$s</string>
     <string name="export_tox_save">Ekspòtasyon Tox sove</string>
-    <string name="tox_save_exported">Tox sove ekspòte</string>
     <string name="info">Info</string>
     <string name="toxi_offline">Offline</string>
     <string name="toxi_connected_with_tcp">Konekte (TCP)</string>

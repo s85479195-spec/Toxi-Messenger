@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import im.toxi.app.db.notifyProfileNotOpened
 import im.toxi.app.db.notifyToOpenToxi
 import im.toxi.app.db.whenDatabaseReady
 import im.toxi.app.tox.ToxStarter
@@ -27,16 +28,23 @@ class BootReceiver : BroadcastReceiver() {
         val app = context.applicationContext as App
         whenDatabaseReady(context) {
             app.component.inject(this)
-            if (toxStarter.tryLoadTox(null) == ToxSaveStatus.Encrypted) {
-                Log.i(TAG, "Telling the user to unlock their profile")
-                notifyToOpenToxi(
-                    app,
-                    ENCRYPTED,
-                    R.string.toxi_profile_locked,
-                    R.string.channel_profile_locked_explanation,
-                    R.string.toxi_profile_locked,
-                    R.string.tap_to_unlock_and_start_toxi,
-                )
+            when (toxStarter.tryLoadTox(null)) {
+                ToxSaveStatus.Encrypted -> {
+                    Log.i(TAG, "Telling the user to unlock their profile")
+                    notifyToOpenToxi(
+                        app,
+                        ENCRYPTED,
+                        R.string.toxi_profile_locked,
+                        R.string.channel_profile_locked_explanation,
+                        R.string.toxi_profile_locked,
+                        R.string.tap_to_unlock_and_start_toxi,
+                    )
+                }
+                ToxSaveStatus.DeviceKeyUnavailable -> {
+                    Log.i(TAG, "Telling the user that the profile cannot be opened on this device")
+                    notifyProfileNotOpened(app)
+                }
+                else -> Unit
             }
         }
     }

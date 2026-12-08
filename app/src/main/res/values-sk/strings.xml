@@ -96,7 +96,6 @@
     <string name="toxi_connected_with_tcp">Pripojený (cez TCP)</string>
     <string name="toxi_offline">Offline</string>
     <string name="info">Informácie</string>
-    <string name="tox_save_exported">Tox save bol vyexportovaný</string>
     <string name="export_tox_save">Exportuj Tox save</string>
     <string name="import_tox_save_failed">Importovanie zlyhalo: %1$s</string>
     <string name="import_tox_save">Importuj</string>

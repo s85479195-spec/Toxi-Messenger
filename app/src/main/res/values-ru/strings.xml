@@ -45,7 +45,6 @@
     <string name="import_tox_save">Импортировать</string>
     <string name="import_tox_save_failed">Импортирование не удалось: %1$s</string>
     <string name="export_tox_save">Экспортировать профиль Tox</string>
-    <string name="tox_save_exported">Профиль Tox экспортирован</string>
     <string name="info">Информация</string>
     <string name="toxi_offline">Не подключено</string>
     <string name="toxi_connected_with_tcp">Подключено (TCP)</string>

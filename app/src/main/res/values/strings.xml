@@ -52,7 +52,6 @@
     <string name="import_tox_save">Import</string>
     <string name="import_tox_save_failed">Import failed: %1$s</string>
     <string name="export_tox_save">Export Tox save</string>
-    <string name="tox_save_exported">Tox save exported</string>
     <string name="info">Info</string>
     <string name="toxi_offline">Offline</string>
     <string name="toxi_connected_with_tcp">Connected (TCP)</string>
