@@ -136,7 +136,7 @@
     <string name="group_member_here">da</string>
     <string name="group_member_away">nicht da</string>
     <string name="group_write_privately">%1$s privat schreiben</string>
-    <string name="group_members_note">Toxi zeigt die Mitglieder, die es seit dem Start der App gesehen hat. Rollen lassen sich hier nur ansehen.</string>
+    <string name="group_members_note">Toxi zeigt die Mitglieder, die es gesehen hat, seit die App läuft. Rollen lassen sich hier nur ansehen.</string>
     <string name="group_role_founder">Gründer</string>
     <string name="group_role_moderator">Moderator</string>
     <string name="group_role_user">Mitglied</string>

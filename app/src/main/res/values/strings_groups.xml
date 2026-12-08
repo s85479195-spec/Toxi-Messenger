@@ -2,7 +2,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Toxi contributors -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Group chats (toxcore's NGC groups). See docs/modernization/GROUPS_DESIGN.md. -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="group">Group</string>
     <string name="group_new">New group</string>
     <string name="group_create">Create group</string>
@@ -71,17 +71,17 @@
     <string name="group_password_create_hint">The members\' apps ask for it before they let someone in. It adds no encryption: group messages are encrypted either way.</string>
     <string name="group_password_join_hint">Only if the group has one. The members\' apps check it.</string>
     <!-- %1$d is the limit in bytes. -->
-    <string name="group_password_too_long">At most %1$d bytes</string>
+    <string name="group_password_too_long" tools:ignore="PluralsCandidate">At most %1$d bytes</string>
     <string name="group_delivery_note">Group messages reach only the members who are connected when they are sent. Neither Tox nor Toxi keeps them for anyone who is not there.</string>
     <!-- %1$s is the reason. -->
     <string name="group_create_failed">The group was not created: %1$s</string>
     <string name="group_join_explanation">Only a public group can be joined with its chat ID. Toxi then looks for it in the Tox network, which can take a while and fails if nobody in the group is online. A private group can only be joined with a friend\'s invite.</string>
     <string name="group_chat_id">Chat ID</string>
     <!-- %1$d is the number of characters. -->
-    <string name="group_chat_id_hint">%1$d characters, 0–9 and A–F</string>
+    <string name="group_chat_id_hint" tools:ignore="PluralsCandidate">%1$d characters, 0–9 and A–F</string>
     <string name="group_chat_id_error_hex">A chat ID has only the characters 0–9 and A–F</string>
     <!-- %1$d is the number of characters typed, %2$d the number needed. -->
-    <string name="group_chat_id_error_length">%1$d of %2$d characters</string>
+    <string name="group_chat_id_error_length" tools:ignore="PluralsCandidate">%1$d of %2$d characters</string>
     <!-- %1$s is the reason. -->
     <string name="group_join_failed">Could not join: %1$s</string>
 
