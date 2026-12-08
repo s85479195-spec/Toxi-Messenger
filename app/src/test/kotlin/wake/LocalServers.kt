@@ -227,8 +227,11 @@ class RawTlsServer(private val answer: (InputStream, OutputStream) -> Unit) : Cl
 /**
  * A proxy on 127.0.0.1 that tunnels each connection to where the client asks, resolving names itself: an HTTP
  * proxy that takes `CONNECT host:port`, or a SOCKS5 proxy. It writes down what it was asked for.
+ *
+ * [askLogin]: as a SOCKS5 proxy, choose login with user name and password (RFC 1929) when the client offers it,
+ * as Tor can, and write down what the client sends in [logins].
  */
-class TunnelProxy(private val socks: Boolean) : Closeable {
+class TunnelProxy(private val socks: Boolean, private val askLogin: Boolean = false) : Closeable {
     private val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
     val port: Int get() = server.localPort
 
@@ -237,6 +240,9 @@ class TunnelProxy(private val socks: Boolean) : Closeable {
      * "SOCKS5 name localhost:443" (type 3, a name the proxy resolves) or "SOCKS5 IPv4 127.0.0.1:443".
      */
     val asked = CopyOnWriteArrayList<String>()
+
+    /** User name and password of each SOCKS5 login, when [askLogin]. */
+    val logins = CopyOnWriteArrayList<Pair<String, String>>()
 
     init {
         thread(isDaemon = true, name = "tunnel-proxy") {
@@ -277,8 +283,18 @@ class TunnelProxy(private val socks: Boolean) : Closeable {
         val input = DataInputStream(BufferedInputStream(client.getInputStream()))
         val out = client.getOutputStream()
         check(input.readUnsignedByte() == 5)
-        input.readNBytes(input.readUnsignedByte())
-        out.write(byteArrayOf(5, 0))
+        val methods = input.readNBytes(input.readUnsignedByte())
+        if (askLogin && 2.toByte() in methods) {
+            out.write(byteArrayOf(5, 2))
+            out.flush()
+            check(input.readUnsignedByte() == 1)
+            val user = String(input.readNBytes(input.readUnsignedByte()), Charsets.ISO_8859_1)
+            val password = String(input.readNBytes(input.readUnsignedByte()), Charsets.ISO_8859_1)
+            logins += user to password
+            out.write(byteArrayOf(1, 0))
+        } else {
+            out.write(byteArrayOf(5, 0))
+        }
         out.flush()
         check(input.readUnsignedByte() == 5 && input.readUnsignedByte() == 1)
         input.readUnsignedByte()

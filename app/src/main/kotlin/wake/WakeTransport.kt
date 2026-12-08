@@ -164,6 +164,8 @@ class HttpsWakeTransport @VisibleForTesting internal constructor(private val dea
         val hostHeader = if (port == HTTPS_PORT) url.host else "${url.host}:$port"
         // Checked when the URL arrived; again here, because these go into the request as they are.
         if (host.isEmpty() || !fitsInHead(target) || !fitsInHead(hostHeader)) return WakeResult.Refused
+        // A proxy that asks for a login gets a random one, not the app's Android user name (see SocksLogin).
+        SocksLogin.install()
         val socket = Socket(proxy)
         return withDeadline(abort = { closeQuietly(socket) }) { end ->
             socket.soTimeout = WAKE_TIMEOUT_MS

@@ -2418,3 +2418,24 @@ prüft „schon weitergegeben“ ohne Lock, sieht noch `false` und wartet dann h
 
 Nicht geprüft: Androids `HttpURLConnection` an der Frist und Androids `SocksSocketImpl` an einem geschlossenen
 Proxy auf einem Gerät; beurteilt nur am Quelltext von OkHttp 2.7.5 bzw. von JDK 21, nicht an dem von Android.
+
+### Nachtrag zu §23: Weckruf über SOCKS ohne den Benutzernamen des Geräts
+
+Gefunden bei der Ursachensuche oben, im Quelltext von Android 36.1 nachgelesen (`java/lang/System.java`,
+`java/net/SocksSocketImpl.java` aus dem SDK-Paket `sources;android-36.1`): Java bietet einem SOCKS5-Proxy neben
+„ohne Anmeldung“ auch die Anmeldung mit Benutzername und Passwort an (RFC 1929). Wählt der Proxy diese – Tor kann
+das, um Verbindungen verschiedener Anmeldungen auf verschiedene Circuits zu legen – und ist kein
+`java.net.Authenticator` gesetzt, schickt Java die Systemeigenschaft `user.name` mit leerem Passwort. Auf Android ist
+das der Linux-Benutzer der App (etwa `u0_a123`). Betroffen war nur der Weckruf (§23) über einen SOCKS-Proxy;
+Tox selbst verbindet sich über den SOCKS-Client von toxcore, der sich nicht anmeldet.
+
+**Geändert:** `wake/SocksLogin.kt` beantwortet eine solche Anfrage mit einem zufälligen Benutzernamen und Passwort
+(je 16 Bytes aus `SecureRandom`, hexadezimal), für jeden Aufruf neu; mit Tor bekommt so jeder Weckruf einen
+eigenen Circuit. Jede andere Anfrage beantwortet es mit `null`, wie ohne `Authenticator`; Toxi setzt sonst keinen.
+Der Weckruf setzt ihn vor dem ersten Aufruf über SOCKS.
+
+**Geprüft:** neuer Test mit einem SOCKS5-Testproxy, der die Anmeldung wählt und mitschreibt. Ohne die Änderung
+schlug er fehl (der Proxy bekam `root`, den Benutzer dieser Maschine), mit ihr bekam der Proxy zwei
+verschiedene Zufallsanmeldungen, und beide Aufrufe erreichten den Server. Alle Wake-Tests danach: 102 von 102
+grün. **Nicht geprüft:** auf einem Gerät mit Orbot; ob Orbot die Anmeldung tatsächlich wählt, hängt von seiner
+Tor-Konfiguration ab.

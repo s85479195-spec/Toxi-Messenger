@@ -210,6 +210,27 @@ class HttpsWakeTransportTest {
     }
 
     @Test
+    fun `a SOCKS proxy that asks for a login gets a random one, not the user name of the device`() {
+        val server = RecordingServer().closeLater()
+        val tunnel = TunnelProxy(socks = true, askLogin = true).closeLater()
+        val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress.createUnresolved("127.0.0.1", tunnel.port))
+
+        // Without SocksLogin, Java would send the system property user.name and an empty password.
+        assertEquals(WakeResult.Answered(200), post(server.url("/up"), proxy))
+        assertEquals(WakeResult.Answered(200), post(server.url("/up"), proxy))
+
+        val logins = tunnel.logins.toList()
+        assertEquals(2, logins.size)
+        val random = Regex("[0-9a-f]{32}")
+        for ((user, password) in logins) {
+            assertTrue(user != System.getProperty("user.name"), "the user name of the device: $user")
+            assertTrue(random.matches(user) && random.matches(password), "$user $password")
+        }
+        assertTrue(logins[0].first != logins[1].first, "a new login for each call")
+        assertEquals(2, server.requests.size)
+    }
+
+    @Test
     fun `through a SOCKS proxy the request head is exactly the minimal one`() {
         val server = RawTlsServer.answering("HTTP/1.1 204 No Content\r\n\r\n").closeLater()
         val (_, proxy) = socks()
