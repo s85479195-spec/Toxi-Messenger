@@ -17,6 +17,7 @@ import im.toxi.app.ui.contactlist.ContactListViewModel
 import im.toxi.app.ui.contactprofile.ContactProfileViewModel
 import im.toxi.app.ui.createprofile.CreateProfileViewModel
 import im.toxi.app.ui.friendrequest.FriendRequestViewModel
+import im.toxi.app.ui.group.NewGroupViewModel
 import im.toxi.app.ui.licenses.LicensesViewModel
 import im.toxi.app.ui.settings.SettingsViewModel
 import im.toxi.app.ui.userprofile.UserProfileViewModel
@@ -90,4 +91,9 @@ abstract class ViewModelModule {
     @IntoMap
     @ViewModelKey(UserProfileViewModel::class)
     abstract fun bindUserProfileViewModel(vm: UserProfileViewModel): ViewModel
+
+    @Binds
+    @IntoMap
+    @ViewModelKey(NewGroupViewModel::class)
+    abstract fun bindNewGroupViewModel(vm: NewGroupViewModel): ViewModel
 }
