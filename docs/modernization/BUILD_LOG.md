@@ -1852,3 +1852,20 @@ dabei):
 **Offene Punkte:** Ignorierte Peers dauerhaft speichern (Spalte in `group_peers`, Migration 7 → 8);
 `changeGroupPassword` beim Zusammenführen mit dem Passwort beim Anlegen (D2) abgleichen; eigener Status in der
 Gruppe (`tox_group_self_set_status`) nicht angebunden; die Oberfläche für D4.
+
+### Nachtrag zu §26: geprüfter Stand auf `main` nach dem Zusammenführen
+
+Zusammengeführt mit `git merge --no-ff ui/d4` (Merge `c10fdada`; Konflikt nur in diesem Protokoll, beide Abschnitte
+behalten). Danach auf `main`, KSP-Caches gelöscht: `./gradlew --max-workers=2 build assembleDebugAndroidTest
+--no-build-cache --rerun-tasks` → **BUILD SUCCESSFUL in 18m 18s**.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Unit-Tests | **846/846** grün (app 629, core 89, domain 128), 0 übersprungen; darin die Tests mit drei echten toxcore-Instanzen |
+| Lint | 0 Fehler, 13 Warnungen (wie vorher) |
+| ktlint | sauber |
+| `reuse lint` | konform (REUSE 3.3) |
+| Release-APK (unsigniert) | 16 562 604 Bytes |
+| Test-APK | 1 180 913 Bytes, kompiliert; nicht ausgeführt (kein Emulator) |
+
+Nicht geprüft bleibt, was §26 aufzählt (Gerät, andere Clients, falsches Passwort beim Beitritt, volles Peer-Limit).
