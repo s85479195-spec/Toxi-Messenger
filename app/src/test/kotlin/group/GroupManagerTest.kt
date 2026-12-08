@@ -53,6 +53,7 @@ import im.toxi.domain.tox.ToxEventListener
 import im.toxi.domain.tox.ToxGroups
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -579,11 +580,15 @@ class GroupManagerTest {
         val failSend = ToxGroupSendMessageException(ToxGroupSendMessageException.Code.FAIL_SEND)
         tox.fail = { if (++parts == 2) failSend else null }
         val long = "a".repeat(3000)
-        assertEquals(failed(GroupFailure.SendFailed), act { sendMessage(group.chatId, long) })
+        val result = assertIs<GroupResult.Failed>(act { sendMessage(group.chatId, long) })
+        assertEquals(GroupFailure.SendFailed, result.failure)
 
         val sent = tox.sent.single()
         assertEquals(listOf(sent.text to sent.messageId), messagesOf(group.chatId).map { it.message to it.messageId })
         assertTrue(long.startsWith(sent.text) && sent.text.length < long.length)
+        // Only what did not go out comes back, so that nothing is sent twice.
+        assertEquals(long.substring(sent.text.length), result.unsent)
+        assertEquals(long, sent.text + result.unsent)
     }
 
     @Test

@@ -90,7 +90,12 @@ enum class GroupFailure {
 
 sealed class GroupResult<out T> {
     data class Done<out T>(val value: T) : GroupResult<T>()
-    data class Failed(val failure: GroupFailure) : GroupResult<Nothing>()
+
+    /**
+     * [unsent]: when only the first parts of a long message went out, the rest that did not (the parts that went
+     * out are stored as a message); null otherwise.
+     */
+    data class Failed(val failure: GroupFailure, val unsent: String? = null) : GroupResult<Nothing>()
 }
 
 /**
@@ -714,8 +719,8 @@ class GroupManager @Inject constructor(
     private class Outcome<out T>(val result: GroupResult<T>, val written: Deferred<*>?)
 
     private fun <T> done(value: T, written: Deferred<*>? = null) = Outcome(GroupResult.Done(value), written)
-    private fun failed(failure: GroupFailure, written: Deferred<*>? = null) =
-        Outcome(GroupResult.Failed(failure), written)
+    private fun failed(failure: GroupFailure, written: Deferred<*>? = null, unsent: String? = null) =
+        Outcome(GroupResult.Failed(failure, unsent), written)
 
     /**
      * Runs an action off the caller's thread: [block] calls toxcore and queues its writes under the lock; the
@@ -740,7 +745,7 @@ class GroupManager @Inject constructor(
         outcome.result
     }
 
-    private class Sent(val text: String, val messageId: Int, val failure: GroupFailure?)
+    private class Sent(val text: String, val messageId: Int, val failure: GroupFailure?, val unsent: String? = null)
 
     // Sends the parts of [message] until one fails; a failure of the first is thrown. Called under lock.
     private inline fun send(chatId: ChatId, message: String, sendPart: (String) -> Int): Sent {
@@ -752,7 +757,7 @@ class GroupManager @Inject constructor(
             } catch (e: ToxException) {
                 if (sent.isEmpty()) throw e
                 Log.w(TAG, "Group ${chatId.fingerprint()}: a later part of a message failed: ${e.code}")
-                return Sent(sent.toString(), messageId, e.toGroupFailure())
+                return Sent(sent.toString(), messageId, e.toGroupFailure(), message.substring(sent.length))
             }
             sent.append(part)
         }
@@ -762,7 +767,7 @@ class GroupManager @Inject constructor(
     // Called under lock.
     private fun Sent.store(message: (text: String, messageId: Int) -> GroupMessage): Outcome<Unit> {
         val written = write { messageRepository.add(message(text, messageId)) }
-        return if (failure == null) done(Unit, written) else failed(failure, written)
+        return if (failure == null) done(Unit, written) else failed(failure, written, unsent)
     }
 }
 

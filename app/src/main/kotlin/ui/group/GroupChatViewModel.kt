@@ -123,7 +123,8 @@ class GroupChatViewModel @Inject constructor(
     /**
      * Sends [text] to the group, or privately to [privateTo]. Only while the group is connected: toxcore takes
      * a message while it is still connecting too, but nobody would get it. If it is not sent, the text goes
-     * back into the empty field and the failure is reported: nothing is kept to be sent later.
+     * back into the empty field and the failure is reported: nothing is kept to be sent later. If a long message
+     * went out only in part, only the rest that did not goes back: the part that went out is in the chat.
      */
     fun send(text: String, type: MessageType) {
         val target = _privateTo.value
@@ -142,7 +143,7 @@ class GroupChatViewModel @Inject constructor(
             else -> groupManager.sendPrivateMessage(chatId, PublicKey(target), text, type)
         }
         if (result is GroupResult.Failed) {
-            if (input.text.isEmpty()) input.setTextAndPlaceCursorAtEnd(text)
+            if (input.text.isEmpty()) input.setTextAndPlaceCursorAtEnd(result.unsent ?: text)
             failures.send(result.failure)
         }
     }
