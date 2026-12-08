@@ -277,6 +277,8 @@ class ContactProfileScreenTest {
         rule.onNodeWithText("Do the keys match?").assertDoesNotExist()
 
         rule.onNodeWithText("Mark as verified…").performScrollTo().performClick()
+        // Waits until the dialog is composed; a screenshot right after the click shows an empty window.
+        rule.onNodeWithText("They match").assertIsDisplayed()
         saveScreenshot(checkNotNull(ShadowDialog.getLatestDialog().window).decorView, "profile-contact-verify-dialog")
         rule.onNodeWithText("They match").performClick()
         assertEquals(1, verifications)
