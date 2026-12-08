@@ -370,12 +370,16 @@ class GroupScreensTest {
         rule.onNodeWithText("Connect again").assertIsDisplayed()
 
         state = connected.copy(status = GroupStatus.Kicked, sendBlock = SendBlock.NotConnected)
-        // toxcore keeps the group after a kick and drops invites to it until the user has left it.
+        // Tox has no ban: toxcore takes back whoever connects again, to a private group through the members it
+        // saved (GroupModerationFlowTest). Else a new invite helps, which toxcore drops until the user has left.
+        rule.onNodeWithText("Connecting again can work while your app still reaches a member", substring = true)
+            .assertIsDisplayed()
         rule.onNodeWithText("leave the group in its info first, then accept the invite", substring = true)
             .assertIsDisplayed()
-        rule.onNodeWithText("Connect again").assertDoesNotExist()
-        rule.onNodeWithText("Group info").assertIsDisplayed()
+        rule.onNodeWithText("Connect again").performClick()
+        assertEquals("reconnect=null", calls.last())
         state = state.copy(privacy = GroupPrivacy.Public)
+        rule.onNodeWithText("you can try to join again", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Connect again").assertIsDisplayed()
     }
 

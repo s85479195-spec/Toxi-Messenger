@@ -337,8 +337,9 @@ class GroupManager @Inject constructor(
 
     /**
      * Removes [peer], who has to be there, from the group for everyone. A kick is no ban: the peer can join a
-     * public group again. toxcore makes a moderator or an observer a user before kicking them, so an observer
-     * who comes back may speak again.
+     * public group again, and toxcore takes them back into a private one too when their client connects again
+     * to a member it saved (GroupModerationFlowTest). toxcore makes a moderator or an observer a user before
+     * kicking them, so an observer who comes back may speak again.
      */
     suspend fun kick(chatId: ChatId, peer: PublicKey): GroupResult<Unit> = act {
         val self = tox.groupStateOf(chatId)?.selfRole ?: return@act failed(GroupFailure.NotMember)

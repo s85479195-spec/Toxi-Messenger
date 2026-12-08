@@ -392,12 +392,14 @@ private fun StatusBanner(state: GroupChatState, actions: GroupChatActions, onPas
         GroupStatus.NotFound ->
             Banner(stringResource(R.string.group_banner_not_found), tone = BannerTone.Warning, action = lookUp)
 
-        // toxcore keeps the group after a kick, and drops invites to it until it is left.
-        GroupStatus.Kicked -> if (public) {
-            Banner(stringResource(R.string.group_banner_kicked_public), tone = BannerTone.Error, action = retry)
-        } else {
-            Banner(stringResource(R.string.group_banner_kicked_private), tone = BannerTone.Error, action = openInfo)
-        }
+        // toxcore keeps the group after a kick, and drops invites to it until it is left. Tox has no ban: toxcore
+        // takes back whoever connects again, also to a private group through the peers it saved
+        // (GroupModerationFlowTest); without those, only a new invite helps, which the banner says.
+        GroupStatus.Kicked -> Banner(
+            stringResource(if (public) R.string.group_banner_kicked_public else R.string.group_banner_kicked_private),
+            tone = BannerTone.Error,
+            action = retry,
+        )
 
         GroupStatus.Left -> Banner(stringResource(R.string.group_banner_left), icon = ToxiIcons.LogOut)
 
