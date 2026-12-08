@@ -20,6 +20,9 @@ import im.toxi.core.db.Database
 import im.toxi.core.repository.ContactRepository
 import im.toxi.core.repository.FileTransferRepository
 import im.toxi.core.repository.FriendRequestRepository
+import im.toxi.core.repository.GroupInviteRepository
+import im.toxi.core.repository.GroupMessageRepository
+import im.toxi.core.repository.GroupRepository
 import im.toxi.core.repository.MessageRepository
 import im.toxi.core.repository.UserRepository
 import im.toxi.core.vo.FileKind
@@ -29,6 +32,7 @@ import im.toxi.domain.feature.ChatManager
 import im.toxi.domain.feature.ContactManager
 import im.toxi.domain.feature.ExportManager
 import im.toxi.domain.feature.FileTransferManager
+import im.toxi.domain.feature.GroupManager
 import im.toxi.domain.feature.UserManager
 import im.toxi.domain.metadata.MetadataScrubber
 import im.toxi.domain.tox.BootstrapNode
@@ -145,6 +149,9 @@ class TestGraph {
     val messageRepository: MessageRepository = moduleInternal(db.messageDao(), contactRepository)
     val fileTransferRepository: FileTransferRepository = moduleInternal(db.fileTransferDao())
     val friendRequestRepository: FriendRequestRepository = moduleInternal(db.friendRequestDao())
+    val groupRepository = GroupRepository(db.groupDao())
+    val groupMessageRepository = GroupMessageRepository(db.groupMessageDao())
+    val groupInviteRepository = GroupInviteRepository(db.groupInviteDao())
 
     val settings = Settings(context)
     val tox = RecordingTox(scope, contactRepository, userRepository, saveManager, nodeRegistry)
@@ -161,6 +168,7 @@ class TestGraph {
         fileTransferRepository,
         tox,
     )
+    val groupManager = GroupManager(scope, groupRepository, groupMessageRepository, groupInviteRepository, tox)
     val metadataScrubber = MetadataScrubber(context)
     val notificationHelper = NotificationHelper(context)
     val vpnGuard = FakeVpnGuard()
@@ -193,6 +201,7 @@ class TestGraph {
         ToxAvEventListener(),
         context,
         vpnPolicy,
+        groupManager,
     )
 
     /**

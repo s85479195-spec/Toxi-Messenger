@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2021-2022 Robin Lindén <dev@robinlinden.eu>
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -14,6 +15,8 @@ import im.toxi.app.vpn.OpenVpnForAndroid
 import im.toxi.domain.tox.AndroidSaveManager
 import im.toxi.domain.tox.BootstrapNodeRegistry
 import im.toxi.domain.tox.SaveManager
+import im.toxi.domain.tox.Tox
+import im.toxi.domain.tox.ToxGroups
 import im.toxi.domain.vpn.VpnGuard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,4 +37,7 @@ class AppModule {
 
     @Provides
     fun provideSaveManager(ctx: Context): SaveManager = AndroidSaveManager(ctx)
+
+    @Provides
+    fun provideToxGroups(tox: Tox): ToxGroups = tox
 }

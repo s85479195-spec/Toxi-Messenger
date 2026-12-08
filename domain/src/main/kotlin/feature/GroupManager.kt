@@ -1,0 +1,590 @@
+// SPDX-FileCopyrightText: 2026 Toxi contributors
+// SPDX-License-Identifier: GPL-3.0-only
+
+package im.toxi.domain.feature
+
+import android.util.Log
+import im.tox.tox4j.core.ToxCoreConstants
+import im.tox.tox4j.core.exceptions.ToxFriendByPublicKeyException
+import im.tox.tox4j.core.exceptions.ToxGroupSelfNameSetException
+import im.tox.tox4j.exceptions.ToxException
+import im.toxi.core.repository.GroupInviteRepository
+import im.toxi.core.repository.GroupMessageRepository
+import im.toxi.core.repository.GroupRepository
+import im.toxi.core.vo.ChatId
+import im.toxi.core.vo.GroupChat
+import im.toxi.core.vo.GroupConnection
+import im.toxi.core.vo.GroupDisconnectReason
+import im.toxi.core.vo.GroupInvite
+import im.toxi.core.vo.GroupMembership
+import im.toxi.core.vo.GroupMessage
+import im.toxi.core.vo.GroupPeer
+import im.toxi.core.vo.GroupPrivacy
+import im.toxi.core.vo.MessageType
+import im.toxi.core.vo.PublicKey
+import im.toxi.core.vo.Sender
+import im.toxi.domain.tox.GroupExitType
+import im.toxi.domain.tox.GroupModeration
+import im.toxi.domain.tox.GroupState
+import im.toxi.domain.tox.ToxEventListener
+import im.toxi.domain.tox.ToxGroups
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private const val TAG = "GroupManager"
+
+/** How long after we or a peer joined a group the profile is written, with the peers toxcore keeps in it. */
+const val GROUP_SAVE_DELAY_MS = 2_000L
+
+/** Why a group action did not happen, from toxcore's error codes. */
+enum class GroupFailure {
+    /** toxcore does not have the group: it was left, or is missing from the profile. */
+    NotMember,
+
+    /** The peer is not in the group right now. */
+    PeerNotThere,
+    FriendNotFound,
+    TooLong,
+    Empty,
+    NoPermission,
+
+    /** Not connected to the group (yet). */
+    Disconnected,
+
+    /** toxcore could not send the packet, e.g. an invite to a friend who is offline. */
+    SendFailed,
+
+    /** toxcore did not take the password, usually because it is longer than 32 bytes. */
+    BadPassword,
+    BadInvite,
+    BadChatId,
+    NoSuchInvite,
+
+    /** Any other failure of toxcore, or Tox is not running. */
+    Failed,
+}
+
+sealed class GroupResult<out T> {
+    data class Done<out T>(val value: T) : GroupResult<T>()
+    data class Failed(val failure: GroupFailure) : GroupResult<Nothing>()
+}
+
+/**
+ * Keeps Toxi's group tables in step with toxcore and carries out what the user does with groups. See
+ * docs/modernization/GROUPS_DESIGN.md, sections 3, 4 and 6.
+ *
+ * Events name groups and peers by numbers that belong to the running instance, and peer IDs are handed to the
+ * next peer as soon as one leaves. The handlers therefore ask toxcore while the event is current, on the thread
+ * that iterates toxcore, and queue only what goes into the database. Actions do the same around their call to
+ * toxcore, under the same lock, so that the database sees events and actions in the order toxcore saw them.
+ * One coroutine writes the queue to the database, one entry after the other.
+ *
+ * Groups whose row is not [GroupMembership.Member] ignore events: they were left, and toxcore may still report
+ * something for them until it has removed them.
+ */
+@Singleton
+class GroupManager @Inject constructor(
+    private val scope: CoroutineScope,
+    private val groupRepository: GroupRepository,
+    private val messageRepository: GroupMessageRepository,
+    private val inviteRepository: GroupInviteRepository,
+    private val tox: ToxGroups,
+) {
+    private val lock = Any()
+
+    // Per group, the peer ID -> group key of each peer toxcore reported in the running instance. Under lock.
+    private val peerIds = HashMap<ChatId, MutableMap<Int, PublicKey>>()
+
+    // Under lock.
+    private var pendingSave: Job? = null
+
+    private val writes = Channel<() -> Unit>(Channel.UNLIMITED)
+
+    init {
+        scope.launch {
+            for (write in writes) write()
+        }
+    }
+
+    fun getAll(): Flow<List<GroupChat>> = groupRepository.getAll()
+
+    /** The group, or null once it was deleted. */
+    fun get(chatId: ChatId): Flow<GroupChat?> = groupRepository.get(chatId.string())
+    fun peers(chatId: ChatId): Flow<List<GroupPeer>> = groupRepository.getPeers(chatId.string())
+    fun messages(chatId: ChatId): Flow<List<GroupMessage>> = messageRepository.get(chatId.string())
+    fun invites(): Flow<List<GroupInvite>> = inviteRepository.getAll()
+
+    /** Returns once everything toxcore reported and the actions did until now is in the database. */
+    suspend fun awaitWrites() = write {}.await()
+
+    /** Lets the group events of [listener] reach this manager. Once, before Tox starts. */
+    fun attach(listener: ToxEventListener) {
+        listener.groupListHandler = ::onGroupList
+        listener.groupInviteHandler = ::onInvite
+        listener.groupSelfJoinHandler = ::onSelfJoin
+        listener.groupJoinFailHandler = { group, reason ->
+            update(group) { setConnection(it, GroupConnection.Disconnected, reason) }
+        }
+        listener.groupPeerJoinHandler = ::onPeerJoin
+        listener.groupPeerExitHandler = { group, peerId, exitType, _ -> onPeerExit(group, peerId, exitType) }
+        listener.groupPeerNameHandler = { group, peerId, name ->
+            updatePeer(group, peerId) { chatId, key -> setPeerName(chatId, key, name) }
+        }
+        listener.groupPeerStatusHandler = { group, peerId, status ->
+            updatePeer(group, peerId) { chatId, key -> setPeerStatus(chatId, key, status) }
+        }
+        listener.groupModerationHandler = { group, _, target, event -> onModeration(group, target, event) }
+        listener.groupTopicHandler = { group, topic -> update(group) { setTopic(it, topic) } }
+        listener.groupPrivacyHandler = { group, privacy -> update(group) { setPrivacy(it, privacy) } }
+        listener.groupVoiceHandler = { group, voice -> update(group) { setVoice(it, voice) } }
+        listener.groupTopicLockHandler = { group, locked -> update(group) { setTopicLocked(it, locked) } }
+        listener.groupPeerLimitHandler = { group, limit -> update(group) { setPeerLimit(it, limit) } }
+        listener.groupPasswordHandler = { group, hasPassword -> update(group) { setHasPassword(it, hasPassword) } }
+        listener.groupMessageHandler = { group, peerId, type, message, messageId ->
+            onMessage(group, peerId, type, message, messageId, private = false)
+        }
+        listener.groupPrivateMessageHandler = { group, peerId, type, message, messageId ->
+            onMessage(group, peerId, type, message, messageId, private = true)
+        }
+    }
+
+    /** A new group with us as its founder. */
+    suspend fun create(name: String, privacy: GroupPrivacy, selfName: String): GroupResult<ChatId> = act {
+        val state = tox.createGroup(privacy, name, selfName)
+        done(state.chatId, write { groupRepository.put(row(null, state, GroupConnection.Connected, null)) })
+    }
+
+    /**
+     * Joins the group with [chatId], which works without an invite for public groups only; for a group toxcore
+     * has already, it reconnects. Toxi does not keep [password]: toxcore keeps it with the group.
+     */
+    suspend fun join(chatId: ChatId, selfName: String, password: String? = null): GroupResult<ChatId> = act {
+        val state = tox.joinGroup(chatId, selfName, password)
+        done(state.chatId, write { put(state) })
+    }
+
+    suspend fun acceptInvite(inviteId: Long, selfName: String, password: String? = null): GroupResult<ChatId> {
+        val invite = withContext(Dispatchers.Default) { inviteRepository.find(inviteId) }
+            ?: return GroupResult.Failed(GroupFailure.NoSuchInvite)
+        return act {
+            val friend = PublicKey(invite.friendPublicKey)
+            val state = tox.acceptGroupInvite(friend, invite.inviteData, selfName, password)
+            val written = write {
+                put(state)
+                inviteRepository.delete(inviteId)
+            }
+            done(state.chatId, written)
+        }
+    }
+
+    /** Forgets the invite. NGC has no answer for it: the friend does not learn of this. */
+    suspend fun declineInvite(inviteId: Long) {
+        write { inviteRepository.delete(inviteId) }.await()
+    }
+
+    /** Invites a friend, who has to be online: the invite goes over the connection to them. */
+    suspend fun invite(chatId: ChatId, friend: PublicKey): GroupResult<Unit> = act {
+        tox.inviteToGroup(chatId, friend)
+        done(Unit)
+    }
+
+    /**
+     * Leaves the group for good: toxcore deletes it with our keys and role. Toxi keeps the chat and its messages
+     * as [GroupMembership.Left] until [delete]. A group toxcore does not have (any more) is only marked so.
+     */
+    suspend fun leave(chatId: ChatId, partMessage: String = ""): GroupResult<Unit> = act {
+        try {
+            tox.leaveGroup(chatId, partMessage)
+        } catch (e: ToxException) {
+            if (e.toGroupFailure() != GroupFailure.NotMember) throw e
+        }
+        peerIds.remove(chatId)
+        val written = write {
+            val id = chatId.string()
+            groupRepository.setMembership(id, GroupMembership.Left)
+            groupRepository.setConnection(id, GroupConnection.Disconnected)
+            groupRepository.setAllPeersOffline(id)
+        }
+        done(Unit, written)
+    }
+
+    /** Deletes the chat with its peers and messages, leaving the group first if we are a member. */
+    suspend fun delete(chatId: ChatId): GroupResult<Unit> {
+        val stored = withContext(Dispatchers.Default) { groupRepository.find(chatId.string()) }
+        if (stored?.membership == GroupMembership.Member) {
+            val left = leave(chatId)
+            if (left is GroupResult.Failed) return left
+        }
+        write { groupRepository.delete(chatId.string()) }.await()
+        return GroupResult.Done(Unit)
+    }
+
+    /**
+     * Sends [message] to everyone in the group who is connected right now; nobody else ever gets it. A message
+     * longer than toxcore takes goes in parts. Nothing is stored if nothing could be sent; if a later part fails,
+     * what was sent is stored and the failure returned.
+     */
+    suspend fun sendMessage(
+        chatId: ChatId,
+        message: String,
+        type: MessageType = MessageType.Normal,
+    ): GroupResult<Unit> = act {
+        val sent = send(chatId, message) { part -> tox.sendGroupMessage(chatId, type, part) }
+        sent.store { text, messageId ->
+            GroupMessage(chatId.string(), Sender.Sent, null, "", false, type, text, messageId, now())
+        }
+    }
+
+    /** Sends [message] to one peer of the group, who has to be there right now. */
+    suspend fun sendPrivateMessage(
+        chatId: ChatId,
+        peer: PublicKey,
+        message: String,
+        type: MessageType = MessageType.Normal,
+    ): GroupResult<Unit> = act {
+        val peerId = peerIds[chatId]?.entries?.firstOrNull { it.value == peer }?.key
+            ?: return@act failed(GroupFailure.PeerNotThere)
+        val sent = send(chatId, message) { part -> tox.sendGroupPrivateMessage(chatId, peerId, peer, type, part) }
+        sent.store { text, messageId ->
+            val name = groupRepository.findPeer(chatId.string(), peer.string())?.name.orEmpty()
+            GroupMessage(chatId.string(), Sender.Sent, peer.string(), name, true, type, text, messageId, now())
+        }
+    }
+
+    suspend fun setTopic(chatId: ChatId, topic: String): GroupResult<Unit> = act {
+        tox.setGroupTopic(chatId, topic)
+        done(Unit, write { groupRepository.setTopic(chatId.string(), topic) })
+    }
+
+    /** Our name in this group only. */
+    suspend fun setSelfName(chatId: ChatId, name: String): GroupResult<Unit> = act {
+        // toxcore keeps the new name even if it could not tell the group (gc_set_self_nick).
+        val failure = try {
+            tox.setGroupSelfName(chatId, name)
+            null
+        } catch (e: ToxGroupSelfNameSetException) {
+            if (e.code != ToxGroupSelfNameSetException.Code.FAIL_SEND) throw e
+            GroupFailure.SendFailed
+        }
+        val written = write { groupRepository.setSelfName(chatId.string(), name) }
+        if (failure == null) done(Unit, written) else failed(failure, written)
+    }
+
+    // Events
+
+    private fun onGroupList(groups: List<GroupState>): Unit = synchronized(lock) {
+        // A new instance: its peer IDs start anew, and no peer is there until toxcore reports it.
+        peerIds.clear()
+        record {
+            groupRepository.resetTransientData()
+            for (group in groups) {
+                val stored = groupRepository.find(group.chatId.string())
+                if (stored?.membership == GroupMembership.Left) {
+                    leaveAgain(group.chatId)
+                    continue
+                }
+                val connection = if (group.connecting) GroupConnection.Connecting else GroupConnection.Disconnected
+                val reason = if (group.connecting) null else stored?.disconnectReason
+                groupRepository.put(row(stored, group, connection, reason))
+            }
+            groupRepository.markMissing(groups.map { it.chatId.string() })
+        }
+    }
+
+    // The user left the group, but the profile was written before toxcore had removed it, e.g. by a profile
+    // write right after leaving and then no other before the app ended. The user's decision stands.
+    private fun leaveAgain(chatId: ChatId) {
+        Log.i(TAG, "Leaving group ${chatId.fingerprint()} again, which the profile still had")
+        try {
+            tox.leaveGroup(chatId, "")
+        } catch (e: ToxException) {
+            Log.w(TAG, "Could not leave group ${chatId.fingerprint()} again: ${e.code}")
+        }
+    }
+
+    private fun onInvite(friend: String, inviteData: ByteArray, groupName: String) {
+        val received = now()
+        record { inviteRepository.add(GroupInvite(friend, inviteData, groupName, received)) }
+    }
+
+    private fun onSelfJoin(groupNumber: Int): Unit = synchronized(lock) {
+        val state = tox.groupState(groupNumber) ?: return
+        record {
+            member(state.chatId) { stored -> groupRepository.put(row(stored, state, GroupConnection.Connected, null)) }
+        }
+        saveSoon()
+    }
+
+    private fun onPeerJoin(groupNumber: Int, peerId: Int): Unit = synchronized(lock) {
+        val chatId = tox.groupChatId(groupNumber) ?: return
+        val peer = tox.groupPeer(groupNumber, peerId) ?: return
+        peerIds.getOrPut(chatId) { HashMap() }[peerId] = peer.publicKey
+        record {
+            member(chatId) { stored ->
+                // We are not one of our own peers; toxcore does not report us, but should it ever.
+                if (peer.publicKey.string() == stored.selfPublicKey) return@member
+                groupRepository.putPeer(
+                    GroupPeer(stored.chatId, peer.publicKey.string(), peer.name, peer.role, peer.status, online = true),
+                )
+                groupRepository.setConnection(stored.chatId, GroupConnection.Connected)
+            }
+        }
+        saveSoon()
+    }
+
+    private fun onPeerExit(groupNumber: Int, peerId: Int, exitType: GroupExitType): Unit = synchronized(lock) {
+        val chatId = tox.groupChatId(groupNumber) ?: return
+        val key = peerIds[chatId]?.remove(peerId)
+        // Every peer leaves this way when our connection to the group ended: kicked, or reconnecting.
+        val selfDisconnected = exitType == GroupExitType.SelfDisconnected
+        val connecting = if (selfDisconnected) tox.groupState(groupNumber)?.connecting else null
+        record {
+            member(chatId) { stored ->
+                if (key != null) groupRepository.setPeerOnline(stored.chatId, key.string(), false)
+                when {
+                    connecting == true -> groupRepository.setConnection(stored.chatId, GroupConnection.Connecting)
+                    // Keeps the reason a kick (moderation event) gave.
+                    connecting == false && stored.connection != GroupConnection.Disconnected ->
+                        groupRepository.setConnection(stored.chatId, GroupConnection.Disconnected)
+                }
+            }
+        }
+    }
+
+    // tox.h: the IDs may not name a peer the client knows, which should then update all roles. Toxi always does.
+    private fun onModeration(groupNumber: Int, targetPeerId: Int, event: GroupModeration): Unit = synchronized(lock) {
+        val state = tox.groupState(groupNumber) ?: return
+        val roles = peerIds[state.chatId].orEmpty().mapNotNull { (peerId, key) ->
+            tox.groupPeer(groupNumber, peerId)?.takeIf { it.publicKey == key }
+        }
+        val kickedSelf = event == GroupModeration.Kick &&
+            tox.groupPeer(groupNumber, targetPeerId)?.publicKey == state.selfPublicKey
+        record {
+            member(state.chatId) { stored ->
+                groupRepository.setSelfRole(stored.chatId, state.selfRole)
+                for (peer in roles) groupRepository.setPeerRole(stored.chatId, peer.publicKey.string(), peer.role)
+                if (kickedSelf) {
+                    val kicked = GroupDisconnectReason.Kicked
+                    groupRepository.setConnection(stored.chatId, GroupConnection.Disconnected, kicked)
+                    groupRepository.setAllPeersOffline(stored.chatId)
+                }
+            }
+        }
+    }
+
+    @Suppress("LongParameterList")
+    private fun onMessage(
+        groupNumber: Int,
+        peerId: Int,
+        type: MessageType,
+        message: String,
+        messageId: Int,
+        private: Boolean,
+    ): Unit = synchronized(lock) {
+        val chatId = tox.groupChatId(groupNumber) ?: return
+        val peer = tox.groupPeer(groupNumber, peerId)
+        val key = peerIds[chatId]?.get(peerId) ?: peer?.publicKey
+        if (key == null) {
+            Log.w(TAG, "Dropping a message in group ${chatId.fingerprint()} from a peer that is gone")
+            return
+        }
+        // The name now, if peer ID and key still go together; else the last one stored.
+        val name = peer?.takeIf { it.publicKey == key }?.name
+        val received = now()
+        record {
+            member(chatId) { stored ->
+                val peerName = name ?: groupRepository.findPeer(stored.chatId, key.string())?.name.orEmpty()
+                messageRepository.add(
+                    GroupMessage(
+                        stored.chatId,
+                        Sender.Received,
+                        key.string(),
+                        peerName,
+                        private,
+                        type,
+                        message,
+                        messageId,
+                        received,
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun update(groupNumber: Int, change: GroupRepository.(chatId: String) -> Unit): Unit = synchronized(lock) {
+        val chatId = tox.groupChatId(groupNumber) ?: return
+        record { member(chatId) { groupRepository.change(it.chatId) } }
+    }
+
+    private fun updatePeer(
+        groupNumber: Int,
+        peerId: Int,
+        change: GroupRepository.(chatId: String, key: String) -> Unit,
+    ): Unit = synchronized(lock) {
+        val chatId = tox.groupChatId(groupNumber) ?: return
+        val key = peerIds[chatId]?.get(peerId) ?: tox.groupPeer(groupNumber, peerId)?.publicKey ?: return
+        record { member(chatId) { groupRepository.change(it.chatId, key.string()) } }
+    }
+
+    // Called under lock. Writes the profile at most once per GROUP_SAVE_DELAY_MS while peers come and go.
+    private fun saveSoon() {
+        if (pendingSave?.isActive == true) return
+        pendingSave = scope.launch {
+            delay(GROUP_SAVE_DELAY_MS)
+            tox.saveGroups()
+        }
+    }
+
+    // Database
+
+    private fun <T> write(block: () -> T): Deferred<T> {
+        val done = CompletableDeferred<T>()
+        writes.trySend {
+            try {
+                done.complete(block())
+            } catch (e: Exception) {
+                // Handed to whoever waits for the write; the writing coroutine goes on with the next.
+                done.completeExceptionally(e)
+            }
+        }
+        return done
+    }
+
+    // For events: nobody waits for these, so a failure is only logged.
+    private fun record(block: () -> Unit) {
+        write(block).invokeOnCompletion { e ->
+            if (e != null) Log.e(TAG, "Could not store a group event: ${e.javaClass.simpleName}")
+        }
+    }
+
+    private inline fun member(chatId: ChatId, block: (GroupChat) -> Unit) {
+        val stored = groupRepository.find(chatId.string()) ?: return
+        if (stored.membership == GroupMembership.Member) block(stored)
+    }
+
+    // After join or accept: toxcore has the group, whatever Toxi had of it before (left, missing or nothing).
+    private fun put(state: GroupState) {
+        val stored = groupRepository.find(state.chatId.string())
+        val connection = if (state.connecting) GroupConnection.Connecting else GroupConnection.Disconnected
+        groupRepository.put(row(stored, state, connection, null))
+    }
+
+    // A group toxcore has not synced with has toxcore's defaults and no name (none can be made without one):
+    // what Toxi stored of it before stays until the group has synced.
+    private fun row(
+        stored: GroupChat?,
+        state: GroupState,
+        connection: GroupConnection,
+        reason: GroupDisconnectReason?,
+    ): GroupChat {
+        val shared = if (state.name.isEmpty() && stored != null) {
+            stored
+        } else {
+            GroupChat(
+                chatId = state.chatId.string(),
+                name = state.name,
+                topic = state.topic,
+                privacy = state.privacy,
+                voice = state.voice,
+                topicLocked = state.topicLocked,
+                peerLimit = state.peerLimit,
+                hasPassword = state.hasPassword,
+            )
+        }
+        return shared.copy(
+            selfPublicKey = state.selfPublicKey.string(),
+            selfName = state.selfName,
+            selfRole = state.selfRole,
+            membership = GroupMembership.Member,
+            connection = connection,
+            disconnectReason = reason,
+        )
+    }
+
+    // Actions
+
+    /** What an action did: its result, and what it queued for the database, which the caller waits for. */
+    private class Outcome<out T>(val result: GroupResult<T>, val written: Deferred<*>?)
+
+    private fun <T> done(value: T, written: Deferred<*>? = null) = Outcome(GroupResult.Done(value), written)
+    private fun failed(failure: GroupFailure, written: Deferred<*>? = null) =
+        Outcome(GroupResult.Failed(failure), written)
+
+    /**
+     * Runs an action off the caller's thread: [block] calls toxcore and queues its writes under the lock; the
+     * writes are awaited outside it. Failures of toxcore become [GroupFailure]s.
+     */
+    private suspend fun <T> act(block: () -> Outcome<T>): GroupResult<T> = withContext(Dispatchers.Default) {
+        val outcome = try {
+            synchronized(lock) { block() }
+        } catch (e: ToxException) {
+            Log.w(TAG, "Group action failed: ${e.code}")
+            failed(e.toGroupFailure())
+        } catch (e: IllegalStateException) {
+            // The instance was stopped under us.
+            Log.w(TAG, "Group action failed: ${e.javaClass.simpleName}")
+            failed(GroupFailure.Failed)
+        } catch (e: UninitializedPropertyAccessException) {
+            // Tox has not been started.
+            Log.w(TAG, "Group action failed: ${e.javaClass.simpleName}")
+            failed(GroupFailure.Failed)
+        }
+        outcome.written?.await()
+        outcome.result
+    }
+
+    private class Sent(val text: String, val messageId: Int, val failure: GroupFailure?)
+
+    // Sends the parts of [message] until one fails; a failure of the first is thrown. Called under lock.
+    private inline fun send(chatId: ChatId, message: String, sendPart: (String) -> Int): Sent {
+        val sent = StringBuilder()
+        var messageId = 0
+        for (part in message.splitUtf8(ToxCoreConstants.GROUP_MAX_MESSAGE_LENGTH)) {
+            try {
+                messageId = sendPart(part)
+            } catch (e: ToxException) {
+                if (sent.isEmpty()) throw e
+                Log.w(TAG, "Group ${chatId.fingerprint()}: a later part of a message failed: ${e.code}")
+                return Sent(sent.toString(), messageId, e.toGroupFailure())
+            }
+            sent.append(part)
+        }
+        return Sent(sent.toString(), messageId, null)
+    }
+
+    // Called under lock.
+    private fun Sent.store(message: (text: String, messageId: Int) -> GroupMessage): Outcome<Unit> {
+        val written = write { messageRepository.add(message(text, messageId)) }
+        return if (failure == null) done(Unit, written) else failed(failure, written)
+    }
+}
+
+private fun now() = System.currentTimeMillis()
+
+private fun ToxException.toGroupFailure(): GroupFailure = when {
+    this is ToxFriendByPublicKeyException -> GroupFailure.FriendNotFound
+    else -> when (code.name) {
+        "GROUP_NOT_FOUND" -> GroupFailure.NotMember
+        "PEER_NOT_FOUND" -> GroupFailure.PeerNotThere
+        "FRIEND_NOT_FOUND" -> GroupFailure.FriendNotFound
+        "TOO_LONG" -> GroupFailure.TooLong
+        "EMPTY", "INVALID" -> GroupFailure.Empty
+        "PERMISSIONS" -> GroupFailure.NoPermission
+        "DISCONNECTED" -> GroupFailure.Disconnected
+        "FAIL_SEND", "INVITE_FAIL" -> GroupFailure.SendFailed
+        "PASSWORD" -> GroupFailure.BadPassword
+        "BAD_INVITE" -> GroupFailure.BadInvite
+        "BAD_CHAT_ID" -> GroupFailure.BadChatId
+        else -> GroupFailure.Failed
+    }
+}
