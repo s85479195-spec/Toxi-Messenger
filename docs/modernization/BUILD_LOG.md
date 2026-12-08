@@ -1696,3 +1696,27 @@ die Sperre von Start und Beenden (siehe oben).
 - Die Chat-ID am Anfang der Einladungsdaten ist aus den Quellen von 0.2.25 gelesen, `tox.h` sichert das Format
   nicht zu. Passt sie nicht, legt toxcore beim Annehmen höchstens wieder eine zweite Gruppe an (wie ohne die Prüfung).
 - Konferenz-Einladungen bleiben unbeachtet.
+
+### Nachtrag zu §24: geprüfter Stand auf `main` nach dem Zusammenführen
+
+Zusammengeführt mit `git merge --no-ff ui/d1` (Merge `9a71bc21`; Konflikt nur in diesem Protokoll, beide Abschnitte
+behalten). Der erste vollständige Build danach **schlug fehl**: `:app:kspDebugAndroidTestKotlin` meldete
+`[Dagger/MissingBinding] im.toxi.domain.tox.ToxGroups` für die Komponente der instrumentierten Tests
+(`IntegrationTest.kt`). Der Zweig war nur mit `build` geprüft worden, das die instrumentierten Tests nicht
+kompiliert. Behoben in `c7570476` (`provideToxGroups` im `TestModule`). Die Unit-Tests dieses Laufs waren bereits alle
+grün (827/827).
+
+Danach auf `main`, KSP-Caches gelöscht: `./gradlew --max-workers=2 build assembleDebugAndroidTest --no-build-cache
+--rerun-tasks` → **BUILD SUCCESSFUL in 16m 43s**.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Unit-Tests | **827/827** grün (app 619, core 89, domain 119), 0 übersprungen; darin die Tests mit zwei echten toxcore-Instanzen |
+| Lint | 0 Fehler, 13 Warnungen (wie vorher) |
+| ktlint | sauber |
+| `reuse lint` | konform (REUSE 3.3) |
+| Release-APK (unsigniert) | 16 562 420 Bytes |
+| Test-APK | 1 180 913 Bytes, kompiliert; nicht ausgeführt (kein Emulator), also auch die Migration 6 → 7 nicht auf Android |
+
+Für weitere Zweige gilt ab jetzt: `build assembleDebugAndroidTest`, damit fehlende Bindungen der Testkomponente vor dem
+Zusammenführen auffallen.
