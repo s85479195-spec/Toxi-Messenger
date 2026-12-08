@@ -2545,3 +2545,21 @@ doppelte Schrift, von rechts nach links), aus den Robolectric-Screenshots (`app/
 
 **Offene Punkte:** Stumm und Anheften im Kontaktprofil; Wischgesten; Suche in Nachrichteninhalten (bräuchte einen
 Volltextindex); eine Anruf-Vorschau setzt voraus, dass Anrufe gespeichert werden.
+
+### Nachtrag zu §29: geprüfter Stand auf `main` nach dem Zusammenführen
+
+C3 ist auf `main` zusammengeführt (Konflikt nur im BUILD_LOG), zusammen mit der SOCKS-Anmeldung des Weckrufs
+(Nachtrag zu §23 oben). Geprüft mit einem Build ohne Cache:
+
+| Prüfung | Ergebnis |
+|---|---|
+| Build | `./gradlew build assembleDebugAndroidTest --no-build-cache --rerun-tasks`, **BUILD SUCCESSFUL** in 23 min 9 s |
+| Unit-Tests | **966 von 966 bestanden** (app 729, core 89, domain 148), 0 übersprungen |
+| Lint | 0 Fehler; 14 Warnungen (app 13, domain 1), alle schon vorher vorhanden |
+| ktlint | sauber |
+| `reuse lint` | konform (1098 Dateien) |
+| Release-APK (unsigniert) | 16 792 828 Bytes |
+| Test-APK | 1 181 329 Bytes, kompiliert; nicht ausgeführt (kein Emulator), also auch nicht `migrate_9_to_10` |
+
+Nicht geprüft bleibt, was §29 aufzählt: Gerät, TalkBack selbst, die Migration 9 → 10 auf SQLCipher am Gerät,
+Benachrichtigungen am Gerät.
