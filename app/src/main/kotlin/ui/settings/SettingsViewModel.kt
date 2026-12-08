@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.getSystemService
+import androidx.core.net.toUri
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -150,7 +151,7 @@ class SettingsViewModel @Inject constructor(
         distributorAvailable = wakeUpSwitch.distributorAvailable(),
         distributor = wakeUpSwitch.distributor()?.let(::appLabel),
         registration = wakeUpStore.registration,
-        pushServer = wakeUpStore.endpoint?.let { Uri.parse(it).host },
+        pushServer = wakeUpStore.endpoint?.toUri()?.host,
         failure = wakeUpStore.failure,
     )
 
