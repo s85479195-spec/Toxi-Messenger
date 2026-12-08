@@ -137,7 +137,8 @@ class FileTransferManager @Inject constructor(
                     reject(ft)
                     return -1
                 } else if (ft.fileSize > MAX_AVATAR_SIZE) {
-                    Log.e(TAG, "Got trash avatar with size ${ft.fileSize} from ${PublicKey(ft.publicKey).fingerprint()}")
+                    val from = PublicKey(ft.publicKey).fingerprint()
+                    Log.e(TAG, "Got trash avatar with size ${ft.fileSize} from $from")
                     contactRepository.setAvatarUri(ft.publicKey, "")
                     tox.stopFileTransfer(PublicKey(ft.publicKey), ft.fileNumber)
                     return -1
@@ -262,6 +263,7 @@ class FileTransferManager @Inject constructor(
      */
     fun create(pk: PublicKey, file: Uri, announcedName: String? = null, cleanedCopy: File? = null) {
         var taken = false
+        var inputStream: InputStream? = null
         try {
             val (ownName, ownSize) = context.contentResolver.query(file, null, null, null, null, null)?.use { cursor ->
                 cursor.moveToFirst()
@@ -271,6 +273,13 @@ class FileTransferManager @Inject constructor(
             } ?: return
             val name = announcedName ?: ownName
             val size = cleanedCopy?.length() ?: ownSize
+
+            // Opened before the file is offered: a file that cannot be read is not offered at all.
+            inputStream = cleanedCopy?.inputStream() ?: resolver.openInputStream(file)
+            if (inputStream == null) {
+                Log.e(TAG, "The picked file cannot be read; nothing is offered")
+                return
+            }
 
             val ft = FileTransfer(
                 pk.string(),
@@ -282,22 +291,24 @@ class FileTransferManager @Inject constructor(
                 FT_NOT_STARTED,
                 file.toString(),
             )
+            // The contact's client may ask for the first chunk as soon as it has the offer, on Tox's thread:
+            // the transfer has to be known before anything else is done, or that request finds nothing and the
+            // transfer stalls. Its id follows once the row is written.
+            fileTransfers.add(ft)
+            outgoingFiles[Pair(ft.publicKey, ft.fileNumber)] = OutgoingFile(inputStream, mutableListOf(), cleanedCopy)
+            taken = true
+
             val id = fileTransferRepository.add(ft).toInt()
+            ft.id = id
             messageRepository.add(
                 Message(ft.publicKey, ft.fileName, Sender.Sent, MessageType.FileTransfer, id, Date().time),
             )
-            fileTransfers.add(ft.copy().apply { this.id = id })
-
-            val inputStream = cleanedCopy?.inputStream() ?: resolver.openInputStream(file)
-            if (inputStream == null) {
-                reject(ft)
-                return
-            }
-            outgoingFiles[Pair(ft.publicKey, ft.fileNumber)] = OutgoingFile(inputStream, mutableListOf(), cleanedCopy)
-            taken = true
             if (cleanedCopy != null) cleaned.update { it + id }
         } finally {
-            if (!taken) cleanedCopy?.delete()
+            if (!taken) {
+                inputStream?.close()
+                cleanedCopy?.delete()
+            }
         }
     }
 
