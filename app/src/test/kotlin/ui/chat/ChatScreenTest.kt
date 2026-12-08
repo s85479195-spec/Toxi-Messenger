@@ -948,6 +948,7 @@ class ChatScreenTest {
         rule.onNodeWithContentDescription("Newer match").assertIsNotEnabled()
         // For the picture, the field holds what was searched for; the state here is fixed, so nothing else changes.
         searchField.performTextInput("cafe")
+        rule.waitForIdle()
         saveScreenshot(rule.activity.window.decorView, "chat-search")
         rule.onNodeWithContentDescription("Older match").assertIsEnabled().performClick()
         assertEquals(listOf(1), steps)
