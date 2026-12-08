@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2019-2021 aTox contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -8,7 +9,9 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import im.toxi.core.vo.ContactUnread
 import im.toxi.core.vo.Message
+import im.toxi.core.vo.Sender
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -36,4 +39,16 @@ interface MessageDao {
 
     @Query("DELETE FROM messages WHERE id = :id")
     fun deleteMessage(id: Long)
+
+    /** The newest message of each conversation that has one. */
+    @Query("SELECT * FROM messages WHERE id IN (SELECT MAX(id) FROM messages GROUP BY conversation)")
+    fun loadLatest(): Flow<List<Message>>
+
+    /** The contacts with received messages after the one the user saw last, and how many. */
+    @Query(
+        "SELECT m.conversation AS public_key, COUNT(*) AS unread FROM messages m " +
+            "JOIN contacts c ON c.public_key = m.conversation " +
+            "WHERE m.sender = :received AND m.id > c.last_read_id GROUP BY m.conversation",
+    )
+    fun loadUnread(received: Sender = Sender.Received): Flow<List<ContactUnread>>
 }

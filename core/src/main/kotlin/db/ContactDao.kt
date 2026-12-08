@@ -61,8 +61,22 @@ interface ContactDao {
     @Query("UPDATE contacts SET avatar_uri = :uri WHERE public_key = :publicKey")
     fun setAvatarUri(publicKey: String, uri: String)
 
-    @Query("UPDATE contacts SET has_unread_messages = :anyUnread WHERE public_key = :publicKey")
-    fun setHasUnreadMessages(publicKey: String, anyUnread: Boolean)
+    /**
+     * Everything in the chat until now counts as seen: the newest message becomes the last one read, and the
+     * unread mark from before version 10 goes.
+     */
+    @Query(
+        "UPDATE contacts SET has_unread_messages = 0, last_read_id = MAX(last_read_id, " +
+            "IFNULL((SELECT MAX(id) FROM messages WHERE messages.conversation = :publicKey), 0)) " +
+            "WHERE public_key = :publicKey",
+    )
+    fun markRead(publicKey: String)
+
+    @Query("UPDATE contacts SET muted = :muted WHERE public_key = :publicKey")
+    fun setMuted(publicKey: String, muted: Boolean)
+
+    @Query("UPDATE contacts SET pinned = :pinned WHERE public_key = :publicKey")
+    fun setPinned(publicKey: String, pinned: Boolean)
 
     @Query("UPDATE contacts SET draft_message = :draft WHERE public_key = :publicKey")
     fun setDraftMessage(publicKey: String, draft: String)

@@ -1,10 +1,12 @@
 // SPDX-FileCopyrightText: 2019-2020 aTox contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
 package im.toxi.core.repository
 
 import im.toxi.core.db.MessageDao
+import im.toxi.core.vo.ContactUnread
 import im.toxi.core.vo.Message
 import java.util.Date
 import javax.inject.Inject
@@ -33,4 +35,10 @@ class MessageRepository @Inject internal constructor(
 
     fun setReceipt(conversation: String, correlationId: Int, timestamp: Long) =
         messageDao.setReceipt(conversation, correlationId, timestamp)
+
+    /** The newest message of each conversation. */
+    fun getLatest(): Flow<List<Message>> = messageDao.loadLatest()
+
+    /** Per contact, the received messages after the one the user saw last; contacts without any are left out. */
+    fun getUnread(): Flow<List<ContactUnread>> = messageDao.loadUnread()
 }

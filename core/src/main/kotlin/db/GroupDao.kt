@@ -146,6 +146,9 @@ abstract class GroupDao {
     @Query("UPDATE group_chats SET muted = :muted WHERE chat_id = :chatId")
     abstract fun setMuted(chatId: String, muted: Boolean)
 
+    @Query("UPDATE group_chats SET pinned = :pinned WHERE chat_id = :chatId")
+    abstract fun setPinned(chatId: String, pinned: Boolean)
+
     /** Everything in the group until now counts as seen. */
     @Query(
         "UPDATE group_chats SET last_read_id = MAX(last_read_id, " +
