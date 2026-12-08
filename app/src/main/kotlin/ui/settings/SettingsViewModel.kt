@@ -32,9 +32,11 @@ import im.toxi.app.lock.DeviceAuthentication
 import im.toxi.app.lock.appLockBlocksScreenshots
 import im.toxi.app.settings.BootstrapNodeSource
 import im.toxi.app.settings.FtAutoAccept
+import im.toxi.app.settings.NotificationContent
 import im.toxi.app.settings.Settings
 import im.toxi.app.settings.ToxiVariant
 import im.toxi.app.tox.ToxStarter
+import im.toxi.app.ui.NotificationHelper
 import im.toxi.app.wake.WakeUpStore
 import im.toxi.app.wake.WakeUpSwitch
 import im.toxi.domain.tox.BootstrapNodeJsonParser
@@ -81,6 +83,7 @@ class SettingsViewModel @Inject constructor(
     private val wakeUpStore: WakeUpStore,
     private val appLock: AppLock,
     private val deviceAuthentication: DeviceAuthentication,
+    private val notificationHelper: NotificationHelper,
 ) : ViewModel() {
     private var restartNeeded = false
     private var committing = false
@@ -126,6 +129,7 @@ class SettingsViewModel @Inject constructor(
         nospam = if (nospamAvailable()) getNospam() else null,
         disableScreenshots = getDisableScreenshots(),
         appLock = readAppLock(),
+        notificationContent = notificationHelper.content,
         removeMetadata = settings.removeMetadata,
         anonymiseFileNames = settings.anonymiseFileNames,
         sendTyping = settings.sendTypingNotifications,
@@ -505,6 +509,12 @@ class SettingsViewModel @Inject constructor(
     fun setSendTyping(send: Boolean) {
         settings.sendTypingNotifications = send
         state = state.copy(sendTyping = send)
+    }
+
+    /** Showing less also closes the notifications of messages and requests on display (NotificationHelper). */
+    fun setNotificationContent(content: NotificationContent) {
+        notificationHelper.content = content
+        state = state.copy(notificationContent = content)
     }
 
     fun getDisableScreenshots(): Boolean = settings.disableScreenshots

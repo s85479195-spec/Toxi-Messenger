@@ -151,6 +151,7 @@ class SettingsFragment : Fragment() {
             }
         },
         onAppLockTimeout = { vm.setAppLockTimeout(it) },
+        onNotificationContent = { vm.setNotificationContent(it) },
         onRemoveMetadata = { vm.setRemoveMetadata(it) },
         onAnonymiseFileNames = { vm.setAnonymiseFileNames(it) },
         onSendTyping = { vm.setSendTyping(it) },

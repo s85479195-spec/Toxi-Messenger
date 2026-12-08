@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What notifications show (Privacy and security). What is left out is not put into the notification at all,
+         which is what the texts say; they promise nothing about Android's own lock screen settings. -->
+    <string name="notification_content_title">Notifications show</string>
+    <string name="notification_content_hint">What Toxi puts into the notifications of messages, group messages, friend requests and calls. What is left out is not in the notification at all: the lock screen, the notification shade and apps or watches that read notifications cannot show it.\n\nThis applies to new notifications. When you choose less, Toxi closes the notifications of messages and requests it shows now; what is unread stays unread in Toxi. A running call keeps its notification.</string>
+    <string name="notification_content_name_and_message">Name and message</string>
+    <string name="notification_content_name_and_message_hint">Who wrote and what, as before.</string>
+    <string name="notification_content_name_only">Name only</string>
+    <string name="notification_content_name_only_hint">The name of the contact or group and how many new messages there are, not what they say. Friend requests show the public key of whoever asks, without their text. You can still reply from the notification.</string>
+    <string name="notification_content_nothing">No name or message</string>
+    <string name="notification_content_nothing_hint">Only that something came, and how many messages. Calls do not say who is calling. Tapping opens the chat; there is no reply from the notification, as it does not say to whom the reply would go.</string>
+
+    <!-- A notification that does not show the messages; %1$d is how many came since it was shown. -->
+    <plurals name="notification_new_messages">
+        <item quantity="one">%1$d new message</item>
+        <item quantity="other">%1$d new messages</item>
+    </plurals>
+    <string name="notification_new_friend_request">New friend request</string>
+</resources>

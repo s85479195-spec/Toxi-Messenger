@@ -178,6 +178,14 @@ class Settings @Inject constructor(private val ctx: Context) : AppLockStore {
         get() = preferences.getBoolean("profile_export_reminded", false)
         set(reminded) = preferences.edit { putBoolean("profile_export_reminded", reminded) }
 
+    /**
+     * What notifications show. Who wrote and what unless changed, as it has always been. Change it through
+     * NotificationHelper.content, which also closes notifications made with more.
+     */
+    var notificationContent: NotificationContent
+        get() = NotificationContent.fromKey(preferences.getString("notification_content", null))
+        set(content) = preferences.edit { putString("notification_content", content.key) }
+
     /** Tell the contact when text is being written in their chat. On, as it has always been. */
     var sendTypingNotifications: Boolean
         get() = preferences.getBoolean("send_typing_notifications", true)

@@ -16,6 +16,7 @@ import im.toxi.app.lock.AppLockTimeout
 import im.toxi.app.lock.FakeDeviceAuthentication
 import im.toxi.app.lock.LockAvailability
 import im.toxi.app.lock.MemoryAppLockStore
+import im.toxi.app.settings.NotificationContent
 import im.toxi.app.ui.TestGraph
 import im.toxi.app.ui.awaitUntil
 import im.toxi.domain.tox.BootstrapNodeJsonParser
@@ -86,6 +87,7 @@ class SettingsViewModelTest {
             wakeUpStore,
             appLock,
             device,
+            notificationHelper,
         )
     }.also { jobs += it.viewModelScope.coroutineContext.job }
 
@@ -159,6 +161,7 @@ class SettingsViewModelTest {
                 wakeUpStore,
                 AppLock(MemoryAppLockStore()) { 0L },
                 FakeDeviceAuthentication(),
+                notificationHelper,
             ).state.databaseProtection
         }
         for (protection in DatabaseProtection.entries) assertEquals(protection, protectionWith(protection))
@@ -211,8 +214,12 @@ class SettingsViewModelTest {
         vm.setConfirmQuitting(false)
         vm.setDisableScreenshots(true)
         vm.setUdpEnabled(true)
+        assertEquals(NotificationContent.NameAndMessage, vm.state.notificationContent)
+        vm.setNotificationContent(NotificationContent.NameOnly)
 
         assertEquals(1, vm.state.theme)
+        assertEquals(NotificationContent.NameOnly, vm.state.notificationContent)
+        assertEquals(NotificationContent.NameOnly, graph.settings.notificationContent)
         assertTrue(vm.state.autoAwayEnabled && graph.settings.autoAwayEnabled)
         assertTrue(vm.state.runAtStartup && graph.settings.runAtStartup)
         assertFalse(vm.state.confirmQuitting || graph.settings.confirmQuitting)
