@@ -13,7 +13,7 @@ Stand: 2026-12-08.
 | E1 | **Tox-Bindings auf Upstream `jvm-toxcore-c` (Kotlin, Gradle) umstellen**, Commit + c-toxcore-Tag pinnen | Einziger realistischer Weg zu NGC-Gruppen ohne eigene JNI-Neuentwicklung; entfernt Scala 2.11/sbt 0.13 und die Scala-Laufzeit aus dem APK | **umgesetzt** (B3c) |
 | E2 | **Inkrementelle Compose-Migration** (Screen für Screen, `ComposeView` in bestehenden Fragments, Navigation bleibt) mit Material 3 und eigenen Toxi-Tokens | Kein Big-Bang-Rewrite; jede Stufe bleibt lauffähig; Animationen, Sheets und ein durchgängiges Designsystem sind mit Compose deutlich wartbarer als mit XML-Views | **entschieden** (Vision des Product Owners, 2026-12-06), ab C1 |
 | E3 | **Dagger 2 beibehalten** (kein Wechsel zu Hilt/Koin) | funktioniert; Wechsel brächte Risiko ohne Nutzerwert | entschieden |
-| E4 | **NGC als Gruppentyp**, Conferences nur lesend/sekundär | NGC hat Rollen, Moderation, Topic, Passwort, Beitritt per Chat-ID; Conferences haben nichts davon | vorgeschlagen |
+| E4 | **NGC als Gruppentyp**, Conferences nur lesend/sekundär | NGC hat Rollen, Moderation, Topic, Passwort, Beitritt per Chat-ID; Conferences haben nichts davon | vorgeschlagen; D1 baut auf NGC auf (BUILD_LOG §24). Conferences unterstützt Toxi weiterhin gar nicht (Einladungen bleiben unbeachtet) |
 | E5 | **minSdk 21 → 24** | Android-Keystore-AES (für T3) gibt es erst ab API 23; Room ≥ 2.8 setzt 23 voraus, Navigation 2.10 und Compose Material 3 1.5 setzen 24 voraus. Folge: Geräte mit Android 5.x und 6.x können Toxi nicht mehr installieren | **umgesetzt** (T1) |
 | E6 | **Bazel-Build und sbt/Make-Skripte entfernen** | zielten auf die alten Scala-Bindings, keiner der beiden Wege baute das Release-APK | **umgesetzt** (B3c) |
 | E7 | **Eigenständige App „Toxi“, `applicationId` `im.toxi.app`** | `ltd.evilcorp.atox` gehört dem Ursprungsprojekt; dessen Signaturschlüssel ist nicht verfügbar. **Folge:** kein In-place-Update über eine aTox-Installation; Bestandsnutzer wechseln per Profil-Export/-Import (Identität + Freunde), der Chatverlauf wird nicht übernommen | **entschieden** (Product Owner, 2026-12-06), umgesetzt in T2 |
@@ -60,12 +60,16 @@ Schritte das DB-Schema ändern; C1/C2 berühren die DB nicht.
 | C5 | Kontaktprofil mit Verifizierung (QR/Fingerabdruck), eigenes Profil, Einstellungen neu gegliedert (Darstellung, Datenschutz & Sicherheit, Netzwerk/VPN, Benachrichtigungen, Speicher, Über/Lizenzen), App-Sperre | **teilweise**: beide Profile, Kontakt hinzufügen, Freundschaftsanfrage und Einstellungen in Compose (§16). Lizenzen-Seite seit §18. Offen: Verifizierung, App-Sperre |
 
 ### Phase D – Gruppen (zentrale Priorität)
-D1 Domain-Modell + DB (Gruppe, Mitglied, Rolle, Gruppennachricht; Migration) · D2 Erstellen
-(Name, Privacy, Passwort), Beitreten per Chat-ID, Einladung an Freunde annehmen/senden · D3 Gruppenchat
-(Nachrichten, Privatnachrichten, `@`-Erwähnungen lokal hervorgehoben, Ungelesen, Stumm) · D4 Verwaltung nach
-echter Rolle (Founder/Moderator/User/Observer): Topic, Topic-Lock, Voice-State, Peer-Limit, Rollen setzen, Kick,
-Ignorieren – UI zeigt nur erlaubte Aktionen · D5 lokaler Gruppenavatar (als „nur auf diesem Gerät“
-gekennzeichnet). Keine Gruppendateiübertragung (Protokoll).
+NGC-Gruppen von toxcore (≥ 0.2.17), nur über die öffentliche API in `tox.h`. Design: [GROUPS_DESIGN.md](GROUPS_DESIGN.md).
+Keine Gruppendateiübertragung (Protokoll).
+
+| Schritt | Inhalt | Stand |
+|---|---|---|
+| D1 | Domain-Modell + DB (Gruppe, Mitglied, Rolle, Gruppennachricht inkl. Privatnachricht, Einladung; Migration 6 → 7), Tox-Anbindung (Gruppenaufrufe und -Events), `GroupManager` hält die DB mit toxcore im Gleichklang, Abgleich beim Start per Chat-ID; Gruppen im Profil (`experimental_groups_persistence`) | **erledigt, ohne Oberfläche** (BUILD_LOG §24): gebaut, auf der JVM getestet, auch mit zwei echten toxcore-Instanzen auf dem Rechner. **Nicht verifiziert:** Gerät/Emulator, ein anderer Client als Gegenstelle, Profile mit Gruppen aus anderen toxcore-Versionen; die instrumentierten Migrationstests sind nur kompiliert |
+| D2 | Erstellen (Name, Privacy, Passwort), Beitreten per Chat-ID, Einladung an Freunde annehmen/senden | **offen** (keine Oberfläche). Die Aufrufe stehen im `GroupManager`; das Passwort beim Anlegen fehlt in `ToxGroups` noch |
+| D3 | Gruppenchat (Nachrichten, Privatnachrichten, `@`-Erwähnungen lokal hervorgehoben, Ungelesen, Stumm) | **offen** (keine Oberfläche). Senden, Empfangen und Speichern stehen; Ungelesen, Stumm und Entwurf brauchen Migration 7 → 8 |
+| D4 | Verwaltung nach echter Rolle (Founder/Moderator/User/Observer): Topic, Topic-Lock, Voice-State, Peer-Limit, Rollen setzen, Kick, Ignorieren – UI zeigt nur erlaubte Aktionen | **offen**. `GroupPermissions` (wer darf was, nach `group_chats.c`) steht und ist getestet; die Aufrufe für Rolle, Kick, Ignorieren, Passwort, Privacy, Peer-Limit, Voice-State und Topic-Lock fehlen in `ToxGroups` |
+| D5 | lokaler Gruppenavatar (als „nur auf diesem Gerät“ gekennzeichnet) | **offen** |
 
 ### Phase E – Kontakte & Dateien
 QR-Scan, Blockieren (lokal), Favoriten, lokale Kontaktgruppen; Dateiübertragung: gepufferter Schreibpfad
