@@ -11,12 +11,26 @@ import androidx.room.TypeConverters
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.FileTransfer
 import im.toxi.core.vo.FriendRequest
+import im.toxi.core.vo.GroupChat
+import im.toxi.core.vo.GroupInvite
+import im.toxi.core.vo.GroupMessage
+import im.toxi.core.vo.GroupPeer
 import im.toxi.core.vo.Message
 import im.toxi.core.vo.User
 
 @Database(
-    entities = [Contact::class, FileTransfer::class, FriendRequest::class, Message::class, User::class],
-    version = 6,
+    entities = [
+        Contact::class,
+        FileTransfer::class,
+        FriendRequest::class,
+        Message::class,
+        User::class,
+        GroupChat::class,
+        GroupPeer::class,
+        GroupMessage::class,
+        GroupInvite::class,
+    ],
+    version = 7,
 )
 @TypeConverters(Converters::class)
 abstract class Database : RoomDatabase() {
@@ -25,4 +39,7 @@ abstract class Database : RoomDatabase() {
     abstract fun friendRequestDao(): FriendRequestDao
     abstract fun messageDao(): MessageDao
     abstract fun userDao(): UserDao
+    abstract fun groupDao(): GroupDao
+    abstract fun groupMessageDao(): GroupMessageDao
+    abstract fun groupInviteDao(): GroupInviteDao
 }

@@ -301,6 +301,50 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    fun migrate_6_to_7() {
+        helper.createDatabase(TEST_DB, 6).use { db ->
+            with(contact) {
+                db.execSQL(
+                    """INSERT INTO contacts VALUES (
+                        '$publicKey',
+                        '$name',
+                        '$statusMessage',
+                        $lastMessage,
+                        ${status.ordinal},
+                        ${connectionStatus.ordinal},
+                        ${typing.toInt()},
+                        '$avatarUri',
+                        ${hasUnreadMessages.toInt()},
+                        'a draft',
+                        NULL,
+                        'https://push.example/up',
+                        NULL)
+                    """.trimIndent(),
+                )
+            }
+        }
+
+        helper.runMigrationsAndValidate(TEST_DB, 7, true, MIGRATION_6_7).use { db ->
+            val cursor = db.query("SELECT * FROM contacts").apply { moveToFirst() }
+            assertEquals(13, cursor.columnCount)
+            with(contact) {
+                assertEquals(publicKey, cursor.getString(0))
+                assertEquals(name, cursor.getString(1))
+                assertEquals("a draft", cursor.getString(9))
+                assertTrue(cursor.isNull(10))
+                assertEquals("https://push.example/up", cursor.getString(11))
+            }
+            // The group tables are new and empty.
+            for (table in listOf("group_chats", "group_peers", "group_messages", "group_invites")) {
+                db.query("SELECT COUNT(*) FROM $table").use {
+                    it.moveToFirst()
+                    assertEquals(0, it.getInt(0), table)
+                }
+            }
+        }
+    }
+
+    @Test
     fun run_all_migrations() {
         helper.createDatabase(TEST_DB, 1).use { db ->
             with(contact) {
@@ -384,7 +428,7 @@ class DatabaseMigrationTest {
             }
         }
 
-        helper.runMigrationsAndValidate(TEST_DB, 6, true, *ALL_MIGRATIONS).use { db ->
+        helper.runMigrationsAndValidate(TEST_DB, 7, true, *ALL_MIGRATIONS).use { db ->
             db.query("SELECT * FROM contacts").let { cursor ->
                 assertEquals(cursor.columnCount, 13)
                 with(contact) {

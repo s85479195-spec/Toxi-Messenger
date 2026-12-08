@@ -55,4 +55,43 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
     }
 }
 
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+// Group chats (toxcore's NGC groups): the groups, their peers, their messages and friends' invites. New tables
+// only; nothing that was there changes. The statements are the ones Room exported for version 7.
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `group_chats` (`chat_id` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                "`topic` TEXT NOT NULL, `privacy` INTEGER NOT NULL, `voice` INTEGER NOT NULL, " +
+                "`topic_locked` INTEGER NOT NULL, `peer_limit` INTEGER NOT NULL, `has_password` INTEGER NOT NULL, " +
+                "`self_public_key` TEXT NOT NULL, `self_name` TEXT NOT NULL, `self_role` INTEGER NOT NULL, " +
+                "`membership` INTEGER NOT NULL, `connection` INTEGER NOT NULL, `disconnect_reason` INTEGER, " +
+                "PRIMARY KEY(`chat_id`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `group_peers` (`chat_id` TEXT NOT NULL, `public_key` TEXT NOT NULL, " +
+                "`name` TEXT NOT NULL, `role` INTEGER NOT NULL, `status` INTEGER NOT NULL, " +
+                "`online` INTEGER NOT NULL, PRIMARY KEY(`chat_id`, `public_key`), " +
+                "FOREIGN KEY(`chat_id`) REFERENCES `group_chats`(`chat_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `group_messages` (`chat_id` TEXT NOT NULL, `sender` INTEGER NOT NULL, " +
+                "`peer_public_key` TEXT, `peer_name` TEXT NOT NULL, `is_private` INTEGER NOT NULL, " +
+                "`type` INTEGER NOT NULL, `message` TEXT NOT NULL, `message_id` INTEGER NOT NULL, " +
+                "`timestamp` INTEGER NOT NULL, `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "FOREIGN KEY(`chat_id`) REFERENCES `group_chats`(`chat_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_group_messages_chat_id` ON `group_messages` (`chat_id`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `group_invites` (`friend_public_key` TEXT NOT NULL, " +
+                "`invite_data` BLOB NOT NULL, `group_name` TEXT NOT NULL, `received_at` INTEGER NOT NULL, " +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL)",
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_group_invites_friend_public_key_invite_data` " +
+                "ON `group_invites` (`friend_public_key`, `invite_data`)",
+        )
+    }
+}
+
+val ALL_MIGRATIONS =
+    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
