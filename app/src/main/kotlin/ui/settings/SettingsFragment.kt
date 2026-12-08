@@ -13,7 +13,6 @@ import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -24,8 +23,13 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
+import im.toxi.app.App
 import im.toxi.app.BuildConfig
 import im.toxi.app.R
+import im.toxi.app.lock.AuthOutcome
+import im.toxi.app.lock.LockAvailability
+import im.toxi.app.lock.UnlockPrompt
+import im.toxi.app.lock.applyWindowProtection
 import im.toxi.app.settings.BootstrapNodeSource
 import im.toxi.app.ui.design.composeScreen
 import im.toxi.app.vmFactory
@@ -42,6 +46,30 @@ class SettingsFragment : Fragment() {
     private val importNodesLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.importNodes(uri)
     }
+
+    /** Asks for the screen lock before the app lock is turned on, so that it is known to work on this device. */
+    private lateinit var appLockPrompt: UnlockPrompt
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        appLockPrompt = (requireActivity().application as App).deviceAuthentication.prompt(this, ::appLockAnswered)
+    }
+
+    private fun appLockAnswered(outcome: AuthOutcome) {
+        when (outcome) {
+            AuthOutcome.Succeeded -> {
+                vm.turnOnAppLock()
+                applyWindowProtection()
+                say(R.string.app_lock_turned_on)
+            }
+            AuthOutcome.Canceled -> Unit
+            AuthOutcome.NoScreenLock -> vm.refreshAppLock()
+            is AuthOutcome.Failed -> say(getString(R.string.app_lock_enable_failed, outcome.message))
+        }
+    }
+
+    private fun applyWindowProtection() =
+        requireActivity().applyWindowProtection(vm.state.disableScreenshots, vm.state.appLock.enabled)
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         composeScreen {
@@ -88,6 +116,7 @@ class SettingsFragment : Fragment() {
         // Back from Android's settings, where the user may have changed it; or from installing a distributor.
         vm.refreshBatteryOptimization()
         vm.refreshWakeUp()
+        vm.refreshAppLock()
     }
 
     private val actions = SettingsActions(
@@ -106,13 +135,22 @@ class SettingsFragment : Fragment() {
         onNospam = { vm.setNospam(it) },
         onDisableScreenshots = { disable ->
             vm.setDisableScreenshots(disable)
-            val window = requireActivity().window
-            if (disable) {
-                window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+            applyWindowProtection()
+        },
+        onAppLock = { on ->
+            if (!on) {
+                vm.turnOffAppLock()
+                applyWindowProtection()
+            } else if (vm.state.appLock.availability == LockAvailability.Available) {
+                appLockPrompt.show(
+                    getString(R.string.app_lock_enable_prompt_title),
+                    getString(R.string.app_lock_enable_prompt_subtitle),
+                )
             } else {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                vm.refreshAppLock()
             }
         },
+        onAppLockTimeout = { vm.setAppLockTimeout(it) },
         onRemoveMetadata = { vm.setRemoveMetadata(it) },
         onAnonymiseFileNames = { vm.setAnonymiseFileNames(it) },
         onSendTyping = { vm.setSendTyping(it) },
@@ -172,10 +210,14 @@ class SettingsFragment : Fragment() {
         }
     }
 
-    private fun say(@StringRes text: Int) {
+    private fun say(@StringRes text: Int) = say(getString(text))
+
+    private fun say(text: String) {
+        // The prompt can answer while the screen has no view.
+        if (view == null) return
         viewLifecycleOwner.lifecycleScope.launch {
             snackbar.currentSnackbarData?.dismiss()
-            snackbar.showSnackbar(getString(text))
+            snackbar.showSnackbar(text)
         }
     }
 }

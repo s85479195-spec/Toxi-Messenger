@@ -3,6 +3,7 @@
 
 package im.toxi.app.ui.settings
 
+import android.os.Build
 import android.os.PowerManager
 import androidx.core.content.getSystemService
 import androidx.lifecycle.viewModelScope
@@ -10,6 +11,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.app.FakeDatabaseStartup
 import im.toxi.app.db.DatabaseProtection
 import im.toxi.app.db.DatabaseStatus
+import im.toxi.app.lock.AppLock
+import im.toxi.app.lock.AppLockTimeout
+import im.toxi.app.lock.FakeDeviceAuthentication
+import im.toxi.app.lock.LockAvailability
+import im.toxi.app.lock.MemoryAppLockStore
 import im.toxi.app.ui.TestGraph
 import im.toxi.app.ui.awaitUntil
 import im.toxi.domain.tox.BootstrapNodeJsonParser
@@ -52,6 +58,9 @@ private const val NEW_NOSPAM = 0x1234ABCD
 class SettingsViewModelTest {
     private lateinit var graph: TestGraph
     private val jobs = mutableListOf<Job>()
+    private val lockStore = MemoryAppLockStore()
+    private val appLock = AppLock(lockStore) { 0L }
+    private val device = FakeDeviceAuthentication()
 
     @BeforeTest
     fun setUp() {
@@ -75,8 +84,45 @@ class SettingsViewModelTest {
             FakeDatabaseStartup(),
             wakeUpSwitch,
             wakeUpStore,
+            appLock,
+            device,
         )
     }.also { jobs += it.viewModelScope.coroutineContext.job }
+
+    @Test
+    fun `the app lock is read with whether the device has a screen lock, and changed through the lock`() {
+        device.availability = LockAvailability.NoScreenLock
+        val vm = viewModel()
+        assertEquals(
+            AppLockSettings(
+                enabled = false,
+                timeout = AppLockTimeout.OneMinute,
+                availability = LockAvailability.NoScreenLock,
+                blocksScreenshots = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU,
+            ),
+            vm.state.appLock,
+        )
+
+        // A screen lock was set in Android's settings; the screen reads it again when the user comes back.
+        device.availability = LockAvailability.Available
+        assertEquals(LockAvailability.NoScreenLock, vm.state.appLock.availability)
+        vm.refreshAppLock()
+        assertEquals(LockAvailability.Available, vm.state.appLock.availability)
+
+        vm.turnOnAppLock()
+        assertTrue(vm.state.appLock.enabled)
+        assertTrue(appLock.state.value.enabled)
+        assertFalse(appLock.locked)
+        assertTrue(lockStore.appLockEnabled)
+
+        vm.setAppLockTimeout(AppLockTimeout.FifteenMinutes)
+        assertEquals(AppLockTimeout.FifteenMinutes, vm.state.appLock.timeout)
+        assertEquals(AppLockTimeout.FifteenMinutes, lockStore.appLockTimeout)
+
+        vm.turnOffAppLock()
+        assertFalse(vm.state.appLock.enabled)
+        assertFalse(lockStore.appLockEnabled)
+    }
 
     @Test
     fun `whether battery optimisation applies is read at the start and again when asked`() {
@@ -111,6 +157,8 @@ class SettingsViewModelTest {
                 FakeDatabaseStartup(DatabaseStatus.Ready("name", null, protection)),
                 wakeUpSwitch,
                 wakeUpStore,
+                AppLock(MemoryAppLockStore()) { 0L },
+                FakeDeviceAuthentication(),
             ).state.databaseProtection
         }
         for (protection in DatabaseProtection.entries) assertEquals(protection, protectionWith(protection))

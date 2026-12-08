@@ -14,6 +14,8 @@ import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import im.toxi.app.BootReceiver
 import im.toxi.app.MainActivity
+import im.toxi.app.lock.AppLockStore
+import im.toxi.app.lock.AppLockTimeout
 import im.toxi.domain.tox.ProxyType
 import javax.inject.Inject
 
@@ -28,7 +30,7 @@ enum class BootstrapNodeSource {
     UserProvided,
 }
 
-class Settings @Inject constructor(private val ctx: Context) {
+class Settings @Inject constructor(private val ctx: Context) : AppLockStore {
     private val preferences = PreferenceManager.getDefaultSharedPreferences(ctx)
 
     var theme: Int
@@ -133,6 +135,15 @@ class Settings @Inject constructor(private val ctx: Context) {
     var disableScreenshots: Boolean
         get() = preferences.getBoolean("disable_screenshots", false)
         set(disable) = preferences.edit { putBoolean("disable_screenshots", disable) }
+
+    /** Read once per process by App.appLock, which is what the app follows; change it through that. */
+    override var appLockEnabled: Boolean
+        get() = preferences.getBoolean("app_lock", false)
+        set(enabled) = preferences.edit { putBoolean("app_lock", enabled) }
+
+    override var appLockTimeout: AppLockTimeout
+        get() = AppLockTimeout.fromKey(preferences.getString("app_lock_timeout", null))
+        set(timeout) = preferences.edit { putString("app_lock_timeout", timeout.key) }
 
     var confirmQuitting: Boolean
         get() = preferences.getBoolean("confirm_quitting", true)

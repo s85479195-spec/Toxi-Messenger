@@ -10,6 +10,8 @@ import android.content.Context
 import dagger.Module
 import dagger.Provides
 import im.toxi.app.App
+import im.toxi.app.lock.AppLock
+import im.toxi.app.lock.DeviceAuthentication
 import im.toxi.app.wake.ConnectorUnifiedPush
 import im.toxi.app.wake.HttpsWakeTransport
 import im.toxi.app.wake.UnifiedPushClient
@@ -30,4 +32,11 @@ class AndroidModule {
     /** One per process, held by the application: it is needed before the database (and this graph) exists. */
     @Provides
     fun provideWakeKeeper(context: Context): WakeKeeper = (context.applicationContext as App).wakeKeeper
+
+    @Provides
+    fun provideAppLock(context: Context): AppLock = (context.applicationContext as App).appLock
+
+    @Provides
+    fun provideDeviceAuthentication(context: Context): DeviceAuthentication =
+        (context.applicationContext as App).deviceAuthentication
 }
