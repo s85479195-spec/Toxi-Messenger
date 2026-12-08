@@ -186,9 +186,18 @@ class RawTlsServer(private val answer: (InputStream, OutputStream) -> Unit) : Cl
     override fun close() = socket.close()
 
     companion object {
-        /** The status, then one byte of a long body every 100 ms: only a deadline ends the reading. */
+        /**
+         * The status, then one byte of a long body every 100 ms: only a deadline ends the reading.
+         *
+         * `Connection: close`, so that the JDK does not keep the connection alive. Otherwise Java's
+         * `HttpURLConnection` hands a body that is closed with up to 512 KiB left to its "Keep-Alive-SocketCleaner"
+         * thread, which reads the rest while it holds the stream's lock, here for hours. When the deadline calls
+         * `disconnect()` at the moment the transport closes the stream itself, `disconnect()` can get behind
+         * that lock, and the call does not return. Android's `HttpURLConnection` (OkHttp) has no such thread:
+         * its `disconnect()` closes the socket, and closing a body waits at most 100 ms for the rest.
+         */
         fun dripping() = RawTlsServer { _, out ->
-            out.write("HTTP/1.1 200 OK\r\nContent-Length: 100000\r\n\r\n".toByteArray())
+            out.write("HTTP/1.1 200 OK\r\nContent-Length: 100000\r\nConnection: close\r\n\r\n".toByteArray())
             out.flush()
             while (true) {
                 out.write('.'.code)
