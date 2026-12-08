@@ -63,6 +63,7 @@ path = [
     "core/schemas/im.toxi.core.db.Database/6.json",
     "core/schemas/im.toxi.core.db.Database/7.json",
     "core/schemas/im.toxi.core.db.Database/8.json",
+    "core/schemas/im.toxi.core.db.Database/9.json",
     "app/src/main/res/values*/strings.xml",
     "app/src/main/res/values/attrs.xml",
     "app/src/main/res/values/colors.xml",

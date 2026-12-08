@@ -16,6 +16,7 @@ import im.tox.tox4j.core.enums.ToxMessageType
 import im.tox.tox4j.core.exceptions.ToxGroupKickPeerException
 import im.tox.tox4j.core.exceptions.ToxGroupSetPasswordException
 import im.tox.tox4j.core.exceptions.ToxGroupSetRoleException
+import im.tox.tox4j.core.exceptions.ToxGroupSetTopicLockException
 import im.tox.tox4j.core.exceptions.ToxGroupSetVoiceStateException
 import im.toxi.core.db.Database
 import im.toxi.core.repository.GroupInviteRepository
@@ -220,6 +221,26 @@ class GroupModerationTest {
         assertEquals(emptyList(), tox.peerCalls)
     }
 
+    @Test
+    fun `a setting toxcore kept but could not pass on is stored and said so, one it did not keep is not`() {
+        val group = group()
+
+        tox.fail = { ToxGroupSetVoiceStateException(ToxGroupSetVoiceStateException.Code.FAIL_SEND) }
+        assertEquals(failed(GroupFailure.NotPassedOn), act { setVoice(group.chatId, GroupVoice.Founder) })
+        tox.fail = { ToxGroupSetPasswordException(ToxGroupSetPasswordException.Code.FAIL_SEND) }
+        assertEquals(failed(GroupFailure.NotPassedOn), act { setPassword(group.chatId, "geheim") })
+        tox.fail = { ToxGroupSetTopicLockException(ToxGroupSetTopicLockException.Code.FAIL_SEND) }
+        assertEquals(failed(GroupFailure.NotPassedOn), act { setTopicLock(group.chatId, false) })
+        // Locking sends the topic again first, and toxcore takes nothing back if that cannot be sent.
+        assertEquals(failed(GroupFailure.SendFailed), act { setTopicLock(group.chatId, true) })
+        tox.fail = { null }
+
+        assertEquals(GroupVoice.Founder to true, tox.groupStateOf(group.chatId)!!.run { voice to hasPassword })
+        with(stored(group)) {
+            assertEquals(listOf(GroupVoice.Founder, true, false), listOf(voice, hasPassword, topicLocked))
+        }
+    }
+
     // The founder's controls
 
     @Test
@@ -326,6 +347,52 @@ class GroupModerationTest {
 
         // Nobody can ignore themselves.
         assertEquals(failed(GroupFailure.NoPermission), act { setIgnored(group.chatId, group.selfPublicKey, true) })
+    }
+
+    @Test
+    fun `ignoring is stored, holds after a restart of the app, and goes with the chat`() {
+        val group = group()
+        val bob = joins(group, 1)
+        val carol = joins(group, 2)
+        assertEquals(done, act { setIgnored(group.chatId, bob.publicKey, true) })
+        assertEquals(done, act { setIgnored(group.chatId, carol.publicKey, true) })
+        assertEquals(done, act { setIgnored(group.chatId, carol.publicKey, false) })
+        val stored = runBlocking { groups.getIgnoredPeers(group.chatId.string()).first() }
+        assertEquals(listOf(bob.publicKey.string()), stored)
+
+        // The app ends and starts again: a new GroupManager over the same database, a new toxcore instance that
+        // has forgotten every mark and reports Bob with another peer ID.
+        val restarted = FakeToxGroups()
+        val number = 7
+        restarted.groups[number] = group.copy(number = number)
+        val events = ToxEventListener()
+        val again = GroupManager(scope, groups, messages, GroupInviteRepository(db.groupInviteDao()), restarted)
+        again.attach(events)
+        events.groupListHandler(listOf(restarted.groups.getValue(number)))
+        restarted.peers[number to 3] = bob.copy(peerId = 3)
+        restarted.peers[number to 4] = carol.copy(peerId = 4)
+        events.groupPeerJoin(ToxGroupNumber(number), peerNumber(3), Unit)
+        events.groupPeerJoin(ToxGroupNumber(number), peerNumber(4), Unit)
+        for ((peerId, text) in listOf(3 to "von Bob", 4 to "von Carol")) {
+            events.groupMessage(
+                ToxGroupNumber(number),
+                peerNumber(peerId),
+                ToxMessageType.NORMAL,
+                text.toByteArray(),
+                ToxGroupMessageId(peerId),
+                Unit,
+            )
+        }
+        runBlocking { again.awaitWrites() }
+
+        assertEquals(listOf(FakeToxGroups.PeerCall("ignore", group.chatId, 3, true)), restarted.peerCalls)
+        assertEquals(listOf("von Carol"), messagesOf(group))
+        assertEquals(setOf(bob.publicKey), runBlocking { again.ignored(group.chatId).first() })
+
+        // Deleting the chat forgets it; a group of the same chat ID would start with nobody ignored.
+        assertEquals(done, runBlocking { again.delete(group.chatId) })
+        assertEquals(emptyList(), groups.findAllIgnoredPeers())
+        assertEquals(emptySet(), runBlocking { again.ignored(group.chatId).first() })
     }
 
     // Connection

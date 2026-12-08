@@ -20,6 +20,8 @@ import im.toxi.core.vo.GroupUnread
 import im.toxi.core.vo.GroupVoice
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.Sender
+import im.toxi.domain.feature.GroupCapabilities
+import im.toxi.domain.feature.GroupPeerCapabilities
 import im.toxi.domain.feature.GroupPermissions
 import java.util.TimeZone
 
@@ -34,6 +36,7 @@ object GroupLimits {
     const val SELF_NAME = ToxCoreConstants.MAX_NAME_LENGTH
     const val PASSWORD = ToxCoreConstants.GROUP_MAX_PASSWORD_SIZE
     const val PART_MESSAGE = ToxCoreConstants.GROUP_MAX_PART_LENGTH
+    const val TOPIC = ToxCoreConstants.GROUP_MAX_TOPIC_LENGTH
 }
 
 /** Where Toxi stands with a group, as toxcore reported it, in the terms the screens use. */
@@ -311,18 +314,94 @@ data class MemberRow(
     val role: GroupRole,
     val online: Boolean,
     val self: Boolean = false,
-)
+    /** The user ignores the member, on this device only. */
+    val ignored: Boolean = false,
+    // What the user may do with the member now (GroupPeerCapabilities); nothing on the user's own row.
+    val canWritePrivately: Boolean = false,
+    val canKick: Boolean = false,
+    /** The roles the user may give the member; never founder, never the one they have. */
+    val roles: Set<GroupRole> = emptySet(),
+    val canIgnore: Boolean = false,
+) {
+    val hasActions: Boolean get() = canWritePrivately || canKick || roles.isNotEmpty() || canIgnore
+}
 
 /**
  * The user first, then the peers who are there before those who are not, each by role (founder first) and
- * name. toxcore lists no peers: Toxi knows the ones it saw join, and after a start none is there until toxcore
- * reports them again.
+ * name, with what the user's role allows to do with each ([GroupPeerCapabilities]) and whether the user ignores
+ * them ([ignored], group keys). toxcore lists no peers: Toxi knows the ones it saw join, and after a start none
+ * is there until toxcore reports them again.
  */
-fun memberRows(group: GroupChat, peers: List<GroupPeer>, unnamed: String): List<MemberRow> {
+fun memberRows(
+    group: GroupChat,
+    peers: List<GroupPeer>,
+    unnamed: String,
+    ignored: Set<String> = emptySet(),
+): List<MemberRow> {
     val self = MemberRow(group.selfPublicKey, group.selfName, group.selfRole, online = true, self = true)
     val others = peers
         .filter { it.publicKey != group.selfPublicKey }
         .sortedWith(compareBy<GroupPeer>({ !it.online }, { it.role.ordinal }, { it.name.lowercase() }))
-        .map { MemberRow(it.publicKey, it.name.ifBlank { unnamed }, it.role, it.online) }
+        .map { peer ->
+            val can = GroupPeerCapabilities.of(group, peer)
+            MemberRow(
+                publicKey = peer.publicKey,
+                name = peer.name.ifBlank { unnamed },
+                role = peer.role,
+                online = peer.online,
+                ignored = peer.publicKey in ignored,
+                canWritePrivately = can.sendPrivateMessage,
+                canKick = can.kick,
+                roles = can.roles,
+                canIgnore = can.ignore,
+            )
+        }
     return listOf(self) + others
+}
+
+// Info
+
+/**
+ * The info screen of [group]: what it shows to everyone, and the controls the user's role allows now
+ * ([GroupCapabilities], [GroupPeerCapabilities]). [ignored] are the group keys of the members the user ignores.
+ */
+@Suppress("LongParameterList")
+fun groupInfoState(
+    group: GroupChat,
+    peers: List<GroupPeer>,
+    ignored: Set<String>,
+    friends: List<InviteFriendRow>,
+    unnamedGroup: (fingerprint: String) -> String,
+    unnamedMember: String,
+): GroupInfoState {
+    val status = statusOf(group)
+    val member = group.membership == GroupMembership.Member
+    val can = GroupCapabilities.of(group)
+    return GroupInfoState(
+        chatId = group.chatId,
+        name = displayNameOf(group, unnamedGroup),
+        topic = group.topic,
+        status = status,
+        privacy = group.privacy,
+        hasPassword = group.hasPassword,
+        voice = group.voice,
+        topicLocked = group.topicLocked,
+        peerLimit = group.peerLimit,
+        selfName = group.selfName,
+        selfRole = group.selfRole,
+        member = member,
+        muted = group.muted,
+        members = memberRows(group, peers, unnamedMember, ignored),
+        canInvite = can.invite,
+        canSetTopic = can.setTopic,
+        canChangeSettings = can.changeSettings,
+        // The founder's controls need a connection (tox.c refuses them while disconnected); the screen says so.
+        settingsNeedConnection = member && !can.changeSettings &&
+            GroupPermissions.canChangeGroupSettings(group.selfRole),
+        canDisconnect = can.disconnect,
+        // Only where toxcore named no reason: after a refused password, a full group, a group that was not found or
+        // a removal the chat's banner says what can be done, which depends on the privacy state.
+        canReconnect = can.reconnect && status == GroupStatus.Disconnected && group.selfName.isNotBlank(),
+        friends = friends,
+    )
 }

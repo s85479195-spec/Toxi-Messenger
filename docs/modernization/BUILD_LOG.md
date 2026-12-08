@@ -2211,3 +2211,127 @@ Lösung müsste toxcore beim Abgleich erneut fragen, und der läuft im Schreib-T
 Danach nur noch ein Kommentar im Wake-Test korrigiert (die falsche Vermutung oben); die Klasse lief danach erneut
 grün (19/19). Nicht geprüft bleibt, was §25 und §27 aufzählen: Gerät, andere Tox-Clients als Gegenstelle,
 Migration 7 → 8 auf SQLCipher am Gerät, echte Kamera-Videos, Wiedergabe außerhalb von FFmpeg.
+
+## 28. D4 (Oberfläche): Verwaltung in den Gruppeninfos, Ignorieren gespeichert
+
+**Zur Nummer.** §27 gehört T6 Teil 2. Dieser Abschnitt bringt die Migration 8 → 9 der Nachrichtendatenbank.
+
+**Was.** Die Verwaltung aus §26 bekommt ihre Oberfläche, in den Gruppeninfos von D2/D3. Nur die öffentliche API aus
+`tox.h` über die vorhandenen Bindings, keine Protokolländerung, keine neue Abhängigkeit. Regeln:
+`GROUPS_DESIGN.md` Abschnitte 2, 7, 10 und neu 11.
+- **Einstellungen** (Topic, wer es ändern darf, wer an alle schreiben darf, Privacy, Passwort, Peer-Limit) sieht
+  jeder; Bedienelemente nur, wo `GroupCapabilities` es erlaubt: das Topic nach Rolle und Topic-Lock (Dialog, höchstens
+  512 Byte, leer entfernt es), alles andere nur der Gründer und nur, solange die Gruppe nicht getrennt ist – sonst ein
+  Hinweis, warum nicht. Topic-Lock als Schalter, Voice-State als Auswahl, Peer-Limit 1 bis 65 535, Passwort setzen,
+  ändern oder entfernen (höchstens 32 Byte, „verschlüsselt nichts zusätzlich“).
+- **Mitglieder:** Zeile mit Rolle, da/nicht da, ignoriert. Antippen öffnet ein Blatt mit genau dem, was
+  `GroupPeerCapabilities` erlaubt – privat schreiben, Moderator/Mitglied/Beobachter (je mit einem Satz, was die Rolle
+  darf), aus der Gruppe entfernen, ignorieren oder nicht mehr. Ein Mitglied ohne erlaubte Aktion ist kein Knopf;
+  ausgegraute Knöpfe gibt es nicht.
+- **Rückfragen:** Entfernen, öffentlich machen, privat machen, Passwort entfernen, Trennen (Texte in GROUPS_DESIGN
+  Abschnitt 11). „Öffentlich machen“ ist als destruktiv markiert und sagt, dass die Gruppe dann im DHT steht und wer
+  den Eintrag speichert oder abfragt, Chat-ID und IP-Adressen von Mitgliedern sieht – nicht zurückzunehmen.
+- **Verbindung:** „Trennen“ und „Erneut verbinden“ (`GroupManager.disconnect`/`reconnect`) in einem eigenen Abschnitt
+  der Gruppeninfos, mit dem Hinweis, dass eine private Gruppe nur über Mitglieder gefunden wird, die die App kannte
+  (der optionale Punkt 3 des Auftrags).
+- **Ignorieren gespeichert:** neue Tabelle `group_ignored_peers` (Chat-ID, Gruppenschlüssel des Peers; löscht mit der
+  Gruppe), Migration 8 → 9, `core/schemas/…/9.json`. Der `GroupManager` liest sie einmal, wenn er sie zum ersten Mal
+  braucht, hält Speicher und Datenbank danach gleich und setzt toxcores Merker bei jedem Beitritt des Peers neu –
+  nach Wiederverbinden und jetzt auch nach einem Neustart der App. Der Text bleibt „nur auf diesem Gerät“.
+- **Fehler:** jeder `GroupFailure`, den die neuen Aktionen liefern können (`SameRole`, `BadPeerLimit`, `NoPermission`,
+  `PeerNotThere`, `Disconnected`, `TooLong`, `NotMember`, `SendFailed`, `Failed` und neu `NotPassedOn`), als Satz
+  auf Englisch und Deutsch; ein zu langes Passwort nennt die 32 Byte.
+- **Chat-Banner nach dem Entfernen aus einer privaten Gruppe** (D3) bietet jetzt „Erneut verbinden“ an (Befund
+  unten).
+
+**Entscheidungen.**
+- **Eigene Tabelle statt Spalte in `group_peers`.** `putPeer` schreibt Peers als `@Upsert`, wie toxcore sie meldet;
+  eine Spalte dort hätte jedes Melden zurückgesetzt. Außerdem lässt sich ein Peer ignorieren, zu dem Toxi noch keine
+  Zeile hat. Das Einfügen prüft, dass die Gruppe existiert (sonst nichts), damit eine Aktion für einen gerade
+  gelöschten Chat nicht an der Fremdschlüsselprüfung scheitert.
+- **Der Text zum Entfernen weicht vom Auftrag ab.** Der Auftrag nennt für private Gruppen „mit neuer Einladung“. Der
+  Test mit zwei echten Instanzen zeigt: ein entfernter Peer kommt durch bloßes Neu-Verbinden zurück. Ein Text, der
+  nur die Einladung nennt, hätte dem Gründer eine Sperre versprochen, die es nicht gibt. Der Dialog sagt deshalb: kein
+  Bann, zurück in eine öffentliche Gruppe per Chat-ID, in eine private per Einladung oder durch Neu-Verbinden,
+  solange die App noch ein Mitglied erreicht.
+- **`GroupFailure.NotPassedOn`.** Meldet `tox.c` für eine Einstellung des Gründers `FAIL_SEND`, hat toxcore sie in der
+  Regel schon übernommen. Vorher speicherte Toxi dann nichts und hätte „nicht geändert“ gesagt. Jetzt fragt der
+  `GroupManager` toxcore, speichert die Einstellung, wenn toxcore sie hat, und die Oberfläche sagt „Geändert. … noch
+  nicht weitergegeben“. Hat toxcore sie nicht (Topic-Lock einschalten), bleibt es `SendFailed` und „Nicht geändert“.
+- **Erneut verbinden in den Infos** nur in einer getrennten Gruppe ohne Grund von toxcore; nach falschem Passwort,
+  voller Gruppe, nicht gefundener Gruppe oder dem Entfernen bleibt es beim Banner im Chat (D3), der je nach Privacy
+  das Richtige anbietet.
+- **Blatt eines Mitglieds** ganz geöffnet und scrollbar, damit jede Aktion samt Erklärung sichtbar ist.
+- **Bestehendes Passwort wird nicht angezeigt;** der Dialog setzt nur ein neues oder entfernt es.
+
+**Befunde aus toxcore 0.2.25:**
+- **Kick ist auch in privaten Gruppen kein Hindernis zur Rückkehr – beobachtet** (`GroupModerationFlowTest`, zwei
+  Instanzen): Alice entfernt Bob, Bob ruft `reconnect`, beide sehen sich wieder, Bob ist User und schreibt. Aus den
+  Quellen: nur die anderen streichen den Gekickten aus ihren gespeicherten Peers (`saved_peers_remove_entry` bei
+  `GC_EXIT_TYPE_KICKED`); seine Seite behält ihre, und `handle_gc_handshake_request` lehnt nur die Beitrittsart
+  „öffentlich“ in einer privaten Gruppe ab, prüft aber keine Einladung. Bisher hatte die Oberfläche (D3) gesagt, es
+  brauche eine neue Einladung.
+- `gc_founder_set_*` signiert den neuen geteilten Zustand und behält ihn, auch wenn das Senden scheitert; die anderen
+  holen ihn beim Abgleich, den die Pings anstoßen (`do_gc_peer_state_sync`). `gc_founder_set_topic_lock` signiert
+  beim Einschalten zuerst das Topic neu und nimmt bei einem Fehler alles zurück – gelesen, `FAIL_SEND` selbst wurde
+  nicht ausgelöst (nur mit dem Ersatz für toxcore nachgestellt).
+- Trennen und Erneut verbinden einer privaten Gruppe mit bestätigten Peers über die Gruppeninfos – **beobachtet**.
+- Ignorieren nach einem Neustart der App: Alices Nachricht kommt nicht in Bobs Datenbank, nach dem Aufheben die
+  nächste schon – **beobachtet**. Toxi verwirft Nachrichten eines Ignorierten auch selbst (§26); der Test zeigt also
+  die Wirkung im Ganzen, nicht toxcores Merker allein.
+
+**Tests (neu oder geändert):**
+- app (Robolectric): `GroupScreensTest` (21 → 31; Gruppeninfos als Mitglied, Moderator, Gründer und Beobachter: nur
+  erlaubte Aktionen, Gründer gibt Rollen, Entfernen fragt nach und sagt „kein Bann“, ein Moderator erreicht den
+  Gründer nicht, Ignorieren-Texte, Einstellungen nur lesend außer für wen sie gelten, getrennt mit Hinweis,
+  öffentlich/privat mit Rückfrage, Passwort setzen/ändern/entfernen mit 32-Byte-Grenze, Peer-Limit 0/65536/„zehn“
+  abgelehnt, Trennen mit Rückfrage, Erneut verbinden, verlassener Chat ohne Aktionen; Banner nach dem Entfernen;
+  Screenshots hell und dunkel), `GroupModelTest` (11 → 13; Aktionen je Rolle, abwesend nur ignorieren, Zustand der
+  Infos je Rolle, Verbindung und Mitgliedschaft), `GroupFailuresTest` (neu, 4; jeder `GroupFailure` mit eigenem Satz
+  auf Englisch und Deutsch, die Texte der Änderungen, `NotPassedOn`, Passwort zu lang), `GroupModerationTest` (9 → 11;
+  Ignorieren gespeichert, nach einem Neustart mit neuem `GroupManager` über derselben Datenbank neu gesetzt, mit dem
+  Chat gelöscht; `FAIL_SEND` bei Einstellungen übernommen oder nicht), `SchemaMigrationTest` (4 → 5; Version 8 öffnet
+  als 9 mit allen Gruppen, Peers, Stumm und Gelesen, die Tabelle ist leer und funktioniert, Fremdschlüssel greift).
+- app, **echtes toxcore über 127.0.0.1:** `GroupModerationFlowTest` (neu, 3): (1) drei Instanzen, Rollen und
+  Einstellungen über das ViewModel der Gruppeninfos, die anderen sehen Rolle und Wirkung (Moderator setzt das
+  gesperrte Topic, Mitglied darf nicht – auch toxcore lehnt ab, Beobachterin sendet nichts, `SameRole`, Einstellungen
+  kommen an, Moderator ändert das Limit nicht, `BadPeerLimit`); (2) Ignorieren über Trennen, Erneut verbinden und
+  Neustart der App (toxcore aus dem gespeicherten Profil, neuer `GroupManager`); (3) Rückkehr nach Kick in eine
+  private Gruppe.
+- core (instrumentiert, nur gebaut): `DatabaseMigrationTest.migrate_8_to_9` (neu) und alle Migrationen bis 9;
+  `EncryptedDatabaseTest` migriert die SQLCipher-Datenbank jetzt bis 9.
+- `FakeToxGroups` übernimmt eine Einstellung bei `FAIL_SEND` wie toxcore (außer Topic-Lock einschalten).
+
+**Belege:** `docs/modernization/evidence/d4/` – `group-info-founder.jpg` (Einstellungen mit Bedienelementen,
+Mitglieder mit Pfeil, ignoriert), `group-info-member.jpg` (dieselben Einstellungen als Mitglied nur lesend),
+`group-member-and-confirmations.jpg` (Blatt eines Mitglieds für den Gründer, Rückfragen zu Entfernen und Öffentlich),
+aus den Robolectric-Screenshots (`app/build/outputs/screenshots`).
+
+| Schritt (Stand dieses Abschnitts) | Ergebnis |
+|---|---|
+| `./gradlew build assembleDebugAndroidTest` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | **gebaut + getestet**: BUILD SUCCESSFUL (23 min 49 s); 941 Unit-Tests (app 704, core 89, domain 148), 0 übersprungen, 0 fehlgeschlagen. Neu in diesem Abschnitt: 22, alle in app (`GroupScreensTest` +10, `GroupModelTest` +2, `GroupFailuresTest` 4, `GroupModerationTest` +2, `SchemaMigrationTest` +1, `GroupModerationFlowTest` 3 – dieser 67 s) |
+| Danach (nur einen unbenutzten Text entfernt, den der Umbau der Mitgliederzeile übrig ließ) | `:app:lintDebug` und alle Gruppen-Tests der app samt `SchemaMigrationTest` erneut: 106 Tests, 0 fehlgeschlagen |
+| Instrumentierte Tests | **nur gebaut** (Test-APK 1 181 329 Bytes), nicht ausgeführt (kein Emulator); neu `DatabaseMigrationTest.migrate_8_to_9`, keine neue Dagger-Bindung |
+| Lint | app 0 Fehler, 13 Warnungen, domain 1 Warnung, core und tox4j keine – keine davon in einer Datei von §28 (eine neue, `UnusedResources`, wurde behoben) |
+| ktlint | sauber |
+| `reuse lint` | konform (1089 Dateien mit Urheber- und Lizenzangabe) |
+| Release-APK (unsigniert) | 16 771 636 Bytes (mit `main` nicht verglichen) |
+| Neue Abhängigkeiten | keine |
+
+**Grenzen / nicht verifiziert:**
+- **Kein Lauf auf Gerät oder Emulator.** Die Oberfläche ist nur unter Robolectric gelaufen (Bildschirm 411 × 891 dp,
+  hell und dunkel); TalkBack, kleine Bildschirme und große Schrift sind nicht geprüft.
+- **Migration 8 → 9 am Gerät** (auch mit SQLCipher) nur kompiliert, nicht ausgeführt; auf der JVM aus dem
+  exportierten Schema geprüft.
+- **Kein anderer Client als Gegenstelle;** alle Instanzen nutzten dieselben Bindings mit c-toxcore 0.2.25 über
+  127.0.0.1, ohne DHT im Internet. Ob „öffentlich machen“ die Gruppe wirklich im DHT ankündigt und „privat machen“ die
+  Ankündigung beendet, ist nur gelesen.
+- Rückkehr nach Kick nur nach kurzer Zeit geprüft, solange der Gekickte die Adresse der Gründerin kannte; wie lange
+  das trägt (andere Adressen, NAT, nur TCP), nicht.
+- `NotPassedOn` nie mit echtem toxcore ausgelöst (es bräuchte Mitglieder, an die kein Paket rausgeht).
+- Ein Kick mit `FAIL_SEND` (toxcore hat einen Moderator oder Beobachter dann schon herabgestuft) speichert weiter
+  nichts; die Rolle in der Liste stimmt bis zum nächsten `moderation`-Event nicht (wie in §26).
+
+**Offene Punkte:** Ein ignorierter Peer, der die Gruppe verlässt und neu beitritt, hat einen neuen Schlüssel und ist
+nicht mehr ignoriert (so gesagt, nicht zu ändern ohne Protokoll). Eigener Status in der Gruppe weiter nicht
+angebunden. D5 (lokaler Gruppenavatar) offen.

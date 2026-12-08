@@ -52,7 +52,7 @@ auch für die Profilprüfung `testToxSave`).
   sein; Toxis Datenbank behält die Chat-IDs, öffentliche Gruppen lassen sich damit wieder betreten.
 - Der Profil-Export enthält damit auch die Gruppen (Schlüssel, Passwort der Gruppe, Adressen von Peers).
 
-### Toxi (Nachrichtendatenbank, mit SQLCipher verschlüsselt, Schema 8)
+### Toxi (Nachrichtendatenbank, mit SQLCipher verschlüsselt, Schema 9)
 
 | Tabelle | Inhalt | Schlüssel |
 |---|---|---|
@@ -60,14 +60,17 @@ auch für die Profilprüfung `testToxSave`).
 | `group_peers` | Gruppenschlüssel des Peers, Name, Rolle, Status, ob er gerade da ist (`online`) | (`chat_id`, `public_key`), löscht mit der Gruppe |
 | `group_messages` | gesendet/empfangen, Peer (Autor bzw. Empfänger einer Privatnachricht) mit Namen zum Zeitpunkt der Nachricht, privat ja/nein, Typ (normal/Aktion), Text, Nachrichten-ID von toxcore, Zeit | `id`, löscht mit der Gruppe |
 | `group_invites` | Einladungen von Freunden: Schlüssel des Freundes, Einladungsdaten (unverändert, wie toxcore sie liefert), Gruppenname, Empfangszeit | `id`, eindeutig je (Freund, Daten) |
+| `group_ignored_peers` | seit Schema 9 (D4): wen der Nutzer in der Gruppe ignoriert, als Gruppenschlüssel des Peers; nur auf diesem Gerät | (`chat_id`, `public_key`), löscht mit der Gruppe |
 
 Bewusst **nicht** in Toxis Datenbank: das Passwort einer Gruppe (toxcore hat es; `GroupManager.password` liest es
 bei Bedarf über toxcore), Gruppennummern und Peer-IDs (nur für die laufende Instanz gültig, Abschnitt 3). Kein
 Event-Handler bekommt das Passwort: das Passwort-Event wird zu „hat Passwort ja/nein“.
 
-**Noch nicht gespeichert (offen):** wen der Nutzer ignoriert. toxcore hält es nur an der laufenden Verbindung zum
-Peer (Abschnitt 5); Toxi hält es seit D4 im Speicher, bis die App endet. Dauerhaft braucht es eine Spalte in
-`group_peers` (Migration 7 → 8, nicht in D4).
+**Ignorieren** speichert Toxi seit Schema 9 selbst (Migration 8 → 9, Tabelle `group_ignored_peers`): toxcore hält
+es nur an der laufenden Verbindung zum Peer und nicht im Profil (Abschnitt 5). Eine eigene Tabelle statt einer
+Spalte in `group_peers`, damit das Schreiben eines Peers, wie toxcore ihn meldet, den Merker nicht zurücksetzt und
+man auch einen Peer ignorieren kann, zu dem Toxi noch keine Zeile hat. Es gilt für den Gruppenschlüssel: wer die
+Gruppe verlässt und neu beitritt, hat einen neuen und ist nicht mehr ignoriert.
 
 ## 3. Identität
 
@@ -140,8 +143,9 @@ Weitere Regeln aus den Quellen (D4):
 - **Ignorieren** ist ein Merker an toxcores Eintrag des Peers (`GC_Peer.ignore`); er verwirft dessen Nachrichten und
   Privatnachrichten (`handle_gc_message`, `handle_gc_private_message`). Jeder neue Beitritt des Peers legt einen
   neuen Eintrag ohne Merker an (`peer_add`), und `group_pack.c` speichert ihn nicht: **er überlebt weder einen
-  Neustart noch ein Wiederverbinden des Peers.** Toxi merkt sich die Ignorierten deshalb selbst (nur im Speicher),
-  setzt den Merker bei jedem Beitritt neu und verwirft, was in derselben Iteration noch durchkam.
+  Neustart noch ein Wiederverbinden des Peers.** Toxi speichert die Ignorierten deshalb selbst (seit D4-Oberfläche
+  in der Datenbank, Abschnitt 2), setzt den Merker bei jedem Beitritt neu – auch nach einem Neustart der App – und
+  verwirft, was in derselben Iteration noch durchkam.
 - **Peer-Limit:** 1 bis 65 535. toxcore speichert 16 Bit (die Bindings geben ein `int` weiter, das abgeschnitten
   würde), und ein Limit 0 lehnen die anderen als ungültigen geteilten Zustand ab (`validate_gc_shared_state`). Wer
   schon drin ist, bleibt, wenn das Limit sinkt.
@@ -214,9 +218,18 @@ anbietet: Rolle, Mitgliedschaft, Verbindung, ob der Peer da ist), beide getestet
 - kein Bearbeiten/Löschen für andere, keine Reaktionen, keine Threads (E12)
 - Gruppenname nach dem Anlegen nicht änderbar; Gründerrolle nicht übertragbar
 - **Kick ist kein Bann:** `tox.h` hat keine Sperrliste; wer entfernt wurde, kann einer öffentlichen Gruppe per
-  Chat-ID wieder beitreten – als User, auch wenn er vorher Beobachter war (Abschnitt 5)
-- **Ignorieren** wirkt nur auf diesem Gerät; niemand erfährt davon. Toxi hält es (noch) nur bis zum Ende der App
-  (Abschnitt 2)
+  Chat-ID wieder beitreten – als User, auch wenn er vorher Beobachter war (Abschnitt 5). **Auch in eine private
+  Gruppe** kommt er ohne neue Einladung zurück, wenn sein Client neu verbindet: toxcore behält auf seiner Seite die
+  gespeicherten Peers (nur die anderen streichen ihn, `saved_peers_remove_entry` bei `GC_EXIT_TYPE_KICKED`), und
+  ein Handshake mit Beitrittsart „privat“ wird ohne Prüfung einer Einladung angenommen
+  (`handle_gc_handshake_request`). Mit zwei echten Instanzen beobachtet (`GroupModerationFlowTest`).
+- **Ignorieren** wirkt nur auf diesem Gerät; niemand erfährt davon. Toxi speichert es, bis der Nutzer es aufhebt
+  oder den Chat löscht (Abschnitt 2)
+- **Einstellungen, die nicht weitergegeben werden konnten:** meldet `tox.c` für eine Einstellung des Gründers
+  `FAIL_SEND`, hat toxcore sie meist schon übernommen (`gc_founder_set_*`: erst signiert, dann gesendet); die
+  anderen bekommen sie beim nächsten Abgleich. Toxi fragt danach toxcore, speichert sie dann und sagt „geändert,
+  noch nicht weitergegeben“ (`GroupFailure.NotPassedOn`). Ausnahme: Topic-Lock einschalten signiert erst das Topic
+  neu und nimmt alles zurück, wenn das nicht rausgeht – dann „nicht geändert“.
 - **Passwort** schützt nur den Beitritt; es ist Teil des geteilten Zustands, den jedes Mitglied hat
 - **„Privat“ heißt nur:** die Gruppe steht nicht im DHT, Beitritt nur per Einladung. Bei öffentlichen Gruppen sind
   laut `tox.h` Chat-ID, IP-Adressen und Peer-IDs für jeden sichtbar, der einen DHT-Knoten mit dem Eintrag betreibt.
@@ -244,8 +257,9 @@ anbietet: Rolle, Mitgliedschaft, Verbindung, ob der Peer da ist), beide getestet
   `setTopicLock`, `setVoice`, `setPrivacy`, `setPeerLimit`, `setPassword` (ändern/entfernen), `password`,
   `disconnect`, `reconnect`; jede prüft zuerst `GroupPermissions` gegen die Rollen, die toxcore gerade hat, Fehler
   kommen als `GroupFailure` (neu: `SameRole`, `BadPeerLimit`). Für die Oberfläche: `GroupCapabilities.of(gruppe)`
-  und `GroupPeerCapabilities.of(gruppe, peer)` – sie zeigt nur, was dort erlaubt ist. Die Oberfläche selbst folgt
-  auf den Gruppenbildschirmen von D2/D3 (§10).
+  und `GroupPeerCapabilities.of(gruppe, peer)` – sie zeigt nur, was dort erlaubt ist.
+- **D4 (Verwaltung), Oberfläche erledigt (BUILD_LOG §28):** in den Gruppeninfos (Abschnitt 11). Ignorieren
+  dauerhaft (Migration 8 → 9, Tabelle `group_ignored_peers`); neu `GroupFailure.NotPassedOn` (Abschnitt 7).
 - **D5 (lokaler Gruppenavatar):** eigene Spalte oder Datei, gekennzeichnet „nur auf diesem Gerät“.
 
 ## 9. Prüfung von D1
@@ -258,6 +272,11 @@ anderer Client als Gegenstelle, Profile mit Gruppen aus anderen toxcore-Versione
 D4 (Verwaltung): siehe BUILD_LOG §26 – Einheitentests mit dem Ersatz für toxcore, drei echte toxcore-Instanzen
 über `ToxWrapper` (was toxcore jeder Rolle erlaubt, Fehlercodes, was die anderen sehen) und drei Instanzen mit
 `GroupManager` und je einer Datenbank. Gleiche Grenzen wie oben.
+
+D4 (Oberfläche): siehe BUILD_LOG §28 – Robolectric-Tests der Gruppeninfos je Rolle mit Screenshots, Modell und
+Fehlertexte (Englisch und Deutsch), Migration 8 → 9 auf der JVM, und `GroupModerationFlowTest` mit bis zu drei
+echten toxcore-Instanzen über das ViewModel der Gruppeninfos (Rollen und Einstellungen, Ignorieren über Trennen,
+Wiederverbinden und Neustart, Rückkehr nach Kick in eine private Gruppe). Gleiche Grenzen wie oben.
 
 ## 10. Oberfläche (D2/D3)
 
@@ -277,9 +296,11 @@ Was die Oberfläche aus den Grenzen von NGC macht (BUILD_LOG §25):
   Gruppe kann toxcore nur über gespeicherte Peers wieder erreichen (`saved_peers`, nur bestätigte Peers oder
   solche, deren TCP-Relays ausgetauscht wurden). Nach einem abgelehnten Passwort war die Verbindung zum
   Einladenden nie bestätigt; im Test mit zwei Instanzen kam das Neu-Verbinden in 90 s nicht zustande. Deshalb
-  bietet die Oberfläche bei einer privaten Gruppe nach falschem Passwort oder nach dem Entfernen kein
-  Neu-Verbinden an, sondern sagt: verlassen, dann eine neue Einladung mit dem richtigen Passwort annehmen (mit zwei
-  Instanzen geprüft). Eine Einladung zu einer Gruppe, die toxcore noch hat, verwirft toxcore (`group_not_added`);
+  bietet die Oberfläche bei einer privaten Gruppe nach falschem Passwort kein Neu-Verbinden an, sondern sagt:
+  verlassen, dann eine neue Einladung mit dem richtigen Passwort annehmen (mit zwei Instanzen geprüft). **Nach dem
+  Entfernen** dagegen waren die Peers bestätigt und bleiben gespeichert: dort bietet der Chat seit D4 „Erneut
+  verbinden“ an und sagt, dass es klappen kann, solange die App noch ein Mitglied erreicht, sonst braucht es eine
+  neue Einladung nach dem Verlassen (mit zwei Instanzen geprüft, Abschnitt 7). Eine Einladung zu einer Gruppe, die toxcore noch hat, verwirft toxcore (`group_not_added`);
   eine verlassene entfernt es erst in der nächsten Iteration.
 - **Erklärt, nicht beschönigt:** öffentlich = jeder mit der Chat-ID kann es versuchen, die Gruppe steht im DHT (mit
   Chat-ID und IP-Adressen der Mitglieder); privat = nur per Einladung eines Freundes; das Passwort prüfen die Apps
@@ -289,8 +310,8 @@ Was die Oberfläche aus den Grenzen von NGC macht (BUILD_LOG §25):
   an dich“) mit Personen-Symbol und Rahmen in der Hervorhebungsfarbe; in der Eingabe ein Streifen „Privat an …“ mit
   dem Weg zurück an alle. Angeboten wird das Schreiben nur, wenn die eigene Rolle es erlaubt (`GroupPermissions`)
   und der Peer gerade da ist.
-- **Mitgliederliste** nur lesend: Name, Rolle, da/nicht da. Keine Moderation (D4); auch Topic, Passwort, Privacy und
-  Voice-State werden nur angezeigt.
+- **Mitgliederliste:** Name, Rolle, da/nicht da, ignoriert. Was man mit einem Mitglied tun kann, steht seit D4 in
+  den Gruppeninfos (Abschnitt 11).
 - **Ungelesen:** empfangene Nachrichten mit einer ID über `last_read_id`. Solange der Chat sichtbar ist, rückt
   `last_read_id` mit der neuesten Nachricht vor, nie zurück.
 - **Benachrichtigungen:** eigener Kanal „Gruppennachrichten“, je Gruppe eine (MessagingStyle mit Gruppenname); nicht
@@ -300,3 +321,39 @@ Was die Oberfläche aus den Grenzen von NGC macht (BUILD_LOG §25):
   längeren Namens) werden nur auf diesem Gerät hervorgehoben und Bildschirmlesern als „Erwähnt dich“ gesagt.
 - **Einladen** zeigt nur Freunde, die gerade online sind; scheitert es, sagt eine Meldung das. **Verlassen** fragt
   nach, mit optionalem Abschiedstext (höchstens 128 Byte).
+
+## 11. Verwaltung in den Gruppeninfos (D4)
+
+Was die Gruppeninfos aus den Rollen von NGC machen (BUILD_LOG §28):
+
+- **Einstellungen sieht jeder,** bedienen kann sie nur, wem toxcore es gerade erlaubt (`GroupCapabilities`): das
+  Topic nach Rolle und Topic-Lock; Topic-Lock (Schalter), Voice-State, Privacy, Passwort und Peer-Limit nur der
+  Gründer. In einer getrennten Gruppe weist `tox.c` diese Einstellungen ab; der Gründer sieht dann einen Hinweis
+  statt der Bedienelemente. Es gibt keine ausgegrauten Knöpfe: was nicht geht, ist eine Zeile ohne Aktion.
+- **Ein Mitglied antippen** öffnet nur, was die eigene Rolle mit ihm erlaubt (`GroupPeerCapabilities`): privat
+  schreiben, zum Moderator, Mitglied oder Beobachter machen (je mit einem Satz, was die Rolle darf), entfernen,
+  ignorieren oder nicht mehr ignorieren. Der Gründer gibt jede Rolle außer Gründer und entfernt jeden; ein Moderator
+  macht Mitglieder zu Beobachtern und zurück und entfernt nur Mitglieder und Beobachter; Mitglieder und Beobachter
+  bekommen keine Verwaltung. Rollen und Entfernen nur bei Mitgliedern, die gerade da sind (toxcore handelt nur an
+  Peers, die es kennt); ignorieren geht auch bei Abwesenden. Ein Mitglied ohne Aktion ist kein Knopf.
+- **Rückfragen, wo die Wirkung schwer rückgängig zu machen ist:** Entfernen (kein Bann; zurück in eine öffentliche
+  Gruppe per Chat-ID, in eine private per Einladung oder durch Neu-Verbinden, solange die App ein Mitglied erreicht;
+  wer zurückkommt, ist Mitglied), öffentlich machen (die Gruppe steht dann im DHT, wer den Eintrag speichert oder
+  abfragt, sieht Chat-ID und IP-Adressen von Mitgliedern, das lässt sich nicht zurücknehmen), privat machen (was
+  gleich bleibt), Passwort entfernen, Trennen (was in der Zeit gesendet wird, kommt nie an). Rollen, Topic,
+  Topic-Lock, Voice-State, Peer-Limit und ein neues Passwort lassen sich ebenso zurückstellen und fragen nicht nach.
+- **Passwort:** höchstens 32 Byte wie in `tox.h`; der Dialog sagt, dass die Apps der Mitglieder es prüfen, auch bei
+  einer Einladung, dass die App jedes Mitglieds es hat und dass es nichts zusätzlich verschlüsselt. Toxi zeigt das
+  bestehende Passwort nicht an.
+- **Peer-Limit:** 1 bis 65 535; wer schon drin ist, bleibt, wenn es sinkt.
+- **Ignorieren:** nur auf diesem Gerät, niemand erfährt davon, die eigenen Nachrichten bekommt der Ignorierte
+  weiter; es gilt auch nach einem Neustart, bis man es aufhebt oder den Chat löscht; wer die Gruppe verlässt und neu
+  beitritt, hat einen neuen Schlüssel und ist nicht mehr ignoriert. Was in der Zeit kam, kommt nicht wieder.
+- **Verbindung:** „Trennen“ (mit Rückfrage), solange die Gruppe erreichbar ist; „Erneut verbinden“ in einer
+  getrennten Gruppe, für die toxcore keinen Grund gemeldet hat. Nach falschem Passwort, voller Gruppe, nicht
+  gefundener Gruppe oder dem Entfernen sagt das Banner im Chat, was geht, weil es dort auf die Privacy ankommt
+  (Abschnitt 10). Der Text sagt, dass eine private Gruppe nur über Mitglieder gefunden wird, die die App kannte.
+- **Fehler:** jeder `GroupFailure`, den die neuen Aktionen liefern können, als Satz („Nicht geändert: …“) auf
+  Englisch und Deutsch. `FAIL_SEND` heißt hier „konnte es nicht an die Gruppe weitergeben“, nicht „Freund offline“
+  wie beim Einladen; eine Einstellung, die toxcore übernommen, aber noch niemandem geschickt hat, „Geändert. …“
+  (Abschnitt 7).

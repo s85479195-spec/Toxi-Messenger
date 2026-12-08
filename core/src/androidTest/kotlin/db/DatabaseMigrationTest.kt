@@ -29,6 +29,7 @@ fun Boolean.toInt() = if (this) 1 else 0
 private const val TEST_DB = "migration-test"
 private const val CHAT_ID = "10C00EB250C3233E343E2AEBA07115A5C28920E9C8D29492F6D00B29049EDC7E"
 private const val PEER = "76518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
+private const val OTHER_PEER = "ADA00000F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
 
 @RunWith(AndroidJUnit4::class)
 class DatabaseMigrationTest {
@@ -380,6 +381,45 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    fun migrate_8_to_9() {
+        helper.createDatabase(TEST_DB, 8).use { db ->
+            db.execSQL(
+                "INSERT INTO group_chats (chat_id, name, topic, privacy, voice, topic_locked, peer_limit, " +
+                    "has_password, self_public_key, self_name, self_role, membership, connection, " +
+                    "disconnect_reason, muted, last_read_id) VALUES ('$CHAT_ID', 'Birds', '', 1, 0, 1, 100, 0, " +
+                    "'$PEER', 'robin', 0, 0, 0, NULL, 1, 4)",
+            )
+            db.execSQL(
+                "INSERT INTO group_peers (chat_id, public_key, name, role, status, online) " +
+                    "VALUES ('$CHAT_ID', '$OTHER_PEER', 'ada', 2, 0, 0)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(TEST_DB, 9, true, MIGRATION_8_9).use { db ->
+            db.query("SELECT name, muted, last_read_id FROM group_chats").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("Birds", it.getString(0))
+                assertEquals(1, it.getInt(1))
+                assertEquals(4L, it.getLong(2))
+            }
+            db.query("SELECT name FROM group_peers WHERE public_key = '$OTHER_PEER'").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("ada", it.getString(0))
+            }
+            // Nobody was ignored for good before: the table is new and empty, and it takes an ignored peer.
+            db.query("SELECT COUNT(*) FROM group_ignored_peers").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(0, it.getInt(0))
+            }
+            db.execSQL("INSERT INTO group_ignored_peers (chat_id, public_key) VALUES ('$CHAT_ID', '$OTHER_PEER')")
+            db.query("SELECT public_key FROM group_ignored_peers WHERE chat_id = '$CHAT_ID'").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(OTHER_PEER, it.getString(0))
+            }
+        }
+    }
+
+    @Test
     fun run_all_migrations() {
         helper.createDatabase(TEST_DB, 1).use { db ->
             with(contact) {
@@ -463,7 +503,7 @@ class DatabaseMigrationTest {
             }
         }
 
-        helper.runMigrationsAndValidate(TEST_DB, 8, true, *ALL_MIGRATIONS).use { db ->
+        helper.runMigrationsAndValidate(TEST_DB, 9, true, *ALL_MIGRATIONS).use { db ->
             db.query("SELECT * FROM contacts").let { cursor ->
                 assertEquals(cursor.columnCount, 13)
                 with(contact) {

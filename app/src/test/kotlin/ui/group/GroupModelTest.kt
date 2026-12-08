@@ -26,6 +26,7 @@ import im.toxi.core.vo.Sender
 import java.util.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -251,6 +252,106 @@ class GroupModelTest {
         assertEquals(listOf("Robin", "Unnamed", "bob", "Ada"), rows.map { it.name })
         assertEquals(listOf(true, false, false, false), rows.map { it.self })
         assertEquals(listOf(true, true, true, false), rows.map { it.online })
+    }
+
+    @Test
+    fun `a member offers what the user's role allows with them, and ignoring to everyone`() {
+        val peers = listOf(
+            GroupPeer(CHAT_ID, ADA, "Ada", GroupRole.Founder, online = true),
+            GroupPeer(CHAT_ID, BOB, "bob", GroupRole.User, online = true),
+            GroupPeer(CHAT_ID, "C".repeat(64), "Carol", GroupRole.Observer, online = false),
+        )
+        fun rows(role: GroupRole, connection: GroupConnection = GroupConnection.Connected) =
+            memberRows(group(connection, role = role), peers, "Unnamed", ignored = setOf("C".repeat(64)))
+                .associateBy { it.name }
+
+        val founder = rows(GroupRole.Founder)
+        assertEquals(setOf(GroupRole.Moderator, GroupRole.Observer), founder.getValue("bob").roles)
+        assertTrue(founder.getValue("bob").canKick && founder.getValue("bob").canWritePrivately)
+        // Carol is away: toxcore acts on no one it does not have, but ignoring works also then.
+        val carol = founder.getValue("Carol")
+        assertFalse(carol.canWritePrivately || carol.canKick || carol.roles.isNotEmpty())
+        assertTrue(carol.canIgnore && carol.ignored)
+
+        val moderator = rows(GroupRole.Moderator)
+        assertEquals(setOf(GroupRole.Observer), moderator.getValue("bob").roles)
+        assertTrue(moderator.getValue("bob").canKick)
+        assertEquals(emptySet(), moderator.getValue("Ada").roles)
+        assertFalse(moderator.getValue("Ada").canKick)
+
+        val user = rows(GroupRole.User).getValue("bob")
+        assertEquals(listOf(true, false, true), listOf(user.canWritePrivately, user.canKick, user.canIgnore))
+        assertEquals(emptySet(), user.roles)
+
+        val observer = rows(GroupRole.Observer).getValue("Ada")
+        assertEquals(listOf(false, true), listOf(observer.canWritePrivately, observer.canIgnore))
+
+        // Disconnected, toxcore has nobody: only ignoring is left; the own row never offers anything.
+        val disconnected = rows(GroupRole.Founder, GroupConnection.Disconnected).values
+        assertEquals(listOf(false, true, true, true), disconnected.map { it.hasActions })
+        assertTrue(disconnected.none { it.canWritePrivately || it.canKick || it.roles.isNotEmpty() })
+    }
+
+    @Test
+    fun `the info shows the settings to everyone, and the controls only to who may use them now`() {
+        val unnamed = { key: String -> "Group $key" }
+        fun info(
+            role: GroupRole,
+            connection: GroupConnection = GroupConnection.Connected,
+            topicLocked: Boolean = true,
+            membership: GroupMembership = GroupMembership.Member,
+        ) = groupInfoState(
+            group(connection, membership = membership, role = role).copy(
+                topic = "Herons",
+                topicLocked = topicLocked,
+                peerLimit = 40,
+                hasPassword = true,
+            ),
+            peers = listOf(GroupPeer(CHAT_ID, BOB, "bob", GroupRole.User, online = true)),
+            ignored = setOf(BOB),
+            friends = emptyList(),
+            unnamedGroup = unnamed,
+            unnamedMember = "Unnamed",
+        )
+
+        val founder = info(GroupRole.Founder)
+        assertEquals("Herons", founder.topic)
+        assertEquals(40, founder.peerLimit)
+        assertTrue(founder.hasPassword && founder.topicLocked)
+        assertTrue(founder.canSetTopic && founder.canChangeSettings && founder.canDisconnect)
+        assertFalse(founder.settingsNeedConnection || founder.canReconnect)
+        assertTrue(founder.members.single { it.name == "bob" }.ignored)
+
+        val moderator = info(GroupRole.Moderator)
+        assertTrue(moderator.canSetTopic)
+        assertFalse(moderator.canChangeSettings || moderator.settingsNeedConnection)
+        assertFalse(info(GroupRole.User).canSetTopic)
+        assertTrue(info(GroupRole.User, topicLocked = false).canSetTopic)
+        assertFalse(info(GroupRole.Observer, topicLocked = false).canSetTopic)
+
+        // Disconnected: nothing to change, the founder is told why, connecting again is offered.
+        val away = info(GroupRole.Founder, GroupConnection.Disconnected)
+        assertFalse(away.canSetTopic || away.canChangeSettings || away.canDisconnect || away.canInvite)
+        assertTrue(away.settingsNeedConnection && away.canReconnect)
+        assertFalse(info(GroupRole.User, GroupConnection.Disconnected).settingsNeedConnection)
+        // Connecting: toxcore takes the settings already.
+        assertTrue(info(GroupRole.Founder, GroupConnection.Connecting).canChangeSettings)
+
+        // Removed: the banner of the chat says what can be done, not this button.
+        val kicked = groupInfoState(
+            group(GroupConnection.Disconnected, GroupDisconnectReason.Kicked, role = GroupRole.User),
+            emptyList(),
+            emptySet(),
+            emptyList(),
+            unnamed,
+            "Unnamed",
+        )
+        assertFalse(kicked.canReconnect)
+
+        val left = info(GroupRole.Founder, membership = GroupMembership.Left)
+        assertFalse(left.member || left.canSetTopic || left.canChangeSettings || left.settingsNeedConnection)
+        assertFalse(left.canDisconnect || left.canReconnect)
+        assertEquals(listOf(true, false), left.members.map { it.hasActions || it.self })
     }
 
     @Test

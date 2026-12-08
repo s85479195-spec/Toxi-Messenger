@@ -101,7 +101,7 @@
     <string name="group_banner_full">The group is full: it has as many members as its founder allows.</string>
     <string name="group_banner_not_found">The group was not found. A public group is found only while one of its members is online.</string>
     <string name="group_banner_kicked_public">A moderator or the founder removed you from the group. As it is public, you can try to join again.</string>
-    <string name="group_banner_kicked_private">A moderator or the founder removed you from the group. To come back you need a new invite: leave the group in its info first, then accept the invite.</string>
+    <string name="group_banner_kicked_private">A moderator or the founder removed you from the group. Connecting again can work while your app still reaches a member it knew. If it does not, you need a new invite: leave the group in its info first, then accept the invite.</string>
     <string name="group_banner_left">You left this group. Its messages stay on this device until you delete the chat.</string>
     <string name="group_banner_missing">Your Tox profile no longer has this group, for example after restoring an older profile.</string>
     <string name="group_reconnect">Connect again</string>
@@ -145,6 +145,54 @@
     <string name="group_voice_all">Everyone except observers</string>
     <string name="group_voice_moderators">Moderators and the founder</string>
     <string name="group_voice_founder">Only the founder</string>
+    <string name="group_voice_body">Private messages are not affected. Observers never write to the group.</string>
+    <string name="group_topic">Topic</string>
+    <string name="group_topic_none">No topic</string>
+    <string name="group_topic_hint">Everyone in the group sees it. Leave it empty to remove the topic.</string>
+    <string name="group_topic_body_locked">The topic is locked: only moderators and the founder can change it.</string>
+    <string name="group_topic_body_unlocked">Every member except observers can change the topic.</string>
+    <string name="group_topic_lock_title">Who can change the topic</string>
+    <string name="group_topic_lock_on">Moderators and the founder</string>
+    <string name="group_topic_lock_off">Everyone except observers</string>
+    <string name="group_topic_lock_switch">Only moderators change the topic</string>
+    <string name="group_topic_lock_switch_summary">Locked, only moderators and you can change it. Unlocked, every member except observers can.</string>
+    <!-- %1$s is the group's name. -->
+    <string name="group_make_public_title">Make %1$s public?</string>
+    <string name="group_make_public_body">The group is then announced in the Tox network (DHT): whoever stores or looks up its entry sees the chat ID and the IP addresses of members. Anyone who knows the chat ID can try to join. Making it private again stops the announcements, but what others have seen by then cannot be taken back.</string>
+    <string name="group_make_public">Make public</string>
+    <!-- %1$s is the group's name. -->
+    <string name="group_make_private_title">Make %1$s private?</string>
+    <string name="group_make_private_body">Toxi stops announcing the group in the Tox network; entries others stored there run out after a while. New members can then join only with an invite from a member. Everyone who is in stays.</string>
+    <string name="group_make_private">Make private</string>
+    <string name="group_password_set_title">Set a password</string>
+    <string name="group_password_change_title">Change the password</string>
+    <string name="group_password_dialog_body">The members\' apps ask for it before they let someone in, also someone with an invite. Every member\'s app has it. It adds no encryption: group messages are encrypted either way.</string>
+    <string name="group_password_new">New password</string>
+    <string name="group_password_remove">Remove password</string>
+    <string name="group_password_remove_title">Remove the password?</string>
+    <string name="group_password_remove_body">Whoever can join – with an invite, or with the chat ID if the group is public – no longer needs it. Members who are in stay either way.</string>
+    <string name="group_password_saved">Password saved</string>
+    <string name="group_password_removed">Password removed</string>
+    <string name="group_peer_limit">Member limit</string>
+    <plurals name="group_peer_limit_value">
+        <item quantity="one">Up to %d member</item>
+        <item quantity="other">Up to %d members</item>
+    </plurals>
+    <string name="group_peer_limit_body">No one else can join once the group has this many members. Who is in already stays when the limit is lower.</string>
+    <string name="group_peer_limit_field">Members at most</string>
+    <!-- %1$d is the highest limit Tox takes. -->
+    <string name="group_peer_limit_error" tools:ignore="PluralsCandidate">A number from 1 to %1$d</string>
+    <string name="group_setting_not_passed_on">Changed. Tox could not pass it on to the members right now; their apps get it when they next sync with yours.</string>
+    <string name="group_settings_need_connection">You can change these settings while the group is connected.</string>
+    <!-- %1$s is the reason. -->
+    <string name="group_change_failed">Not changed: %1$s</string>
+    <string name="group_connection">Connection</string>
+    <string name="group_disconnect">Disconnect</string>
+    <string name="group_disconnect_summary">Stay a member, but send and receive nothing for now</string>
+    <!-- %1$s is the group's name. -->
+    <string name="group_disconnect_title">Disconnect from %1$s?</string>
+    <string name="group_disconnect_body">You stay a member, with your key and role, but Toxi sends and receives nothing in this group until you connect again, also after the app restarts. Messages sent in the meantime never reach you: groups keep nothing for later.</string>
+    <string name="group_reconnect_summary">A public group is looked up in the Tox network. A private one is found only through members Toxi met before, which can fail.</string>
     <string name="group_you">You</string>
     <string name="group_your_role">Your role</string>
     <string name="group_self_name_body">The other members see the new name. Your name in other groups and your profile name stay as they are.</string>
@@ -162,9 +210,39 @@
     <string name="group_member_you">%1$s (you)</string>
     <string name="group_member_here">here</string>
     <string name="group_member_away">not here</string>
+    <string name="group_members_note">Toxi lists the members it has seen since the app started. Tap a member for what you can do. Roles can be given and members removed only while they are here, and only as far as your role allows.</string>
+    <string name="group_member_ignored">ignored</string>
+    <string name="group_member_write_privately">Write privately</string>
+    <string name="group_make_moderator">Make moderator</string>
+    <string name="group_make_moderator_summary">Can remove members and observers, make members observers and back, and change the topic while it is locked. Only the founder can take the role away.</string>
+    <string name="group_make_member">Make member</string>
+    <string name="group_make_member_summary">Can write to the group, as far as the founder allows, and privately to members.</string>
+    <string name="group_make_observer">Make observer</string>
+    <string name="group_make_observer_summary">Can read, but write neither to the group nor privately.</string>
     <!-- %1$s is the member's name. -->
-    <string name="group_write_privately">Write privately to %1$s</string>
-    <string name="group_members_note">Toxi lists the members it has seen since the app started. Roles can only be viewed here.</string>
+    <string name="group_role_set_moderator">%1$s is now a moderator</string>
+    <!-- %1$s is the member's name. -->
+    <string name="group_role_set_member">%1$s is now a member</string>
+    <!-- %1$s is the member's name. -->
+    <string name="group_role_set_observer">%1$s is now an observer</string>
+    <string name="group_kick">Remove from group</string>
+    <string name="group_kick_summary">Ends their connection to the group. It is not a ban.</string>
+    <!-- %1$s is the member's name. -->
+    <string name="group_kick_title">Remove %1$s from the group?</string>
+    <!-- %1$s is the member's name. -->
+    <string name="group_kick_body">The members who are connected now drop %1$s, and the app of %1$s disconnects from the group. Tox has no ban: %1$s can come back – to a public group with its chat ID, to a private group with an invite or by connecting again while their app still reaches a member. Whoever comes back is a member again, not a moderator or observer.</string>
+    <string name="group_kick_confirm">Remove</string>
+    <!-- %1$s is the member's name. -->
+    <string name="group_kicked">%1$s was removed from the group</string>
+    <string name="group_ignore">Ignore</string>
+    <string name="group_ignore_summary">Only on this device: Toxi drops their new messages, private ones too. Nobody is told, and they still get yours.</string>
+    <string name="group_unignore">Stop ignoring</string>
+    <string name="group_unignore_summary">Their new messages reach you again. What they sent in the meantime does not come back.</string>
+    <string name="group_ignore_note">Toxi keeps this on this device, also after a restart, until you stop ignoring them or delete the chat. Someone who leaves the group and joins again gets a new key in it, and Toxi cannot tell it is them.</string>
+    <!-- %1$s is the member's name. -->
+    <string name="group_ignored">You ignore %1$s on this device</string>
+    <!-- %1$s is the member's name. -->
+    <string name="group_unignored">You no longer ignore %1$s</string>
     <string name="group_role_founder">Founder</string>
     <string name="group_role_moderator">Moderator</string>
     <string name="group_role_user">Member</string>
@@ -200,7 +278,8 @@
     <string name="group_failure_bad_chat_id">That is not a valid chat ID.</string>
     <string name="group_failure_no_such_invite">The invite is gone.</string>
     <string name="group_failure_same_role">The member has this role already.</string>
-    <string name="group_failure_bad_peer_limit">Tox does not take this member limit.</string>
+    <string name="group_failure_bad_peer_limit">Tox takes a member limit from 1 to 65535 only.</string>
+    <string name="group_failure_not_passed_on">Tox could not pass it on to the group.</string>
     <string name="group_failure_failed">Tox could not do this now.</string>
 
     <!-- Notifications -->

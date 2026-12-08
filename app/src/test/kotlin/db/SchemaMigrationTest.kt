@@ -12,6 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.core.db.ALL_MIGRATIONS
 import im.toxi.core.db.Database
 import im.toxi.core.vo.GroupChat
+import im.toxi.core.vo.GroupIgnoredPeer
 import im.toxi.core.vo.GroupMessage
 import im.toxi.core.vo.GroupPeer
 import im.toxi.core.vo.GroupUnread
@@ -31,7 +32,8 @@ import org.junit.runner.RunWith
 private const val NAME = "schema-migration-test"
 private const val PK = "76518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
 private const val CHAT_ID = "10C00EB250C3233E343E2AEBA07115A5C28920E9C8D29492F6D00B29049EDC7E"
-private const val LATEST = 8
+private const val PEER = "ADA00000F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
+private const val LATEST = 9
 
 /**
  * The migrations on SQLite, without a device: a database of an older version is built from the schema Room
@@ -161,7 +163,7 @@ class SchemaMigrationTest {
     }
 
     @Test
-    fun `version 7 opens as version 8 with its groups kept, not muted, and their messages unread`() {
+    fun `version 7 opens as the latest version with its groups kept, not muted, and their messages unread`() {
         createFromExportedSchema(7, ContentValues().apply { put("public_key", PK) }.withContactDefaults())
         SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
             db.insertOrThrow(
@@ -204,7 +206,7 @@ class SchemaMigrationTest {
 
         val room = openWithMigrations()
         try {
-            assertEquals(8, room.openHelper.writableDatabase.version)
+            assertEquals(LATEST, room.openHelper.writableDatabase.version)
             val group = checkNotNull(room.groupDao().get(CHAT_ID))
             assertEquals("Birds" to "Tweets", group.name to group.topic)
             assertEquals(true, group.hasPassword)
@@ -224,7 +226,66 @@ class SchemaMigrationTest {
         }
     }
 
-    // What a contact row of versions 5 to 7 needs besides its key.
+    @Test
+    fun `version 8 opens as the latest version with groups and peers kept and nobody ignored, and ignoring works`() {
+        createFromExportedSchema(8, ContentValues().apply { put("public_key", PK) }.withContactDefaults())
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.insertOrThrow(
+                "group_chats",
+                null,
+                ContentValues().apply {
+                    put("chat_id", CHAT_ID)
+                    put("name", "Birds")
+                    put("topic", "")
+                    put("privacy", 1)
+                    put("voice", 0)
+                    put("topic_locked", 1)
+                    put("peer_limit", 100)
+                    put("has_password", 0)
+                    put("self_public_key", PK)
+                    put("self_name", "robin")
+                    put("self_role", 0)
+                    put("membership", 0)
+                    put("connection", 0)
+                    put("muted", 1)
+                    put("last_read_id", 4)
+                },
+            )
+            db.insertOrThrow(
+                "group_peers",
+                null,
+                ContentValues().apply {
+                    put("chat_id", CHAT_ID)
+                    put("public_key", PEER)
+                    put("name", "ada")
+                    put("role", 2)
+                    put("status", 0)
+                    put("online", 0)
+                },
+            )
+        }
+
+        val room = openWithMigrations()
+        try {
+            assertEquals(LATEST, room.openHelper.writableDatabase.version)
+            assertEquals(true to 4L, checkNotNull(room.groupDao().get(CHAT_ID)).let { it.muted to it.lastReadId })
+            assertEquals("ada", room.groupDao().getPeer(CHAT_ID, PEER)?.name)
+            assertEquals(emptyList(), room.groupDao().getAllIgnored())
+
+            // The new table takes an ignored peer, only for a stored group, and loses it with the group.
+            room.groupDao().insertIgnored(CHAT_ID, PEER)
+            room.groupDao().insertIgnored(CHAT_ID, PEER)
+            room.groupDao().insertIgnored("00$CHAT_ID".take(CHAT_ID.length), PEER)
+            assertEquals(listOf(GroupIgnoredPeer(CHAT_ID, PEER)), room.groupDao().getAllIgnored())
+            assertEquals(listOf(PEER), runBlocking { room.groupDao().loadIgnored(CHAT_ID).first() })
+            room.groupDao().delete(CHAT_ID)
+            assertEquals(emptyList(), room.groupDao().getAllIgnored())
+        } finally {
+            room.close()
+        }
+    }
+
+    // What a contact row of versions 5 to 8 needs besides its key.
     private fun ContentValues.withContactDefaults() = apply {
         put("name", "robinli")
         put("status_message", "")

@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -22,12 +23,14 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.app.ui.saveScreenshot
@@ -367,12 +370,16 @@ class GroupScreensTest {
         rule.onNodeWithText("Connect again").assertIsDisplayed()
 
         state = connected.copy(status = GroupStatus.Kicked, sendBlock = SendBlock.NotConnected)
-        // toxcore keeps the group after a kick and drops invites to it until the user has left it.
+        // Tox has no ban: toxcore takes back whoever connects again, to a private group through the members it
+        // saved (GroupModerationFlowTest). Else a new invite helps, which toxcore drops until the user has left.
+        rule.onNodeWithText("Connecting again can work while your app still reaches a member", substring = true)
+            .assertIsDisplayed()
         rule.onNodeWithText("leave the group in its info first, then accept the invite", substring = true)
             .assertIsDisplayed()
-        rule.onNodeWithText("Connect again").assertDoesNotExist()
-        rule.onNodeWithText("Group info").assertIsDisplayed()
+        rule.onNodeWithText("Connect again").performClick()
+        assertEquals("reconnect=null", calls.last())
         state = state.copy(privacy = GroupPrivacy.Public)
+        rule.onNodeWithText("you can try to join again", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Connect again").assertIsDisplayed()
     }
 
@@ -451,11 +458,12 @@ class GroupScreensTest {
 
     // Info
 
+    // As a member (role "user"): Ada founded the group, Grace moderates, Linus observes and is away.
     private val members = listOf(
         MemberRow(SELF, "Robin", GroupRole.User, online = true, self = true),
-        MemberRow(ADA, "Ada", GroupRole.Founder, online = true),
-        MemberRow(GRACE, "Grace", GroupRole.Moderator, online = true),
-        MemberRow(LINUS, "Linus", GroupRole.Observer, online = false),
+        MemberRow(ADA, "Ada", GroupRole.Founder, online = true, canWritePrivately = true, canIgnore = true),
+        MemberRow(GRACE, "Grace", GroupRole.Moderator, online = true, canWritePrivately = true, canIgnore = true),
+        MemberRow(LINUS, "Linus", GroupRole.Observer, online = false, canIgnore = true),
     )
 
     private val info = GroupInfoState(
@@ -466,12 +474,45 @@ class GroupScreensTest {
         privacy = GroupPrivacy.Private,
         hasPassword = true,
         voice = GroupVoice.All,
+        topicLocked = true,
+        peerLimit = 100,
         selfName = "Robin",
         selfRole = GroupRole.User,
         members = members,
-        canWritePrivately = true,
         canInvite = true,
+        canDisconnect = true,
         friends = listOf(InviteFriendRow(FRIEND, "Margaret")),
+    )
+
+    // As the founder: Ada is a moderator now, Grace a member, Linus an observer who is away.
+    private val asFounder = info.copy(
+        selfRole = GroupRole.Founder,
+        canSetTopic = true,
+        canChangeSettings = true,
+        members = listOf(
+            MemberRow(SELF, "Robin", GroupRole.Founder, online = true, self = true),
+            MemberRow(
+                ADA,
+                "Ada",
+                GroupRole.Moderator,
+                online = true,
+                canWritePrivately = true,
+                canKick = true,
+                roles = setOf(GroupRole.User, GroupRole.Observer),
+                canIgnore = true,
+            ),
+            MemberRow(
+                GRACE,
+                "Grace",
+                GroupRole.User,
+                online = true,
+                canWritePrivately = true,
+                canKick = true,
+                roles = setOf(GroupRole.Moderator, GroupRole.Observer),
+                canIgnore = true,
+            ),
+            MemberRow(LINUS, "Linus", GroupRole.Observer, online = false, ignored = true, canIgnore = true),
+        ),
     )
 
     private val infoActions = GroupInfoActions(
@@ -484,39 +525,303 @@ class GroupScreensTest {
         onInvite = { calls += "invite=$it" },
         onLeave = { calls += "leave=$it" },
         onDelete = { calls += "delete" },
+        onSetRole = { key, role -> calls += "role=$key:$role" },
+        onKick = { calls += "kick=$it" },
+        onSetIgnored = { key, ignored -> calls += "ignore=$key:$ignored" },
+        onSetTopic = { calls += "topic=$it" },
+        onSetTopicLock = { calls += "topicLock=$it" },
+        onSetVoice = { calls += "voice=$it" },
+        onSetPrivacy = { calls += "privacy=$it" },
+        onSetPassword = { calls += "password=$it" },
+        onSetPeerLimit = { calls += "limit=$it" },
+        onDisconnect = { calls += "disconnect" },
+        onReconnect = { calls += "reconnect" },
     )
 
     private fun showInfo(state: () -> GroupInfoState) =
         rule.setContent { ToxiTheme { GroupInfoScreen(state(), infoActions) } }
 
+    private fun inDialog(text: String) = rule.onNode(hasText(text) and hasClickAction() and hasAnyAncestor(isDialog()))
+
+    private fun openMember(name: String) = rule.onNodeWithText(name).performScrollTo().performClick()
+
+    private val moderation = listOf("Make moderator", "Make member", "Make observer", "Remove from group")
+
     @Test
-    fun `members show name, role and presence, and only those who are there can be written to`() {
+    fun `members show name, role and presence, and a member offers only what the role allows`() {
         var state by mutableStateOf(info)
         showInfo { state }
         rule.onNodeWithText("Robin (you)").performScrollTo().assertHasNoClickAction()
         rule.onNodeWithText("Founder · here").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Moderator · here").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Observer · not here").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Linus").assertHasNoClickAction()
-        rule.onNodeWithText("Ada").performScrollTo().assertHasClickAction().performClick()
+
+        // A member writes privately and ignores; nothing of moderation.
+        openMember("Ada")
+        rule.onNodeWithText("Write privately").assertIsDisplayed()
+        rule.onNodeWithText("Ignore").assertIsDisplayed()
+        for (action in moderation) rule.onNodeWithText(action).assertDoesNotExist()
+        rule.onNodeWithText("Write privately").performClick()
         assertEquals(listOf("private=$ADA"), calls)
 
-        // An observer cannot write privately, so no member is a button.
-        state = info.copy(canWritePrivately = false, selfRole = GroupRole.Observer)
-        rule.onNodeWithText("Ada").assertHasNoClickAction()
-        rule.onNodeWithText("Grace").assertHasNoClickAction()
+        // Someone who is away can only be ignored.
+        openMember("Linus")
+        rule.onNodeWithText("Write privately").assertDoesNotExist()
+        for (action in moderation) rule.onNodeWithText(action).assertDoesNotExist()
+        rule.onNodeWithText("Ignore").performClick()
+        assertEquals(listOf("private=$ADA", "ignore=$LINUS:true"), calls)
+
+        // An observer writes to nobody privately, but ignores like everyone.
+        state = info.copy(
+            selfRole = GroupRole.Observer,
+            members = info.members.map { it.copy(canWritePrivately = false) },
+        )
+        openMember("Grace")
+        rule.onNodeWithText("Write privately").assertDoesNotExist()
+        for (action in moderation) rule.onNodeWithText(action).assertDoesNotExist()
+        rule.onNodeWithText("Ignore").performClick()
+        assertEquals(listOf("private=$ADA", "ignore=$LINUS:true", "ignore=$GRACE:true"), calls)
     }
 
     @Test
-    fun `the info offers no moderation, and the settings of the group can only be read`() {
-        showInfo { info }
-        for (text in listOf("Protected with a password", "Who can write to the whole group", "Private")) {
+    fun `the founder gives the roles toxcore allows, and removing asks first and says it is no ban`() {
+        showInfo { asFounder }
+        openMember("Grace")
+        rule.onNodeWithText("Make moderator").assertIsDisplayed()
+        rule.onNodeWithText("Make observer").assertIsDisplayed()
+        // Grace is a member already, and nobody can be made founder.
+        rule.onNodeWithText("Make member").assertDoesNotExist()
+        rule.onNodeWithText("Make founder", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Can remove members and observers", substring = true).assertIsDisplayed()
+        shotOfDialog("group-member-sheet-founder")
+        rule.onNodeWithText("Make moderator").performClick()
+        assertEquals(listOf("role=$GRACE:Moderator"), calls)
+
+        openMember("Ada")
+        rule.onNodeWithText("Make member").assertIsDisplayed()
+        rule.onNodeWithText("Remove from group").performClick()
+        assertEquals(listOf("role=$GRACE:Moderator"), calls)
+        rule.onNodeWithText("Remove Ada from the group?").assertIsDisplayed()
+        rule.onNodeWithText("Tox has no ban", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("to a public group with its chat ID", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("by connecting again while their app still reaches a member", substring = true)
+            .assertIsDisplayed()
+        rule.onNodeWithText("Whoever comes back is a member again", substring = true).assertIsDisplayed()
+        shotOfDialog("group-kick-dialog")
+        inDialog("Remove").performClick()
+        assertEquals(listOf("role=$GRACE:Moderator", "kick=$ADA"), calls)
+
+        // Cancelled, nothing happens.
+        openMember("Grace")
+        rule.onNodeWithText("Remove from group").performClick()
+        inDialog("Cancel").performClick()
+        assertEquals(listOf("role=$GRACE:Moderator", "kick=$ADA"), calls)
+    }
+
+    @Test
+    fun `a moderator moves only members and observers`() {
+        showInfo {
+            info.copy(
+                selfRole = GroupRole.Moderator,
+                canSetTopic = true,
+                members = listOf(
+                    MemberRow(SELF, "Robin", GroupRole.Moderator, online = true, self = true),
+                    MemberRow(ADA, "Ada", GroupRole.Founder, online = true, canWritePrivately = true, canIgnore = true),
+                    MemberRow(
+                        GRACE,
+                        "Grace",
+                        GroupRole.User,
+                        online = true,
+                        canWritePrivately = true,
+                        canKick = true,
+                        roles = setOf(GroupRole.Observer),
+                        canIgnore = true,
+                    ),
+                ),
+            )
+        }
+        openMember("Grace")
+        rule.onNodeWithText("Make observer").assertIsDisplayed()
+        rule.onNodeWithText("Remove from group").assertIsDisplayed()
+        rule.onNodeWithText("Make moderator").assertDoesNotExist()
+        rule.onNodeWithText("Make observer").performClick()
+        assertEquals(listOf("role=$GRACE:Observer"), calls)
+
+        // The founder is beyond a moderator's reach.
+        openMember("Ada")
+        rule.onNodeWithText("Write privately").assertIsDisplayed()
+        for (action in moderation) rule.onNodeWithText(action).assertDoesNotExist()
+    }
+
+    @Test
+    fun `ignoring is said to be on this device only, lasts, and is undone the same way`() {
+        showInfo { asFounder }
+        openMember("Grace")
+        rule.onNodeWithText("Only on this device: Toxi drops their new messages", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Nobody is told", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("also after a restart", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Ignore").performClick()
+        assertEquals(listOf("ignore=$GRACE:true"), calls)
+
+        rule.onNodeWithText("Observer · not here · ignored").performScrollTo().assertIsDisplayed()
+        openMember("Linus")
+        rule.onNodeWithText("Stop ignoring").performClick()
+        assertEquals(listOf("ignore=$GRACE:true", "ignore=$LINUS:false"), calls)
+    }
+
+    @Test
+    fun `everyone sees the settings, only who may change them gets the controls`() {
+        var state by mutableStateOf(info)
+        showInfo { state }
+        // A member, topic locked: everything can only be read.
+        for (text in listOf("Topic", "Who can change the topic", "Who can write to the whole group", "Private")) {
             rule.onNodeWithText(text).performScrollTo().assertHasNoClickAction()
         }
-        for (word in listOf("Kick", "Ban", "Make moderator", "Set topic", "Change password")) {
-            rule.onNodeWithText(word, substring = true, ignoreCase = true).assertDoesNotExist()
+        rule.onNodeWithText("Protected with a password").performScrollTo().assertHasNoClickAction()
+        rule.onNodeWithText("Up to 100 members").performScrollTo().assertHasNoClickAction()
+        rule.onNodeWithText("Moderators and the founder").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Only moderators change the topic").assertDoesNotExist()
+
+        // Unlocked, a member may set the topic.
+        state = info.copy(topicLocked = false, canSetTopic = true)
+        // Who can change the topic, and who can write to the group.
+        rule.onAllNodesWithText("Everyone except observers").assertCountEquals(2)
+        rule.onNodeWithText("Moderators and the founder").assertDoesNotExist()
+        rule.onNodeWithText("Topic").performScrollTo().performClick()
+        rule.onNodeWithText("Every member except observers can change the topic.").assertIsDisplayed()
+        rule.onNode(hasText("Herons, ducks and the odd kingfisher") and hasAnyAncestor(isDialog()))
+            .performTextReplacement("  Only herons  ")
+        inDialog("Save").performClick()
+        assertEquals(listOf("topic=Only herons"), calls)
+
+        // The founder while disconnected: no controls, and the screen says why.
+        state = asFounder.copy(
+            status = GroupStatus.Disconnected,
+            canSetTopic = false,
+            canChangeSettings = false,
+            settingsNeedConnection = true,
+        )
+        rule.onNodeWithText("Who can write to the whole group").performScrollTo().assertHasNoClickAction()
+        rule.onNodeWithText("You can change these settings while the group is connected.").performScrollTo()
+            .assertIsDisplayed()
+
+        // The founder: the lock is a switch, the rest opens a control.
+        state = asFounder
+        rule.onNodeWithText("Only moderators change the topic").performScrollTo().performClick()
+        rule.onNodeWithText("Who can write to the whole group").performScrollTo().performClick()
+        rule.onNodeWithText("Private messages are not affected.", substring = true).assertIsDisplayed()
+        inDialog("Save").assertIsNotEnabled()
+        rule.onNodeWithText("Only the founder").performClick()
+        inDialog("Save").performClick()
+        assertEquals(listOf("topic=Only herons", "topicLock=false", "voice=Founder"), calls)
+    }
+
+    @Test
+    fun `making the group public asks first and says what the DHT shows, private says what stays`() {
+        var state by mutableStateOf(asFounder)
+        showInfo { state }
+        rule.onNodeWithText("Private").performScrollTo().performClick()
+        rule.onNodeWithText("Make Birdwatchers public?").assertIsDisplayed()
+        rule.onNodeWithText("the chat ID and the IP addresses of members", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("cannot be taken back", substring = true).assertIsDisplayed()
+        assertEquals(emptyList(), calls)
+        shotOfDialog("group-make-public-dialog")
+        inDialog("Make public").performClick()
+        assertEquals(listOf("privacy=Public"), calls)
+
+        state = asFounder.copy(privacy = GroupPrivacy.Public)
+        rule.onNodeWithText("Public").performScrollTo().performClick()
+        rule.onNodeWithText("Make Birdwatchers private?").assertIsDisplayed()
+        rule.onNodeWithText("only with an invite from a member", substring = true).assertIsDisplayed()
+        inDialog("Make private").performClick()
+        assertEquals(listOf("privacy=Public", "privacy=Private"), calls)
+    }
+
+    @Test
+    fun `the password is set, changed or removed after asking, with at most 32 bytes and no encryption claimed`() {
+        var state by mutableStateOf(asFounder.copy(hasPassword = false))
+        showInfo { state }
+        rule.onNodeWithText("No password").performScrollTo().performClick()
+        rule.onNodeWithText("Set a password").assertIsDisplayed()
+        rule.onNode(hasText("It adds no encryption", substring = true) and hasAnyAncestor(isDialog()))
+            .assertIsDisplayed()
+        rule.onNodeWithText("Every member's app has it.", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Remove password").assertDoesNotExist()
+        inDialog("Save").assertIsNotEnabled()
+        rule.onNodeWithText("New password").performTextInput("x".repeat(33))
+        rule.onNodeWithText("At most 32 bytes").assertIsDisplayed()
+        inDialog("Save").assertIsNotEnabled()
+        rule.onNodeWithText("New password").performTextReplacement("geheim")
+        inDialog("Save").performClick()
+        assertEquals(listOf("password=geheim"), calls)
+
+        state = asFounder
+        rule.onNodeWithText("Protected with a password").performScrollTo().performClick()
+        rule.onNodeWithText("Change the password").assertIsDisplayed()
+        inDialog("Remove password").performClick()
+        rule.onNodeWithText("Remove the password?").assertIsDisplayed()
+        rule.onNodeWithText("no longer needs it", substring = true).assertIsDisplayed()
+        assertEquals(listOf("password=geheim"), calls)
+        inDialog("Remove password").performClick()
+        assertEquals(listOf("password=geheim", "password=null"), calls)
+    }
+
+    @Test
+    fun `the member limit takes 1 to 65535, and a lower one keeps who is in`() {
+        showInfo { asFounder }
+        rule.onNodeWithText("Up to 100 members").performScrollTo().performClick()
+        rule.onNodeWithText("Who is in already stays", substring = true).assertIsDisplayed()
+        inDialog("Save").assertIsNotEnabled()
+        val field = rule.onNodeWithText("Members at most")
+        for (wrong in listOf("0", "65536", "zehn")) {
+            field.performTextReplacement(wrong)
+            rule.onNodeWithText("A number from 1 to 65535").assertIsDisplayed()
+            inDialog("Save").assertIsNotEnabled()
         }
-        rule.onNodeWithText("Roles can only be viewed here.", substring = true).performScrollTo().assertIsDisplayed()
+        field.performTextReplacement("12")
+        inDialog("Save").performClick()
+        assertEquals(listOf("limit=12"), calls)
+    }
+
+    @Test
+    fun `disconnecting asks first and says what is missed, connecting again does not`() {
+        var state by mutableStateOf(info)
+        showInfo { state }
+        rule.onNodeWithText("Connect again").assertDoesNotExist()
+        rule.onNodeWithText("Disconnect").performScrollTo().performClick()
+        rule.onNodeWithText("Disconnect from Birdwatchers?").assertIsDisplayed()
+        rule.onNodeWithText("Messages sent in the meantime never reach you", substring = true).assertIsDisplayed()
+        assertEquals(emptyList(), calls)
+        inDialog("Disconnect").performClick()
+        assertEquals(listOf("disconnect"), calls)
+
+        state = info.copy(
+            status = GroupStatus.Disconnected,
+            canDisconnect = false,
+            canReconnect = true,
+            canInvite = false,
+        )
+        rule.onNodeWithText("Disconnect").assertDoesNotExist()
+        rule.onNodeWithText("A private one is found only through members", substring = true).performScrollTo()
+        rule.onNodeWithText("Connect again").performClick()
+        assertEquals(listOf("disconnect", "reconnect"), calls)
+    }
+
+    @Test
+    fun `a chat that was left offers nothing but deleting`() {
+        showInfo {
+            info.copy(
+                member = false,
+                status = GroupStatus.Left,
+                canInvite = false,
+                canDisconnect = false,
+                members = info.members.map { it.copy(canWritePrivately = false, canIgnore = false) },
+            )
+        }
+        rule.onNodeWithText("Ada").performScrollTo().assertHasNoClickAction()
+        rule.onNodeWithText("Topic").performScrollTo().assertHasNoClickAction()
+        rule.onNodeWithText("Disconnect").assertDoesNotExist()
+        rule.onNodeWithText("Delete chat").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -550,10 +855,10 @@ class GroupScreensTest {
         rule.onNodeWithText("Leave Birdwatchers?").assertIsDisplayed()
         rule.onNodeWithText("Parting message (optional)").performTextInput(" Bye for now ")
         shotOfDialog("group-leave-dialog")
-        rule.onNode(hasText("Leave group") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        inDialog("Leave group").performClick()
         assertEquals(listOf("leave=Bye for now"), calls)
 
-        state = info.copy(member = false, status = GroupStatus.Left, canInvite = false, canWritePrivately = false)
+        state = info.copy(member = false, status = GroupStatus.Left, canInvite = false, canDisconnect = false)
         rule.onNodeWithText("Leave group").assertDoesNotExist()
         rule.onNodeWithText("Delete chat").performScrollTo().performClick()
         rule.onNodeWithText("The chat of Birdwatchers and all its messages are deleted from this device.")
@@ -583,4 +888,17 @@ class GroupScreensTest {
     @Test
     @Config(qualifiers = "+night")
     fun `renders the info at night`() = `renders the info`()
+
+    @Test
+    fun `renders the founder's info`() {
+        showInfo { asFounder }
+        rule.onNodeWithText("Up to 100 members").performScrollTo()
+        shot("group-info-founder-settings")
+        rule.onNodeWithText("Linus").performScrollTo()
+        shot("group-info-founder-members")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun `renders the founder's info at night`() = `renders the founder's info`()
 }

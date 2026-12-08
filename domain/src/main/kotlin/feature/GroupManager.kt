@@ -42,10 +42,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -83,6 +81,12 @@ enum class GroupFailure {
 
     /** A peer limit outside 1 to MAX_GROUP_PEER_LIMIT. */
     BadPeerLimit,
+
+    /**
+     * One of the founder's settings: toxcore made the change but could not pass it on to any member yet. The
+     * members get it when their apps next sync with ours; Toxi stored it.
+     */
+    NotPassedOn,
 
     /** Any other failure of toxcore, or Tox is not running. */
     Failed,
@@ -127,8 +131,9 @@ class GroupManager @Inject constructor(
     // Under lock.
     private var pendingSave: Job? = null
 
-    // Per group, whom the user ignores; only while the app runs (setIgnored).
-    private val ignoredPeers = MutableStateFlow<Map<ChatId, Set<PublicKey>>>(emptyMap())
+    // Per group, whom the user ignores (setIgnored), as stored in the database; read from it when first needed, then
+    // kept in step with it. Under lock.
+    private var ignoredPeers: MutableMap<ChatId, MutableSet<PublicKey>>? = null
 
     // The writes not yet done, in order, and whether a coroutine is writing them. Under writesLock.
     private val writesLock = Any()
@@ -260,6 +265,8 @@ class GroupManager @Inject constructor(
             if (left is GroupResult.Failed) return left
         }
         write { groupRepository.delete(chatId.string()) }.await()
+        // The database lost whom the user ignored in the group with it.
+        synchronized(lock) { ignoredPeers?.remove(chatId) }
         return GroupResult.Done(Unit)
     }
 
@@ -330,8 +337,9 @@ class GroupManager @Inject constructor(
 
     /**
      * Removes [peer], who has to be there, from the group for everyone. A kick is no ban: the peer can join a
-     * public group again. toxcore makes a moderator or an observer a user before kicking them, so an observer
-     * who comes back may speak again.
+     * public group again, and toxcore takes them back into a private one too when their client connects again
+     * to a member it saved (GroupModerationFlowTest). toxcore makes a moderator or an observer a user before
+     * kicking them, so an observer who comes back may speak again.
      */
     suspend fun kick(chatId: ChatId, peer: PublicKey): GroupResult<Unit> = act {
         val self = tox.groupStateOf(chatId)?.selfRole ?: return@act failed(GroupFailure.NotMember)
@@ -351,40 +359,54 @@ class GroupManager @Inject constructor(
     /**
      * Ignores [peer] on this device, or no longer: their messages and private messages are dropped; nobody
      * learns of it. toxcore forgets it once the peer leaves or reconnects, and keeps it in no profile, so Toxi
-     * tells toxcore again whenever the peer joins, also if they are away now. Toxi does not store it either: it
-     * lasts until the app ends.
+     * stores it and tells toxcore again whenever toxcore reports the peer, also after a restart and if they are
+     * away now. It holds for the peer's key in the group: one who leaves the group and joins again has a new key.
+     * Deleting the chat forgets it.
      */
     suspend fun setIgnored(chatId: ChatId, peer: PublicKey, ignored: Boolean): GroupResult<Unit> = act {
         val group = tox.groupStateOf(chatId) ?: return@act failed(GroupFailure.NotMember)
         // Nobody can ignore themselves (toxcore: SELF).
         if (peer == group.selfPublicKey) return@act failed(GroupFailure.NoPermission)
+        val keys = ignores().getOrPut(chatId) { HashSet() }
         peerIdOf(chatId, peer)?.let { tox.setGroupPeerIgnored(chatId, it, peer, ignored) }
-        ignoredPeers.update { all ->
-            val keys = all[chatId].orEmpty()
-            all + (chatId to if (ignored) keys + peer else keys - peer)
-        }
-        done(Unit)
+        if (ignored) keys += peer else keys -= peer
+        done(Unit, write { groupRepository.setPeerIgnored(chatId.string(), peer.string(), ignored) })
     }
 
-    /** The peers of the group that [setIgnored] ignores. */
-    fun ignored(chatId: ChatId): Flow<Set<PublicKey>> = ignoredPeers.map { it[chatId].orEmpty() }.distinctUntilChanged()
+    /** The peers of the group that [setIgnored] ignores, as stored. */
+    fun ignored(chatId: ChatId): Flow<Set<PublicKey>> = groupRepository.getIgnoredPeers(chatId.string())
+        .map { keys -> keys.mapTo(HashSet(), ::PublicKey) }
+        .distinctUntilChanged()
 
     /** With the lock, only the founder and moderators may set the topic. */
-    suspend fun setTopicLock(chatId: ChatId, locked: Boolean): GroupResult<Unit> =
-        changeSetting(chatId, { tox.setGroupTopicLock(chatId, locked) }) { setTopicLocked(it, locked) }
+    suspend fun setTopicLock(chatId: ChatId, locked: Boolean): GroupResult<Unit> = changeSetting(
+        chatId,
+        { tox.setGroupTopicLock(chatId, locked) },
+        { it.topicLocked == locked },
+    ) { setTopicLocked(it, locked) }
 
     /** Who may send messages to the whole group. Private messages are not affected. */
-    suspend fun setVoice(chatId: ChatId, voice: GroupVoice): GroupResult<Unit> =
-        changeSetting(chatId, { tox.setGroupVoice(chatId, voice) }) { setVoice(it, voice) }
+    suspend fun setVoice(chatId: ChatId, voice: GroupVoice): GroupResult<Unit> = changeSetting(
+        chatId,
+        { tox.setGroupVoice(chatId, voice) },
+        { it.voice == voice },
+    ) { setVoice(it, voice) }
 
     /** Public: announced in the DHT, anyone with the chat ID may join. Private: by invite only. */
-    suspend fun setPrivacy(chatId: ChatId, privacy: GroupPrivacy): GroupResult<Unit> =
-        changeSetting(chatId, { tox.setGroupPrivacy(chatId, privacy) }) { setPrivacy(it, privacy) }
+    suspend fun setPrivacy(chatId: ChatId, privacy: GroupPrivacy): GroupResult<Unit> = changeSetting(
+        chatId,
+        { tox.setGroupPrivacy(chatId, privacy) },
+        { it.privacy == privacy },
+    ) { setPrivacy(it, privacy) }
 
     /** How many peers may be in the group; who is in already stays when the limit is lower. */
     suspend fun setPeerLimit(chatId: ChatId, limit: Int): GroupResult<Unit> {
         if (limit !in 1..MAX_GROUP_PEER_LIMIT) return GroupResult.Failed(GroupFailure.BadPeerLimit)
-        return changeSetting(chatId, { tox.setGroupPeerLimit(chatId, limit) }) { setPeerLimit(it, limit) }
+        return changeSetting(
+            chatId,
+            { tox.setGroupPeerLimit(chatId, limit) },
+            { it.peerLimit == limit },
+        ) { setPeerLimit(it, limit) }
     }
 
     /**
@@ -393,9 +415,11 @@ class GroupManager @Inject constructor(
      */
     suspend fun setPassword(chatId: ChatId, password: String?): GroupResult<Unit> {
         val hasPassword = !password.isNullOrEmpty()
-        return changeSetting(chatId, { tox.changeGroupPassword(chatId, password) }) {
-            setHasPassword(it, hasPassword)
-        }
+        return changeSetting(
+            chatId,
+            { tox.changeGroupPassword(chatId, password) },
+            { it.hasPassword == hasPassword },
+        ) { setHasPassword(it, hasPassword) }
     }
 
     /** The group's password as toxcore has it, empty if there is none; read when asked for, never stored. */
@@ -439,19 +463,32 @@ class GroupManager @Inject constructor(
         return peerId to peer
     }
 
+    // [kept]: whether toxcore has the change, asked after FAIL_SEND.
     private suspend fun changeSetting(
         chatId: ChatId,
         change: () -> Unit,
+        kept: (GroupState) -> Boolean,
         store: GroupRepository.(chatId: String) -> Unit,
     ): GroupResult<Unit> = act {
         val self = tox.groupStateOf(chatId)?.selfRole ?: return@act failed(GroupFailure.NotMember)
         if (!GroupPermissions.canChangeGroupSettings(self)) return@act failed(GroupFailure.NoPermission)
-        change()
+        try {
+            change()
+        } catch (e: ToxException) {
+            // FAIL_SEND: no member could be sent the change right now. toxcore mostly keeps it all the same
+            // (gc_founder_set_*: signed, then broadcast), and the members get it when their apps next sync with
+            // ours. Locking the topic signs the topic first and takes nothing back if that cannot be sent.
+            if (e.code.name != "FAIL_SEND") throw e
+            val now = tox.groupStateOf(chatId)
+            if (now == null || !kept(now)) return@act failed(GroupFailure.SendFailed)
+            return@act failed(GroupFailure.NotPassedOn, write { groupRepository.store(chatId.string()) })
+        }
         done(Unit, write { groupRepository.store(chatId.string()) })
     }
 
-    // Called under lock, on the thread that iterates toxcore, when a peer joins. A message of the same iteration
-    // can have come before this; onMessage drops it.
+    // Called under lock, on the thread that iterates toxcore, when a peer joins: toxcore's mark is gone with the
+    // peer's last connection, also after a restart. A message of the same iteration can have come before this;
+    // onMessage drops it.
     private fun ignoreAgain(chatId: ChatId, peerId: Int, key: PublicKey) {
         if (!isIgnored(chatId, key)) return
         try {
@@ -461,7 +498,20 @@ class GroupManager @Inject constructor(
         }
     }
 
-    private fun isIgnored(chatId: ChatId, key: PublicKey) = key in ignoredPeers.value[chatId].orEmpty()
+    // Called under lock.
+    private fun isIgnored(chatId: ChatId, key: PublicKey) = key in ignores()[chatId].orEmpty()
+
+    // Called under lock. Whom the user ignores, read once from the database: before it, setIgnored queues no write
+    // of its own, so the database has all of them; after it, setIgnored and delete keep both in step.
+    private fun ignores(): MutableMap<ChatId, MutableSet<PublicKey>> {
+        ignoredPeers?.let { return it }
+        val loaded = HashMap<ChatId, MutableSet<PublicKey>>()
+        for (row in groupRepository.findAllIgnoredPeers()) {
+            loaded.getOrPut(ChatId(row.chatId)) { HashSet() } += PublicKey(row.publicKey)
+        }
+        ignoredPeers = loaded
+        return loaded
+    }
 
     // Events
 

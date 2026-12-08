@@ -29,9 +29,7 @@ import im.toxi.app.ui.design.composeScreen
 import im.toxi.app.vmFactory
 import im.toxi.core.vo.ChatId
 import im.toxi.core.vo.GroupChat
-import im.toxi.core.vo.GroupMembership
 import im.toxi.domain.feature.GroupFailure
-import im.toxi.domain.feature.GroupPermissions
 import im.toxi.domain.feature.GroupResult
 import kotlinx.coroutines.launch
 
@@ -46,13 +44,20 @@ class GroupInfoFragment : Fragment() {
         return composeScreen {
             val group: GroupChat? by viewModel.group.observeAsState()
             val peers by viewModel.peers.collectAsStateWithLifecycle()
+            val ignored by viewModel.ignored.collectAsStateWithLifecycle()
             val friends by viewModel.onlineFriends.collectAsStateWithLifecycle()
             val snackbar = remember { SnackbarHostState() }
             val scope = rememberCoroutineScope()
             val current = group ?: return@composeScreen
-            val status = statusOf(current)
-            val member = current.membership == GroupMembership.Member
-            val name = displayNameOf(current) { getString(R.string.group_unnamed, it) }
+            val state = groupInfoState(
+                current,
+                peers,
+                ignored,
+                friends,
+                unnamedGroup = { getString(R.string.group_unnamed, it) },
+                unnamedMember = getString(R.string.group_member_unnamed),
+            )
+            val name = state.name
 
             // Tells of the outcome of an action that toxcore may refuse.
             fun report(action: suspend () -> GroupResult<Unit>, done: String?, failed: (GroupFailure) -> String) {
@@ -64,25 +69,14 @@ class GroupInfoFragment : Fragment() {
                 }
             }
 
+            // For a change to the group or one of its members: nothing to say when it worked but [done].
+            fun change(action: suspend () -> GroupResult<Unit>, done: String? = null) =
+                report(action, done) { groupChangeFailedText(requireContext(), it) }
+
+            fun memberName(key: String) = state.members.find { it.publicKey == key }?.name.orEmpty()
+
             GroupInfoScreen(
-                state = GroupInfoState(
-                    chatId = chatId,
-                    name = name,
-                    topic = current.topic,
-                    status = status,
-                    privacy = current.privacy,
-                    hasPassword = current.hasPassword,
-                    voice = current.voice,
-                    selfName = current.selfName,
-                    selfRole = current.selfRole,
-                    member = member,
-                    muted = current.muted,
-                    members = memberRows(current, peers, getString(R.string.group_member_unnamed)),
-                    canWritePrivately = member && status == GroupStatus.Connected &&
-                        GroupPermissions.canSendPrivateMessage(current.selfRole),
-                    canInvite = member && (status == GroupStatus.Connected || status == GroupStatus.Connecting),
-                    friends = friends,
-                ),
+                state = state,
                 actions = GroupInfoActions(
                     onBack = { requireActivity().onBackPressedDispatcher.onBackPressed() },
                     onCopyChatId = {
@@ -135,6 +129,34 @@ class GroupInfoFragment : Fragment() {
                             }
                         }
                     },
+                    onSetRole = { peerKey, role ->
+                        val member = memberName(peerKey)
+                        change({ viewModel.setRole(peerKey, role) }, roleSetRes(role)?.let { getString(it, member) })
+                    },
+                    onKick = { peerKey ->
+                        val member = memberName(peerKey)
+                        change({ viewModel.kick(peerKey) }, getString(R.string.group_kicked, member))
+                    },
+                    onSetIgnored = { peerKey, ignore ->
+                        val member = memberName(peerKey)
+                        val done = getString(if (ignore) R.string.group_ignored else R.string.group_unignored, member)
+                        change({ viewModel.setIgnored(peerKey, ignore) }, done)
+                    },
+                    onSetTopic = { topic -> change({ viewModel.setTopic(topic) }) },
+                    onSetTopicLock = { locked -> change({ viewModel.setTopicLock(locked) }) },
+                    onSetVoice = { voice -> change({ viewModel.setVoice(voice) }) },
+                    onSetPrivacy = { privacy -> change({ viewModel.setPrivacy(privacy) }) },
+                    onSetPassword = { password ->
+                        val done = getString(
+                            if (password == null) R.string.group_password_removed else R.string.group_password_saved,
+                        )
+                        report({ viewModel.setPassword(password) }, done) {
+                            groupPasswordFailedText(requireContext(), it)
+                        }
+                    },
+                    onSetPeerLimit = { limit -> change({ viewModel.setPeerLimit(limit) }) },
+                    onDisconnect = { change({ viewModel.disconnect() }) },
+                    onReconnect = { change({ viewModel.reconnect() }) },
                 ),
                 snackbar = snackbar,
             )
