@@ -519,6 +519,12 @@ class GroupManager @Inject constructor(
         // A new instance: its peer IDs start anew, and no peer is there until toxcore reports it.
         peerIds.clear()
         record {
+            // Tox reads the list when the instance starts and hands it over from another coroutine: a group made or
+            // joined in between is not in it, while toxcore has it and what is stored for it is newer than the list.
+            // It keeps that, instead of being set not connected and missing. (Events of the instance come later:
+            // it reports the list before its first iteration.)
+            val reported = groups.mapTo(HashSet()) { it.chatId.string() }
+            val later = groupRepository.findMembers().filter { it.chatId !in reported && hasNow(ChatId(it.chatId)) }
             groupRepository.resetTransientData()
             for (group in groups) {
                 val stored = groupRepository.find(group.chatId.string())
@@ -530,8 +536,17 @@ class GroupManager @Inject constructor(
                 val reason = if (group.connecting) null else stored?.disconnectReason
                 groupRepository.put(row(stored, group, connection, reason))
             }
-            groupRepository.markMissing(groups.map { it.chatId.string() })
+            groupRepository.markMissing((reported + later.map { it.chatId }).toList())
+            for (group in later) groupRepository.setConnection(group.chatId, group.connection, group.disconnectReason)
         }
+    }
+
+    // Asks toxcore on the writer, as leaveAgain does.
+    private fun hasNow(chatId: ChatId): Boolean = try {
+        tox.groupStateOf(chatId) != null
+    } catch (e: ToxException) {
+        Log.w(TAG, "Could not look up group ${chatId.fingerprint()}: ${e.code}")
+        false
     }
 
     // The user left the group, but the profile was written before toxcore had removed it, e.g. by a profile

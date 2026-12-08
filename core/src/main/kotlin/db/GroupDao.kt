@@ -34,6 +34,10 @@ abstract class GroupDao {
     @Query("SELECT * FROM group_chats WHERE chat_id = :chatId")
     abstract fun get(chatId: String): GroupChat?
 
+    /** The groups we are a member of, as far as Toxi knows. */
+    @Query("SELECT * FROM group_chats WHERE membership = :member")
+    abstract fun getMembers(member: GroupMembership = GroupMembership.Member): List<GroupChat>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     protected abstract fun insertIfAbsent(group: GroupChat)
 

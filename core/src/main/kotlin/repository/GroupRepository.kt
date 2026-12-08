@@ -24,6 +24,7 @@ class GroupRepository @Inject constructor(private val dao: GroupDao) {
     fun getAll(): Flow<List<GroupChat>> = dao.loadAll()
     fun get(chatId: String): Flow<GroupChat?> = dao.load(chatId)
     fun find(chatId: String): GroupChat? = dao.get(chatId)
+    fun findMembers(): List<GroupChat> = dao.getMembers()
     fun put(group: GroupChat) = dao.put(group)
     fun delete(chatId: String) = dao.delete(chatId)
 

@@ -2197,6 +2197,7 @@ einer hing über 14 Minuten in `testDebugUnitTest` und wurde abgebrochen (keine 
 Gruppe, die in diesen Millisekunden angelegt wird, steht nicht in der Liste und würde als „nicht im Profil“
 markiert. In der App liegen zwischen Start und Anlegen Sekunden; die Tests warten auf die Meldung. Eine saubere
 Lösung müsste toxcore beim Abgleich erneut fragen, und der läuft im Schreib-Thread der Datenbank.
+(Inzwischen behoben, siehe „Nachtrag zu §24: Gruppen, die beim Start angelegt werden“ unten.)
 
 | Prüfung | Ergebnis |
 |---|---|
@@ -2563,3 +2564,20 @@ C3 ist auf `main` zusammengeführt (Konflikt nur im BUILD_LOG), zusammen mit der
 
 Nicht geprüft bleibt, was §29 aufzählt: Gerät, TalkBack selbst, die Migration 9 → 10 auf SQLCipher am Gerät,
 Benachrichtigungen am Gerät.
+
+### Nachtrag zu §24: Gruppen, die beim Start angelegt werden
+
+Die im Nachtrag zu §25 und §27 genannte Grenze aus D1 (§24) ist behoben. Tox liest seine Gruppenliste beim Start und übergibt sie aus einer
+Koroutine vor der ersten Iteration; eine Gruppe, die dazwischen angelegt oder betreten wurde, fehlte in der Liste und
+wurde beim Abgleich auf „nicht verbunden“ und „nicht im Profil“ gesetzt, obwohl toxcore sie hatte.
+
+- **Geändert:** Der Abgleich (`GroupManager.onGroupList`) sucht vorher die gespeicherten Gruppen, in denen man
+  Mitglied ist und die nicht in der Liste stehen, und fragt toxcore nach jeder (`groupStateOf`, im Schreib-Thread wie
+  schon das erneute Verlassen). Hat toxcore sie, behalten sie Mitgliedschaft und Verbindungsstand; der Stand ist
+  neuer als die Liste. Ereignisse der Instanz kommen erst nach dem Abgleich, nur eigene Aktionen können ihm
+  zuvorkommen. Eine gespeicherte Gruppe, die toxcore nicht hat, wird weiter als „nicht im Profil“ markiert.
+- **Neu:** `GroupDao.getMembers()` / `GroupRepository.findMembers()` (Abfrage, kein Schemawechsel).
+- **Test:** `GroupManagerTest` „a group made after toxcore's list was read keeps its state when the list arrives“:
+  eine angelegte, verbundene Gruppe und danach eine leere (alte) Liste; die Gruppe bleibt Mitglied und verbunden,
+  eine gespeicherte Gruppe ohne toxcore-Gegenstück wird „nicht im Profil“. Die Gruppen-Tests mit echtem toxcore
+  warten weiter auf die Meldung, damit jeder vom gleichen Stand ausgeht.

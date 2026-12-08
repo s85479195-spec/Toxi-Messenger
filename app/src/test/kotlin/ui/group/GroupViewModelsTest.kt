@@ -67,8 +67,8 @@ class GroupViewModelsTest {
         val listener = ToxEventListener()
         graph.groupManager.attach(listener)
         // Tox reports its groups at the start from a coroutine, and the GroupManager then sets every stored group
-        // not connected (or missing); a group made before that would be caught by it. The app starts Tox long before
-        // anyone can make a group; the tests wait for the report.
+        // not connected (or missing). A group made in between keeps its state (GroupManagerTest checks that); the
+        // tests still wait for the report, so that each starts from the same settled state.
         val reconcile = listener.groupListHandler
         val listed = AtomicBoolean(false)
         listener.groupListHandler = {

@@ -202,6 +202,22 @@ class GroupManagerTest {
     }
 
     @Test
+    fun `a group made after toxcore's list was read keeps its state when the list arrives`() {
+        // Tox reads the list at the start and hands it over from a coroutine; the group is made in between.
+        val made = create()
+        settle()
+        assertEquals(GroupMembership.Member to GroupConnection.Connected, stored(made.chatId)!!.state())
+        val gone = groupState(7)
+        groups.put(gone.toRow())
+
+        listener.groupListHandler(emptyList())
+        settle()
+
+        assertEquals(GroupMembership.Member to GroupConnection.Connected, stored(made.chatId)!!.state())
+        assertEquals(GroupMembership.Missing to GroupConnection.Disconnected, stored(gone.chatId)!!.state())
+    }
+
+    @Test
     fun `a group the user left is left again when the profile still has it`() {
         val left = groupState(0)
         groups.put(left.toRow(GroupMembership.Left, GroupConnection.Disconnected))
