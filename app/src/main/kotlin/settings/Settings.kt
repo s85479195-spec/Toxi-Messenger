@@ -159,6 +159,14 @@ class Settings @Inject constructor(private val ctx: Context) {
         get() = preferences.getBoolean("anonymise_file_names", false)
         set(anonymise) = preferences.edit { putBoolean("anonymise_file_names", anonymise) }
 
+    /**
+     * The home screen said that a profile only this device can open comes back only from an export, and the
+     * user exported the profile or put the note away. It is not said again.
+     */
+    var profileExportReminded: Boolean
+        get() = preferences.getBoolean("profile_export_reminded", false)
+        set(reminded) = preferences.edit { putBoolean("profile_export_reminded", reminded) }
+
     /** Tell the contact when text is being written in their chat. On, as it has always been. */
     var sendTypingNotifications: Boolean
         get() = preferences.getBoolean("send_typing_notifications", true)

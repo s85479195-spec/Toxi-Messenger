@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -45,6 +46,7 @@ import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -384,6 +386,7 @@ class ComponentsTest {
     @Test
     fun `a banner is announced and its action fires once`() {
         var retried = 0
+        var dismissed = 0
         show {
             Banner(
                 "Not connected",
@@ -393,6 +396,7 @@ class ComponentsTest {
                 "Retry" to { retried++ },
             )
             Banner("Connected through a proxy", Modifier.testTag("plain"))
+            Banner("Export your profile", action = "Export" to {}, dismiss = "Put away" to { dismissed++ })
         }
         val live = rule.onNodeWithTag("banner").fetchSemanticsNode().config.getOrNull(SemanticsProperties.LiveRegion)
         assertEquals(LiveRegionMode.Polite, live)
@@ -400,6 +404,11 @@ class ComponentsTest {
         rule.onNodeWithText("Retry").assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(1, retried)
         rule.onNodeWithText("Connected through a proxy").assertExists()
+        // Only the banner that can be put away has the button, a full touch target named for screen readers.
+        rule.onAllNodesWithContentDescription("Put away").assertCountEquals(1)
+        rule.onNodeWithContentDescription("Put away").assertHasClickAction().assertHeightIsAtLeast(48.dp)
+            .assertWidthIsAtLeast(48.dp).performClick()
+        assertEquals(1, dismissed)
     }
 
     @Test

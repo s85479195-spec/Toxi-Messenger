@@ -45,6 +45,7 @@ import im.toxi.domain.feature.GroupManager
 import im.toxi.domain.feature.GroupResult
 import im.toxi.domain.feature.UserManager
 import im.toxi.domain.tox.DeviceKeyProblem
+import im.toxi.domain.tox.ProfileProtection
 import im.toxi.domain.tox.ProxyType
 import im.toxi.domain.tox.SaveOptions
 import im.toxi.domain.tox.Tox
@@ -121,6 +122,22 @@ class ContactListViewModel @Inject constructor(
     }.asLiveData()
 
     fun isToxRunning() = tox.started
+
+    private val exportReminded = MutableStateFlow(settings.profileExportReminded)
+
+    /**
+     * Whether the home screen recommends exporting the profile: only this device can open it (no password,
+     * protected by the keystore), so after a change of device or a reset keystore only an export brings the
+     * identity back. Until the user exports it or puts the note away.
+     */
+    val exportReminder: LiveData<Boolean> = combine(tox.protection, exportReminded) { protection, reminded ->
+        protection == ProfileProtection.Device && !reminded
+    }.asLiveData()
+
+    fun dismissExportReminder() {
+        settings.profileExportReminded = true
+        exportReminded.value = true
+    }
 
     // Bumped when the home screen is shown again: a profile may have been chosen or the app installed.
     private val vpnRecheck = MutableStateFlow(0)
@@ -267,9 +284,13 @@ class ContactListViewModel @Inject constructor(
             written.fill(0)
         }
         return when (status) {
-            ToxSaveStatus.Ok -> context.getString(
-                if (password != null) R.string.profile_exported_password else R.string.profile_exported_unencrypted,
-            )
+            ToxSaveStatus.Ok -> {
+                // A copy that opens elsewhere exists now: the recommendation to make one is done.
+                dismissExportReminder()
+                context.getString(
+                    if (password != null) R.string.profile_exported_password else R.string.profile_exported_unencrypted,
+                )
+            }
             else -> context.getString(R.string.tox_save_export_failure, status.name)
         }
     }

@@ -6,6 +6,9 @@
     <string name="settings_password_not_removed">Das Passwort wurde nicht entfernt: Der Schutz mit dem Schlüsselspeicher dieses Geräts konnte nicht eingerichtet werden. Dein Profil behält sein Passwort.</string>
     <string name="settings_password_not_changed">Das Passwort wurde nicht geändert: Das Profil konnte nicht geschrieben werden. Es ist gespeichert wie zuvor.</string>
 
+    <string name="home_export_reminder">Dein Tox-Profil hat kein Passwort und lässt sich nur auf diesem Gerät öffnen. Exportiere es einmal und bewahre die Datei sicher auf: Nach einem Gerätewechsel oder einem zurückgesetzten Schlüsselspeicher bringt nur der Export deine Identität zurück.</string>
+    <string name="home_export_reminder_export">Exportieren …</string>
+    <string name="home_export_reminder_dismiss">Export-Hinweis ausblenden</string>
     <string name="profile_export_title">Profil exportieren</string>
     <string name="profile_export_text">Die Datei enthält deine Tox-Identität mit ihrem geheimen Schlüssel, deinen Namen und deine Kontaktliste. Wähle ein Passwort für sie: Toxi und andere Tox-Programme wie qTox öffnen die Datei mit diesem Passwort. Ohne das Passwort lässt sich die Datei nicht öffnen, und niemand kann es wiederherstellen.</string>
     <string name="profile_export_password">Passwort für die Datei</string>

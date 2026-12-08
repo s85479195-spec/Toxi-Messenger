@@ -84,7 +84,8 @@ enum class BannerTone { Info, Warning, Error }
  * connected" while Tox has no connection, with an optional [action]
  * ("Retry"). It stays as long as the state lasts; for things that happen
  * once, use a snackbar. Screen readers announce it when it appears.
- * [icon] is a decoration in front of the text.
+ * [icon] is a decoration in front of the text. [dismiss] (what the close button does, for screen readers,
+ * and what happens) puts away a note the user may decline, such as a recommendation.
  */
 @Composable
 fun Banner(
@@ -93,6 +94,7 @@ fun Banner(
     tone: BannerTone = BannerTone.Info,
     icon: Painter? = null,
     action: Pair<String, () -> Unit>? = null,
+    dismiss: Pair<String, () -> Unit>? = null,
 ) {
     val edge = when (tone) {
         BannerTone.Info -> MaterialTheme.toxiColors.second
@@ -117,6 +119,9 @@ fun Banner(
                     Text(text, style = MaterialTheme.typography.bodyMedium, modifier = message)
                     QuietButton(action.first, action.second, Modifier.padding(end = Spacing.xs))
                 }
+            }
+            if (dismiss != null) {
+                PlainIconButton(ToxiIcons.Close, dismiss.first, dismiss.second, Modifier.padding(end = Spacing.xs))
             }
         }
     }

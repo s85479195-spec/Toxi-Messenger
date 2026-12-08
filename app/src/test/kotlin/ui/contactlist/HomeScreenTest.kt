@@ -15,6 +15,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -36,6 +37,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.app.ui.design.Presence
 import im.toxi.app.ui.group.GroupInviteRow
@@ -346,6 +348,41 @@ class HomeScreenTest {
 
         state = state.copy(vpnPause = null)
         rule.onAllNodesWithText("Paused: no VPN active").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a profile only this device opens comes with a note to export it, which can be put away`() {
+        val calls = mutableListOf<String>()
+        val actions = HomeActions(onExport = { calls += "export" }, onDismissExportReminder = { calls += "dismiss" })
+        var state by mutableStateOf(populated)
+        rule.setContent { ToxiTheme { HomeScreen(state, actions) } }
+        rule.onAllNodesWithText("only this device can open it", substring = true).assertCountEquals(0)
+
+        state = state.copy(exportReminder = true)
+        rule.onNodeWithText(
+            "Your Tox profile has no password, and only this device can open it. Export it once and keep the file " +
+                "in a safe place: after a change of device or a reset of the keystore, only the export brings your " +
+                "identity back.",
+        ).assertIsDisplayed()
+        rule.onNodeWithText("Export…").assertHasClickAction().performClick()
+        rule.onNodeWithContentDescription("Put away the export note").assertHasClickAction()
+            .assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf("export", "dismiss"), calls)
+        // The chats stay under it.
+        rule.onNodeWithText("Grace Hopper").assertIsDisplayed()
+        saveScreenshot(rule.activity.window.decorView, "home-export-reminder")
+
+        state = state.copy(exportReminder = false)
+        rule.onAllNodesWithText("only this device can open it", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp-xxhdpi")
+    fun `the export note in German`() {
+        show(populated.copy(exportReminder = true))
+        rule.onNodeWithText("lässt sich nur auf diesem Gerät öffnen", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Exportieren …").assertHasClickAction()
+        rule.onNodeWithContentDescription("Export-Hinweis ausblenden").assertHasClickAction()
     }
 
     @Test

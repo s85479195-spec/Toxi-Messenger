@@ -94,6 +94,8 @@ data class HomeState(
     val share: String? = null,
     /** Set while "Tox only through a VPN" keeps Tox off the network. */
     val vpnPause: VpnPause? = null,
+    /** Only this device can open the profile, and the user has not exported it or put this note away. */
+    val exportReminder: Boolean = false,
 )
 
 /** [canConnect]: OpenVPN for Android is installed and a profile is chosen, so Toxi can ask it to connect. */

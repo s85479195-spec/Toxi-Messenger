@@ -8,6 +8,11 @@
     <string name="settings_password_not_removed">The password was not removed: the protection with this device\'s keystore could not be set up. Your profile keeps its password.</string>
     <string name="settings_password_not_changed">The password was not changed: the profile could not be written. It is stored as before.</string>
 
+    <!-- A note on the home screen while only this device can open the profile, until it is exported or put away. -->
+    <string name="home_export_reminder">Your Tox profile has no password, and only this device can open it. Export it once and keep the file in a safe place: after a change of device or a reset of the keystore, only the export brings your identity back.</string>
+    <string name="home_export_reminder_export">Export…</string>
+    <string name="home_export_reminder_dismiss">Put away the export note</string>
+
     <!-- The export of the profile (menu, Export Tox save). -->
     <string name="profile_export_title">Export profile</string>
     <string name="profile_export_text">The file contains your Tox identity with its secret key, your name and your contact list. Choose a password for it: Toxi and other Tox clients, such as qTox, open the file with this password. Without it the file cannot be opened, and nobody can recover the password.</string>
