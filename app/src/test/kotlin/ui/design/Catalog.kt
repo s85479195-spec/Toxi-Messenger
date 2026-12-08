@@ -196,14 +196,14 @@ private fun ChatPage() {
             outgoing = true,
             meta = "09:42",
             position = BubblePosition.First,
-            delivery = Delivery.Received,
+            delivery = Delivery.Delivered,
         )
         MessageBubble(
             "Sending the APK now",
             outgoing = true,
-            meta = "09:42",
+            meta = "",
             position = BubblePosition.Last,
-            delivery = Delivery.Pending,
+            delivery = Delivery.Sent,
         )
         TypingIndicator()
     }

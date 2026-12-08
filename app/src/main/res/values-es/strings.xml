@@ -22,7 +22,6 @@
     <string name="navigation_drawer_open">Abrir el cajón de navegación</string>
     <string name="reject">Rechazar</string>
     <string name="send">Enviar</string>
-    <string name="sending">Enviando…</string>
     <string name="settings">Configuración</string>
     <string name="status_message">Mensaje de estado</string>
     <string name="status_message_default">Esto es un estado de Toxi</string>

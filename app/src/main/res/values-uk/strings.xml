@@ -58,7 +58,6 @@
     <string name="tox_id_error_length">Ідентифікатор Tox має містити 76 символів (%1$d/76)</string>
     <string name="tox_id">Ідентифікатор Tox</string>
     <string name="settings">Налаштування</string>
-    <string name="sending">Надсилання…</string>
     <string name="send">Надіслати</string>
     <string name="reject">Відкинути</string>
     <string name="navigation_drawer_open">Відкрити панель навіґації</string>

@@ -85,6 +85,7 @@ import im.toxi.app.truncated
 import im.toxi.app.ui.design.Avatar
 import im.toxi.app.ui.design.Banner
 import im.toxi.app.ui.design.DateSeparator
+import im.toxi.app.ui.design.Delivery
 import im.toxi.app.ui.design.EmptyState
 import im.toxi.app.ui.design.ListRow
 import im.toxi.app.ui.design.Mascot
@@ -95,6 +96,8 @@ import im.toxi.app.ui.design.ToxiBottomSheet
 import im.toxi.app.ui.design.ToxiDialog
 import im.toxi.app.ui.design.ToxiIcons
 import im.toxi.app.ui.design.TypingIndicator
+import im.toxi.app.ui.design.deliveryLabel
+import im.toxi.app.ui.design.icon
 import im.toxi.app.ui.design.presenceLabel
 import im.toxi.app.ui.design.rememberHaptics
 import im.toxi.app.ui.theme.LocalReduceMotion
@@ -178,6 +181,7 @@ class ChatActions(
 private sealed interface Overlay {
     data object ConfirmCall : Overlay
     data object ConfirmClear : Overlay
+    data object DeliveryLegend : Overlay
     data class Menu(val key: Long) : Overlay
     data class ConfirmDelete(val key: Long) : Overlay
 }
@@ -217,6 +221,7 @@ fun ChatScreen(
                 },
                 onExportHistory = actions.onExportHistory,
                 onClearHistory = { overlay = Overlay.ConfirmClear },
+                onDeliveryLegend = { overlay = Overlay.DeliveryLegend },
             )
         },
         containerColor = MaterialTheme.colorScheme.background,
@@ -286,6 +291,8 @@ fun ChatScreen(
             onDismiss = { overlay = null },
         ) { Text(state.name) }
 
+        Overlay.DeliveryLegend -> DeliveryLegend(state.name) { overlay = null }
+
         Overlay.ConfirmClear -> ToxiDialog(
             title = stringResource(R.string.clear_history),
             confirmText = stringResource(R.string.clear_history),
@@ -305,6 +312,7 @@ fun ChatScreen(
             } else {
                 MessageMenu(
                     item = item,
+                    contactName = state.name,
                     onDismiss = { overlay = null },
                     onCopy = {
                         overlay = null
@@ -364,6 +372,7 @@ private fun ChatTopBar(
     onCall: () -> Unit,
     onExportHistory: () -> Unit,
     onClearHistory: () -> Unit,
+    onDeliveryLegend: () -> Unit,
 ) {
     val status = if (state.typing) stringResource(R.string.contact_typing) else presenceLabel(state.presence)
     val openProfile = stringResource(R.string.chat_open_profile)
@@ -433,6 +442,13 @@ private fun ChatTopBar(
                     onDismissRequest = { open = false },
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.delivery_legend_title)) },
+                        onClick = {
+                            open = false
+                            onDeliveryLegend()
+                        },
+                    )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.export_history)) },
                         onClick = {
@@ -592,7 +608,7 @@ private fun MessageList(
                 when (val item = items[items.lastIndex - index]) {
                     is DayItem -> DateSeparator(dayLabel(item.time, today))
 
-                    is TextItem -> TextMessage(item, { onMenu(item.key) }, actions.onOpenLink)
+                    is TextItem -> TextMessage(item, state.name, { onMenu(item.key) }, actions.onOpenLink)
 
                     is TransferItem ->
                         TransferMessage(item, state.name, actions.transfers, aspectRatios, { onMenu(item.key) })
@@ -624,11 +640,15 @@ private fun LazyListState.isAtEnd(): Boolean = firstVisibleItemIndex == 0 && fir
 
 private const val END_SLOP_PX = 48
 
-/** What can be done with a message, as a sheet: copy and delete a text, delete and save a file. */
+/**
+ * What can be done with a message, as a sheet: copy and delete a text, delete and save a file. Above that,
+ * for an own text message, what is known about its delivery and what that means.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MessageMenu(
     item: ChatItem,
+    contactName: String,
     onDismiss: () -> Unit,
     onCopy: (String) -> Unit,
     onDelete: () -> Unit,
@@ -639,6 +659,16 @@ private fun MessageMenu(
         else -> stringResource(R.string.message)
     }
     ToxiBottomSheet(onDismiss = onDismiss, title = title) {
+        val delivery = (item as? TextItem)?.delivery
+        if (item is TextItem && delivery != null) {
+            val time = timeOrEmpty(item)
+            DeliveryRow(
+                delivery,
+                contactName,
+                label = listOf(time, deliveryLabel(delivery)).filter { it.isNotEmpty() }.joinToString(" · "),
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
         if (item is TextItem) {
             ListRow(
                 stringResource(R.string.action_copy),
@@ -656,6 +686,41 @@ private fun MessageMenu(
                 stringResource(R.string.save_as),
                 leading = { Icon(ToxiIcons.Download, contentDescription = null) },
                 onClick = { onSave(item.transferId, item.fileName) },
+            )
+        }
+    }
+}
+
+/** A state with its icon, [label] (the state, or the time and the state) and what it means. */
+@Composable
+private fun DeliveryRow(delivery: Delivery, contactName: String, label: String = deliveryLabel(delivery)) {
+    ListRow(
+        label,
+        supporting = when (delivery) {
+            Delivery.Waiting -> stringResource(R.string.delivery_waiting_explained, contactName)
+            Delivery.Sent -> stringResource(R.string.delivery_sent_explained, contactName)
+            Delivery.Delivered -> stringResource(R.string.delivery_delivered_explained, contactName)
+            Delivery.Request -> stringResource(R.string.delivery_request_explained)
+        },
+        leading = { Icon(delivery.icon, contentDescription = null) },
+        modifier = Modifier.semantics(mergeDescendants = true) {},
+    )
+}
+
+/** What the states of own messages mean, all of them; and that Tox has no "read". */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DeliveryLegend(contactName: String, onDismiss: () -> Unit) {
+    ToxiBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.delivery_legend_title)) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            for (delivery in listOf(Delivery.Waiting, Delivery.Sent, Delivery.Delivered, Delivery.Request)) {
+                DeliveryRow(delivery, contactName)
+            }
+            Text(
+                stringResource(R.string.delivery_no_read),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.m),
             )
         }
     }

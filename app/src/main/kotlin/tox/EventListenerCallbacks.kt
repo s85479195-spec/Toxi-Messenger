@@ -108,8 +108,9 @@ class EventListenerCallbacks @Inject constructor(
             contactRepository.setStatusMessage(publicKey, message)
         }
 
+        // Tox calls it a read receipt, but it only says that the friend's client received the message.
         friendReadReceiptHandler = { publicKey, messageId ->
-            messageRepository.setReceipt(publicKey, messageId, Date().time)
+            chatManager.onReceipt(publicKey, messageId)
         }
 
         friendStatusHandler = { publicKey, status ->
@@ -117,17 +118,13 @@ class EventListenerCallbacks @Inject constructor(
         }
 
         friendConnectionStatusHandler = { publicKey, status ->
+            // First: what toxcore held unconfirmed for the friend is gone, before the chat sees the change.
+            // Then, if the friend is online, what waits is sent.
+            chatManager.onFriendConnection(publicKey, status)
             contactRepository.setConnectionStatus(publicKey, status)
             // This device's push address (wake-up via UnifiedPush), or the request to forget it.
             pushAddressSharer.onFriendConnection(publicKey, status)
-            if (status != ConnectionStatus.None) {
-                scope.launch {
-                    val pending = messageRepository.getPending(publicKey)
-                    if (pending.isNotEmpty()) {
-                        chatManager.resend(pending)
-                    }
-                }
-            } else {
+            if (status == ConnectionStatus.None) {
                 fileTransferManager.resetForContact(publicKey)
             }
         }

@@ -21,6 +21,12 @@ enum class MessageType {
     FileTransfer,
 }
 
+/**
+ * The correlation id of the user's text that went out with a contact request. toxcore numbers the messages
+ * it takes from 1 on, and Tox confirms no request, so such a message never has a receipt.
+ */
+const val CONTACT_REQUEST_CORRELATION = 0
+
 // The index serves the chat (its messages), and the chat list (the last message and the unread count per
 // contact). Since version 10.
 @Entity(tableName = "messages", indices = [Index("conversation")])

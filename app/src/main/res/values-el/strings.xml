@@ -79,7 +79,6 @@
     <string name="tox_id">Αναγνωριστικό Tox</string>
     <string name="status_message">Μήνυμα κατάστασης</string>
     <string name="settings">Ρυθμίσεις</string>
-    <string name="sending">Αποστέλλω …</string>
     <string name="send">Αποστολή</string>
     <string name="reject">Απόρριψη</string>
     <string name="navigation_drawer_open">Αρξη πλοήγησης</string>

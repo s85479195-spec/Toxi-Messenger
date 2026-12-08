@@ -21,7 +21,6 @@
     <string name="navigation_drawer_open">Hap sirtarin e navigimit</string>
     <string name="reject">Refuzo</string>
     <string name="send">Dërgo</string>
-    <string name="sending">Po dërgohet…</string>
     <string name="settings">Cilësimet</string>
     <string name="status_message">Mesazh statusi</string>
     <string name="status_message_default">Ju sjell drejtpërdrejt, nga Toxi</string>

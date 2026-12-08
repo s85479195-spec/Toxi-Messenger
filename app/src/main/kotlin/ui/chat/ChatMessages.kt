@@ -36,12 +36,15 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
@@ -57,6 +60,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import im.toxi.app.R
 import im.toxi.app.ui.design.BubblePosition
+import im.toxi.app.ui.design.Delivery
+import im.toxi.app.ui.design.MessageMeta
 import im.toxi.app.ui.design.PrimaryButton
 import im.toxi.app.ui.design.QuietButton
 import im.toxi.app.ui.design.ToxiIcons
@@ -105,16 +110,34 @@ internal fun linkified(text: String, onOpen: (String) -> Unit): AnnotatedString 
 private fun timeOf(timestamp: Long): String =
     remember(timestamp) { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(timestamp)) }
 
+/** The time of a message, empty while it has none (an own message that is not confirmed). */
+@Composable
+internal fun timeOrEmpty(item: TextItem): String = if (item.timestamp == 0L) "" else timeOf(item.timestamp)
+
+/** How a screen reader says the state of an own message; null for the contact's. */
+@Composable
+internal fun deliverySpoken(item: TextItem, contactName: String): String? = when (item.delivery) {
+    null -> null
+    Delivery.Waiting -> stringResource(R.string.delivery_waiting_spoken, contactName)
+    Delivery.Sent -> stringResource(R.string.delivery_sent_spoken, contactName)
+    Delivery.Delivered -> stringResource(R.string.delivery_delivered_spoken, timeOrEmpty(item))
+    Delivery.Request -> stringResource(R.string.delivery_request_spoken, timeOrEmpty(item))
+}
+
 /**
- * The line under a message: the time, and for an outgoing text message
- * what is known about it. Tox reports that the friend's client received a
- * message and nothing more, so the states are "Sending…" and "Delivered".
+ * The line under a message: the time, and for an own message what is
+ * known about it, in words with its icon. Tox reports that the friend's
+ * client received a message and nothing more: never "read".
  */
 @Composable
-internal fun metaOf(item: TextItem): String = when {
-    item.pending -> stringResource(R.string.sending)
-    item.outgoing -> "${timeOf(item.timestamp)} · ${stringResource(R.string.delivered)}"
-    else -> timeOf(item.timestamp)
+private fun TextMeta(item: TextItem, contactName: String, color: Color, modifier: Modifier = Modifier) {
+    val spoken = deliverySpoken(item, contactName)
+    MessageMeta(
+        timeOrEmpty(item),
+        item.delivery,
+        color,
+        if (spoken == null) modifier else modifier.clearAndSetSemantics { contentDescription = spoken },
+    )
 }
 
 /**
@@ -182,7 +205,13 @@ private fun Sided(outgoing: Boolean, joined: Boolean, modifier: Modifier = Modif
  * messages.
  */
 @Composable
-fun TextMessage(item: TextItem, onLongClick: () -> Unit, onOpenLink: (String) -> Unit, modifier: Modifier = Modifier) {
+fun TextMessage(
+    item: TextItem,
+    contactName: String,
+    onLongClick: () -> Unit,
+    onOpenLink: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val open by rememberUpdatedState(onOpenLink)
     val text = remember(item.text, item.action) {
         linkified(if (item.action) "* ${item.text}" else item.text) { open(it) }
@@ -205,13 +234,7 @@ fun TextMessage(item: TextItem, onLongClick: () -> Unit, onOpenLink: (String) ->
                     fontStyle = FontStyle.Italic,
                     color = if (item.outgoing) colors.accent else colors.second,
                 )
-                if (item.showMeta) {
-                    Text(
-                        metaOf(item),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                if (item.showMeta) TextMeta(item, contactName, MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             val colors = MaterialTheme.toxiColors
@@ -226,11 +249,7 @@ fun TextMessage(item: TextItem, onLongClick: () -> Unit, onOpenLink: (String) ->
                 Column(Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s)) {
                     Text(text, style = MaterialTheme.typography.bodyLarge)
                     if (item.showMeta) {
-                        Text(
-                            metaOf(item),
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.align(Alignment.End).padding(top = Spacing.xxs),
-                        )
+                        TextMeta(item, contactName, content, Modifier.align(Alignment.End).padding(top = Spacing.xxs))
                     }
                 }
             }

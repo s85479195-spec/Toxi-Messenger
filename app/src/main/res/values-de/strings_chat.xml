@@ -11,4 +11,18 @@
     <string name="chat_transfer_missing">Die Angaben zu dieser Übertragung sind nicht mehr vorhanden</string>
     <string name="chat_transfer_open">Öffnen</string>
     <string name="chat_jump_to_newest">Zur neuesten Nachricht springen</string>
+
+    <string name="delivery_waiting">Wartet</string>
+    <string name="delivery_sent">Gesendet</string>
+    <string name="delivery_request">Mit der Kontaktanfrage gesendet</string>
+    <string name="delivery_waiting_spoken">Wartet, geht raus, sobald %1$s online ist</string>
+    <string name="delivery_sent_spoken">Gesendet, von %1$s noch nicht bestätigt</string>
+    <string name="delivery_delivered_spoken">Zugestellt um %1$s</string>
+    <string name="delivery_request_spoken">Mit der Kontaktanfrage gesendet um %1$s</string>
+    <string name="delivery_waiting_explained">Toxi behält die Nachricht auf diesem Gerät und sendet sie, sobald %1$s online ist.</string>
+    <string name="delivery_sent_explained">Toxi hat die Nachricht an Tox übergeben, während %1$s online war. Die App von %1$s hat sie noch nicht bestätigt. Bricht die Verbindung vorher ab, sendet Toxi sie erneut; sie kann dann doppelt ankommen.</string>
+    <string name="delivery_delivered_explained">Die App von %1$s hat bestätigt, dass sie die Nachricht erhalten hat.</string>
+    <string name="delivery_request_explained">Sie ging mit deiner Kontaktanfrage raus. Tox bestätigt Anfragen nicht.</string>
+    <string name="delivery_no_read">Tox meldet nicht, ob eine Nachricht gelesen wurde. Diese Angaben sind das, was dieses Gerät weiß.</string>
+    <string name="delivery_legend_title">Nachrichtenstatus</string>
 </resources>

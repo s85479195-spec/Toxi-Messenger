@@ -122,7 +122,6 @@
     <string name="create">Vytvořit</string>
     <string name="reject">Odmítnout</string>
     <string name="messages_incoming">Příchozí zprávy</string>
-    <string name="sending">Odesílám…</string>
     <string name="settings">Nastavení</string>
     <string name="send">Odeslat</string>
     <string name="delete_message_confirm">Opravdu chceš smazat zprávu \"%1$s\"\?</string>

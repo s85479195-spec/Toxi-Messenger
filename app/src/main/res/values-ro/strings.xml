@@ -22,7 +22,6 @@
     <string name="navigation_drawer_open">Deschide panoul de navigare</string>
     <string name="reject">Refuză</string>
     <string name="send">Trimite</string>
-    <string name="sending">Se trimite…</string>
     <string name="settings">Setări</string>
     <string name="status_message">Mesaj stare</string>
     <string name="status_message_default">Utilizez clientul Android Toxi</string>

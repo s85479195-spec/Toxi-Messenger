@@ -21,7 +21,6 @@
     <string name="navigation_drawer_open">Отваряне на менюто</string>
     <string name="reject">Отхвърляне</string>
     <string name="send">Изпращане</string>
-    <string name="sending">Изпращане…</string>
     <string name="settings">Настройки</string>
     <string name="tox_id">Tox ID</string>
     <string name="tox_id_error_length">Tox ID трябва да съдържа точно 76 знака (%1$d/76)</string>

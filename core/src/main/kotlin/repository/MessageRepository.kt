@@ -18,14 +18,17 @@ class MessageRepository @Inject internal constructor(
     private val messageDao: MessageDao,
     private val contactRepository: ContactRepository,
 ) {
-    fun add(message: Message) {
-        messageDao.save(message)
+    /** Stores [message] and returns its id. */
+    fun add(message: Message): Long {
+        val id = messageDao.save(message)
         contactRepository.setLastMessage(message.publicKey, Date().time)
+        return id
     }
 
     fun get(conversation: String): Flow<List<Message>> = messageDao.load(conversation)
 
-    fun getPending(conversation: String): List<Message> = messageDao.loadPending(conversation)
+    /** The user's own text messages that the friend's client has not confirmed, oldest first. */
+    fun getUndelivered(conversation: String): List<Message> = messageDao.loadUndelivered(conversation)
 
     fun setCorrelationId(id: Long, correlationId: Int) = messageDao.setCorrelationId(id, correlationId)
 
@@ -33,8 +36,8 @@ class MessageRepository @Inject internal constructor(
 
     fun deleteMessage(id: Long) = messageDao.deleteMessage(id)
 
-    fun setReceipt(conversation: String, correlationId: Int, timestamp: Long) =
-        messageDao.setReceipt(conversation, correlationId, timestamp)
+    /** The friend's client confirmed the message with this id at [timestamp]. */
+    fun setDelivered(id: Long, timestamp: Long) = messageDao.setDelivered(id, timestamp)
 
     /** The newest message of each conversation. */
     fun getLatest(): Flow<List<Message>> = messageDao.loadLatest()

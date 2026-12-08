@@ -79,7 +79,6 @@
     <string name="friend_request_from">%1$s chce Cię dodać do znajomych</string>
     <string name="clear_history_cleared">Wyczyszczono historię</string>
     <string name="clear_history">Wyczyść historię</string>
-    <string name="sending">Wysyłanie…</string>
     <string name="settings">Ustawienia</string>
     <string name="status_message_default">Rozmawiamy na żywo dzięki Toxi</string>
     <string name="status_message">Opis statusu</string>

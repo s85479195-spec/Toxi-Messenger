@@ -69,7 +69,6 @@
     <string name="send">Пошаљи</string>
     <string name="settings">Подешавања</string>
     <string name="status_message_default">Обезбеђује уживо Toxi</string>
-    <string name="sending">Слање…</string>
     <string name="status_message">Статусна порука</string>
     <string name="tox_id">Tox ID</string>
     <string name="tox_id_error_length">Tox ID мора имати 76 знакова (%1$d/76)</string>

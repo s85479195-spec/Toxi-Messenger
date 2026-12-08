@@ -124,7 +124,6 @@
     <string name="status_message_default">انا متصل الان بواسطة Toxi</string>
     <string name="status_message">رسالة الحالة</string>
     <string name="settings">الإعدادات</string>
-    <string name="sending">يرسل…</string>
     <string name="send">أرسل</string>
     <string name="reject">رفض</string>
     <string name="no_contacts_call_to_action">لماذا تنتظر ؟ أضف بعض الاصدقاء !</string>

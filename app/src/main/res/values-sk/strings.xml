@@ -117,7 +117,6 @@
     <string name="status_message_default">Prinášam Vám to naživo, cez Toxi</string>
     <string name="status_message">Statusová správa</string>
     <string name="settings">Nastavenia</string>
-    <string name="sending">Odosielam…</string>
     <string name="send">Poslať</string>
     <string name="reject">Odmietnuť</string>
     <string name="no_contacts_call_to_action">Na čo čakáš\? Pridaj si kontakt aby si mohol začať!</string>

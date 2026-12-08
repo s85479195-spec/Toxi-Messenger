@@ -70,7 +70,6 @@
     <string name="tox_id">Tox-ID</string>
     <string name="status_message">Statusmelding</string>
     <string name="settings">Innstillinger</string>
-    <string name="sending">Sender …</string>
     <string name="send">Send</string>
     <string name="reject">Avslå</string>
     <string name="navigation_drawer_open">Åpne navigasjonssnuff</string>

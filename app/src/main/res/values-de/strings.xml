@@ -25,7 +25,6 @@
     <string name="navigation_drawer_open">Navigationsschublade öffnen</string>
     <string name="reject">Ablehnen</string>
     <string name="send">Senden</string>
-    <string name="sending">Wird gesendet …</string>
     <string name="delivered">Zugestellt</string>
     <string name="settings">Einstellungen</string>
     <string name="status_message">Statusmeldung</string>

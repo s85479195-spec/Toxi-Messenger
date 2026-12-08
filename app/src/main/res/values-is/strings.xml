@@ -27,7 +27,6 @@
     <string name="send">Senda</string>
     <string name="reject">Hafna</string>
     <string name="status_message_default">Fært þér í beinni af Toxi</string>
-    <string name="sending">Sendir…</string>
     <string name="settings">Stillingar</string>
     <string name="status_message">Stöðuskilaboð</string>
     <string name="tox_save_exported">Tox reikningur útfluttur</string>

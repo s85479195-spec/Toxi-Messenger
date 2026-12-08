@@ -21,11 +21,21 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private const val TAG = "ChatManager"
+
+/** The correlation id of a message toxcore has not taken (yet). */
+private const val NOT_HANDED_OVER = Int.MIN_VALUE
 
 @Singleton
 class ChatManager @Inject constructor(
@@ -56,51 +66,101 @@ class ChatManager @Inject constructor(
     /** Everything in the chat with [publicKey] until now counts as seen. */
     fun markRead(publicKey: PublicKey) = scope.launch { contactRepository.markRead(publicKey.string()) }
 
-    fun sendMessage(publicKey: PublicKey, message: String, type: MessageType = MessageType.Normal) = scope.launch {
-        val contact = contactRepository.get(publicKey.string()).first()
-        if (contact == null) {
-            // Deleted between writing and sending: Tox has no friend to send this to.
-            Log.e(TAG, "Not sending a message to ${publicKey.fingerprint()}, who is not a contact")
-            return@launch
+    /**
+     * Stores [message] and hands it to toxcore if the contact is online; otherwise it waits and is sent when the
+     * contact comes online ([onFriendConnection]). Messages are stored and handed over in the order of the calls.
+     */
+    fun sendMessage(publicKey: PublicKey, message: String, type: MessageType = MessageType.Normal) =
+        // Started at once, so that the calls queue up for the mutex (which is fair) in the order they were made.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            sending.withLock {
+                val contact = contactRepository.get(publicKey.string()).first()
+                if (contact == null) {
+                    // Deleted between writing and sending: Tox has no friend to send this to.
+                    Log.e(TAG, "Not sending a message to ${publicKey.fingerprint()}, who is not a contact")
+                    return@withLock
+                }
+                // Stored as waiting first: the row is there before any receipt for it can arrive.
+                val row = Message(publicKey.string(), message, Sender.Sent, type, NOT_HANDED_OVER)
+                row.id = messageRepository.add(row)
+                if (contact.connectionStatus != ConnectionStatus.None) handOver(row)
+            }
         }
 
-        if (contact.connectionStatus == ConnectionStatus.None) {
-            queueMessage(publicKey, message, type)
-            return@launch
-        }
+    // What toxcore took and has not confirmed yet: per contact, toxcore's message id of the (last part of the)
+    // message and the id of its row. toxcore forgets these when the friend goes offline and when the instance
+    // ends, and numbers messages anew in every instance; so does this map, see onFriendConnection.
+    private val handedOver = HashMap<String, HashMap<Int, Long>>()
 
-        val msgs = message.splitUtf8(MAX_MESSAGE_LENGTH)
-        while (msgs.size > 1) {
-            tox.sendMessage(publicKey, msgs.removeAt(0), type)
-        }
+    // Guards handedOver: a message is handed over and noted, a receipt looked up, or a connection change
+    // applied, one at a time. The Tox event callbacks take it on toxcore's thread, outside toxcore itself.
+    private val lock = Any()
+    private val sending = Mutex()
+    private val awaiting = MutableStateFlow<Map<String, Set<Long>>>(emptyMap())
 
-        messageRepository.add(
-            Message(
-                publicKey.string(),
-                message,
-                Sender.Sent,
-                type,
-                tox.sendMessage(publicKey, msgs.first(), type),
-            ),
-        )
+    /**
+     * The ids of the messages to [publicKey] that toxcore took while the contact is online and the contact's
+     * client has not confirmed yet ("sent"). Own messages that are neither in here nor confirmed are waiting:
+     * they go out when the contact is online again.
+     */
+    fun awaitingReceipt(publicKey: PublicKey): Flow<Set<Long>> =
+        awaiting.map { it[publicKey.string()].orEmpty() }.distinctUntilChanged()
+
+    /**
+     * Gives [message] to toxcore, in parts if it is too long, and notes it as sent. If toxcore does not take it
+     * (the friend went offline a moment ago, its queue is full), it stays waiting. Returns whether it was taken.
+     */
+    private fun handOver(message: Message): Boolean = synchronized(lock) {
+        val publicKey = PublicKey(message.publicKey)
+        val parts = message.message.splitUtf8(MAX_MESSAGE_LENGTH)
+        val messageId = try {
+            var last = 0
+            // A part that went out before a later one failed goes out again with the whole message.
+            for (part in parts) last = tox.sendMessage(publicKey, part, message.type)
+            last
+        } catch (e: Exception) {
+            // Names no key and no text.
+            Log.w(TAG, "toxcore did not take a message, it waits: ${e.javaClass.simpleName}")
+            return false
+        }
+        messageRepository.setCorrelationId(message.id, messageId)
+        handedOver.getOrPut(message.publicKey) { HashMap() }[messageId] = message.id
+        publish()
+        true
     }
 
-    private fun queueMessage(publicKey: PublicKey, message: String, type: MessageType) =
-        messageRepository.add(Message(publicKey.string(), message, Sender.Sent, type, Int.MIN_VALUE))
+    /** The receipt of toxcore for message [messageId] to [publicKey]: the friend's client has the message. */
+    fun onReceipt(publicKey: String, messageId: Int, time: Long = System.currentTimeMillis()) = synchronized(lock) {
+        val rows = handedOver[publicKey] ?: return
+        val id = rows[messageId] ?: return
+        messageRepository.setDelivered(id, time)
+        rows.remove(messageId)
+        publish()
+    }
 
-    fun resend(messages: List<Message>) = scope.launch {
-        for (message in messages) {
-            val msgs = message.message.splitUtf8(MAX_MESSAGE_LENGTH)
-
-            while (msgs.size > 1) {
-                tox.sendMessage(PublicKey(message.publicKey), msgs.removeAt(0), message.type)
-            }
-
-            messageRepository.setCorrelationId(
-                message.id,
-                tox.sendMessage(PublicKey(message.publicKey), msgs.first(), message.type),
-            )
+    /**
+     * The friend's connection changed. When it goes offline toxcore drops what it had not confirmed, so all of
+     * that waits again. When it comes online, nothing toxcore holds for the friend can predate this moment (the
+     * last offline, or a new instance, emptied it), so the same applies; then everything waiting is handed over,
+     * by the job returned.
+     */
+    fun onFriendConnection(publicKey: String, status: ConnectionStatus): Job? {
+        synchronized(lock) {
+            if (handedOver.remove(publicKey) != null) publish()
         }
+        if (status == ConnectionStatus.None) return null
+        return scope.launch {
+            sending.withLock {
+                for (message in messageRepository.getUndelivered(publicKey)) {
+                    if (!handOver(message)) break
+                }
+            }
+        }
+    }
+
+    // Call with lock held.
+    private fun publish() {
+        awaiting.value = handedOver.mapValues { (_, rows) -> rows.values.toSet() }.filterValues { it.isNotEmpty() }
     }
 
     fun deleteMessage(id: Long) = scope.launch {

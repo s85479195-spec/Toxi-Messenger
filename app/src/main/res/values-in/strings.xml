@@ -20,7 +20,6 @@
     <string name="name">Nama</string>
     <string name="reject">Tolak</string>
     <string name="send">Kirim</string>
-    <string name="sending">Mengirim…</string>
     <string name="settings">Pengaturan</string>
     <string name="status_message">Pesan status</string>
     <string name="status_message_default">Saya menggunakan klien Toxi di Android</string>

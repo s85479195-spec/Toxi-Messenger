@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -31,7 +32,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -53,9 +56,62 @@ enum class BubblePosition { Single, First, Middle, Last }
 
 /**
  * What Toxi knows about an outgoing message. Tox reports only that the
- * friend's client received it, so there is no separate "read" state.
+ * friend's client received it, so there is no "read" state.
  */
-enum class Delivery { Pending, Received }
+enum class Delivery {
+    /** Kept on this device until the contact is online; toxcore does not have it. */
+    Waiting,
+
+    /** toxcore took it while the contact was online; their client has not confirmed it yet. */
+    Sent,
+
+    /** The contact's client confirmed that it received the message. */
+    Delivered,
+
+    /** The text of the user's contact request. Tox does not confirm requests. */
+    Request,
+}
+
+/** The state in one or two words, for the line under the message. */
+@Composable
+fun deliveryLabel(delivery: Delivery): String = when (delivery) {
+    Delivery.Waiting -> stringResource(R.string.delivery_waiting)
+    Delivery.Sent -> stringResource(R.string.delivery_sent)
+    Delivery.Delivered -> stringResource(R.string.delivered)
+    Delivery.Request -> stringResource(R.string.delivery_request)
+}
+
+/** Clock, one check mark, two check marks; the request has the check mark of "sent", as nothing confirms it. */
+val Delivery.icon: Painter
+    @Composable get() = when (this) {
+        Delivery.Waiting -> ToxiIcons.Clock
+        Delivery.Sent, Delivery.Request -> ToxiIcons.Check
+        Delivery.Delivered -> ToxiIcons.CheckDouble
+    }
+
+/**
+ * The line under a message: [meta] (the time, or nothing), then for an
+ * outgoing message its state in words and as an icon. The words carry the
+ * state; the icon only repeats it, so it is never told by shape or colour
+ * alone.
+ */
+@Composable
+fun MessageMeta(meta: String?, delivery: Delivery?, color: Color, modifier: Modifier = Modifier) {
+    Row(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val label = delivery?.let { deliveryLabel(it) }
+        val text = listOfNotNull(meta?.takeIf { it.isNotEmpty() }, label).joinToString(" · ")
+        Text(text, style = MaterialTheme.typography.labelSmall, color = color)
+        if (delivery != null) {
+            Icon(delivery.icon, contentDescription = null, tint = color, modifier = Modifier.size(DELIVERY_ICON))
+        }
+    }
+}
+
+private val DELIVERY_ICON = 14.dp
 
 fun bubbleShape(outgoing: Boolean, position: BubblePosition): Shape {
     val big = Radius.m
@@ -82,8 +138,8 @@ fun bubbleShape(outgoing: Boolean, position: BubblePosition): Shape {
 /**
  * A chat message. Outgoing messages are filled with the variant's fill
  * colour, incoming ones stand on the raised surface, as on the concept
- * boards. [meta] is the time; [delivery] adds the state label for
- * outgoing messages (as text, so it is never conveyed by colour alone).
+ * boards. [meta] is the time; [delivery] adds the state for outgoing
+ * messages (in words, so it is never conveyed by colour or icon alone).
  *
  * [onLongClick] opens whatever the screen offers for a message (copy,
  * delete); it comes with the long-press haptic, and [longClickLabel]
@@ -140,12 +196,11 @@ fun MessageBubble(
             Surface(shape = shape, color = container, contentColor = content, modifier = press) {
                 Column(Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s)) {
                     Text(text, style = MaterialTheme.typography.bodyLarge)
-                    val status = if (outgoing && delivery != null) "$meta · ${deliveryLabel(delivery)}" else meta
-                    Text(
-                        status,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = content,
-                        modifier = Modifier.align(Alignment.End).padding(top = Spacing.xxs),
+                    MessageMeta(
+                        meta,
+                        delivery.takeIf { outgoing },
+                        content,
+                        Modifier.align(Alignment.End).padding(top = Spacing.xxs),
                     )
                 }
             }
@@ -154,12 +209,6 @@ fun MessageBubble(
 }
 
 private const val MAX_WIDTH_FRACTION = 0.78f
-
-@Composable
-private fun deliveryLabel(delivery: Delivery): String = when (delivery) {
-    Delivery.Pending -> stringResource(R.string.sending)
-    Delivery.Received -> stringResource(R.string.delivered)
-}
 
 /**
  * The three dots in an incoming bubble, shown while the friend is typing.

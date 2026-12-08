@@ -78,6 +78,8 @@ private const val PREVIEW_CACHE_FRACTION = 8
  */
 data class UncleanFile(val contact: PublicKey, val file: Uri, val displayName: String, val announcedName: String?)
 
+private fun Contact?.isOnline() = this != null && connectionStatus != ConnectionStatus.None
+
 enum class CallAvailability {
     Unavailable,
     Available,
@@ -125,10 +127,13 @@ class ChatViewModel @Inject constructor(
             chatManager.messagesFor(publicKey).distinctUntilChanged(),
             fileTransferManager.transfersFor(publicKey),
             fileTransferManager.cleanedTransfers,
-            ::Triple,
-        )
+            chatManager.awaitingReceipt(publicKey),
+            contactManager.get(publicKey).map { it.isOnline() }.distinctUntilChanged(),
+        ) { messages, transfers, cleaned, awaiting, online ->
+            { buildChatItems(messages, transfers, cleaned = cleaned, awaiting = awaiting, contactOnline = online) }
+        }
             .conflate()
-            .map { (messages, transfers, cleaned) -> buildChatItems(messages, transfers, cleaned = cleaned) }
+            .map { build -> build() }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
     }

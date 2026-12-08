@@ -6,6 +6,8 @@ package im.toxi.app.ui.chat
 
 import androidx.compose.runtime.Immutable
 import im.toxi.app.ui.design.BubblePosition
+import im.toxi.app.ui.design.Delivery
+import im.toxi.core.vo.CONTACT_REQUEST_CORRELATION
 import im.toxi.core.vo.FileTransfer
 import im.toxi.core.vo.Message
 import im.toxi.core.vo.MessageType
@@ -41,6 +43,7 @@ data class DayItem(override val key: Long, val time: Long) : ChatItem
  * A text or action message. [timestamp] is 0 while an outgoing message is
  * waiting for the receipt of the friend's client; afterwards it is the time
  * of that receipt. For incoming messages it is the time of arrival.
+ * [delivery] is what is known about an outgoing message, null for incoming.
  */
 @Immutable
 data class TextItem(
@@ -51,8 +54,25 @@ data class TextItem(
     val timestamp: Long,
     val showMeta: Boolean,
     val position: BubblePosition,
+    val delivery: Delivery? = null,
 ) : ChatItem {
+    /** Outgoing and not confirmed by the friend's client: it has no time yet. */
     val pending: Boolean get() = outgoing && timestamp == 0L
+}
+
+/**
+ * What Toxi knows about one of the user's own text messages, null for any
+ * other. [awaiting] holds the messages toxcore took while the contact is
+ * online ([im.toxi.domain.feature.ChatManager.awaitingReceipt]); they count
+ * as sent only while the contact is still online, since toxcore drops them
+ * when the contact goes offline or the instance ends.
+ */
+fun deliveryOf(message: Message, awaiting: Set<Long>, contactOnline: Boolean): Delivery? = when {
+    message.sender != Sender.Sent || message.type == MessageType.FileTransfer -> null
+    message.timestamp != 0L && message.correlationId == CONTACT_REQUEST_CORRELATION -> Delivery.Request
+    message.timestamp != 0L -> Delivery.Delivered
+    contactOnline && message.id in awaiting -> Delivery.Sent
+    else -> Delivery.Waiting
 }
 
 /** What can be said about a file transfer; the actions on offer follow from it. */
@@ -127,6 +147,7 @@ internal fun epochDay(time: Long, zone: TimeZone): Long = Math.floorDiv(time + z
  *   always shows its state.
  * - Text bubbles that share a time line that way are joined in shape.
  * - [cleaned] holds the ids of the transfers that send a copy without metadata.
+ * - [awaiting] and [contactOnline] decide the state of own messages, see [deliveryOf].
  */
 fun buildChatItems(
     messages: List<Message>,
@@ -134,6 +155,8 @@ fun buildChatItems(
     now: Long = System.currentTimeMillis(),
     zone: TimeZone = TimeZone.getDefault(),
     cleaned: Set<Int> = emptySet(),
+    awaiting: Set<Long> = emptySet(),
+    contactOnline: Boolean = false,
 ): List<ChatItem> {
     if (messages.isEmpty()) return emptyList()
     val byId = HashMap<Int, FileTransfer>(transfers.size * 2)
@@ -200,6 +223,7 @@ fun buildChatItems(
                 joinsBelow -> BubblePosition.First
                 else -> BubblePosition.Single
             },
+            delivery = deliveryOf(message, awaiting, contactOnline),
         )
         joinedAbove = joinsBelow
     }

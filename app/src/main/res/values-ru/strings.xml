@@ -22,7 +22,6 @@
     <string name="navigation_drawer_open">Открыть панель навигации</string>
     <string name="reject">Отклонить</string>
     <string name="send">Отправить</string>
-    <string name="sending">Отправка…</string>
     <string name="settings">Настройки</string>
     <string name="status_message">Сообщение в статусе</string>
     <string name="status_message_default">Использую Android клиент Toxi</string>

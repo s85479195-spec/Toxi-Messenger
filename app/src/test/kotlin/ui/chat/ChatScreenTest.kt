@@ -77,7 +77,8 @@ class ChatScreenTest {
         sender: Sender,
         timestamp: Long,
         type: MessageType = MessageType.Normal,
-        correlationId: Int = 0,
+        // An id toxcore gives; 0 marks the text of a contact request.
+        correlationId: Int = 1,
     ) = Message(PK, text, sender, type, correlationId, timestamp).apply { id = nextId++ }
 
     private fun transfer(
@@ -89,8 +90,11 @@ class ChatScreenTest {
         destination: String = "",
     ) = FileTransfer(PK, id, 0, size, name, outgoing, progress, destination).apply { this.id = id }
 
-    private fun items(messages: List<Message>, transfers: List<FileTransfer> = emptyList()) =
-        buildChatItems(messages, transfers, now)
+    private fun items(
+        messages: List<Message>,
+        transfers: List<FileTransfer> = emptyList(),
+        awaiting: Set<Long> = emptySet(),
+    ) = buildChatItems(messages, transfers, now, awaiting = awaiting, contactOnline = true)
 
     private fun state(items: List<ChatItem>? = emptyList(), presence: Presence = Presence.Available) = ChatState(
         name = "Ada Lovelace",
@@ -372,26 +376,64 @@ class ChatScreenTest {
 
     @Test
     fun `delivery is told in words and never as read`() {
+        val request = now - 20 * MINUTE
         val delivered = now - 10 * MINUTE
         val received = now - 5 * MINUTE
+        val handedOver = message("Sent one", Sender.Sent, 0)
         show(
             state(
                 items(
                     listOf(
+                        message("Hi, it's me", Sender.Sent, request, correlationId = 0),
                         message("Delivered one", Sender.Sent, delivered),
                         message("From Ada", Sender.Received, received),
+                        handedOver,
                         message("Queued one", Sender.Sent, 0),
                     ),
+                    awaiting = setOf(handedOver.id),
                 ),
             ),
         )
 
-        rule.onNodeWithText("${time(delivered)} · Delivered").assertIsDisplayed()
-        rule.onNodeWithText("Sending…").assertIsDisplayed()
+        // Heard as one phrase each, with the name and the time (what is seen is the design system's MessageMeta).
+        rule.onNode(hasContentDescription("Sent with the contact request at ${time(request)}")).assertExists()
+        rule.onNode(hasContentDescription("Delivered at ${time(delivered)}")).assertExists()
+        rule.onNode(hasContentDescription("Sent, not confirmed by Ada Lovelace yet")).assertExists()
+        rule.onNode(hasContentDescription("Waiting, goes out when Ada Lovelace is online")).assertExists()
         // An incoming message has a time and no state.
         rule.onNodeWithText(time(received)).assertIsDisplayed()
         rule.onNodeWithText("Read", substring = true, ignoreCase = true).assertDoesNotExist()
         rule.onNodeWithText("Seen", substring = true, ignoreCase = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the menu of an own message says what its state means`() {
+        show(state(items(listOf(message("Queued one", Sender.Sent, 0)))))
+        rule.onNodeWithText("Queued one").performTouchInput { longClick() }
+        rule.waitForIdle()
+        rule.onNodeWithText("Waiting").assertExists()
+        rule.onNodeWithText("Toxi keeps the message on this device and sends it when Ada Lovelace is online.")
+            .assertExists()
+        // The contact's messages have no state to explain.
+        rule.onNodeWithText("Copy").assertExists()
+    }
+
+    @Test
+    fun `the explanation of all states is in the menu and says there is no read`() {
+        show(state())
+        rule.onNodeWithContentDescription("More options").performClick()
+        rule.onNodeWithText("Message status").performClick()
+        rule.waitForIdle()
+        for (state in listOf("Waiting", "Sent", "Delivered", "Sent with the contact request")) {
+            rule.onNodeWithText(state).assertExists()
+        }
+        rule.onNodeWithText(
+            "The app of Ada Lovelace confirmed that it received the message.",
+        ).assertExists()
+        rule.onNodeWithText(
+            "Tox does not report whether a message was read. These states are what this device knows.",
+        ).assertExists()
+        saveScreenshot(checkNotNull(ShadowDialog.getLatestDialog().window).decorView, "chat-delivery-legend")
     }
 
     @Test

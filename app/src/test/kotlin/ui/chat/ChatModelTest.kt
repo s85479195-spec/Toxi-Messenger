@@ -5,6 +5,7 @@
 package im.toxi.app.ui.chat
 
 import im.toxi.app.ui.design.BubblePosition
+import im.toxi.app.ui.design.Delivery
 import im.toxi.core.vo.FT_NOT_STARTED
 import im.toxi.core.vo.FT_REJECTED
 import im.toxi.core.vo.FileTransfer
@@ -107,6 +108,37 @@ class ChatModelTest {
         // Not written by the app, but the column allows it.
         val item = build(listOf(message("odd", Sender.Received, 0))).filterIsInstance<TextItem>().single()
         assertFalse(item.pending)
+    }
+
+    @Test
+    fun `own messages carry what is known about their delivery, the contact's carry nothing`() {
+        val handedOver = message("sent", Sender.Sent, 0, correlationId = 3)
+        val messages = listOf(
+            message("request", Sender.Sent, NOON - DAY, correlationId = 0),
+            message("delivered", Sender.Sent, NOON, correlationId = 2),
+            handedOver,
+            message("queued", Sender.Sent, 0, correlationId = Int.MIN_VALUE),
+            message("theirs", Sender.Received, NOON, correlationId = Int.MIN_VALUE),
+            message("file", Sender.Sent, NOON, MessageType.FileTransfer, 1),
+        )
+        fun states(online: Boolean) = buildChatItems(
+            messages,
+            emptyList(),
+            NOON,
+            utc,
+            awaiting = setOf(handedOver.id),
+            contactOnline = online,
+        ).filterIsInstance<TextItem>().map { it.delivery }
+
+        assertEquals(
+            listOf(Delivery.Request, Delivery.Delivered, Delivery.Sent, Delivery.Waiting, null),
+            states(online = true),
+        )
+        // While the contact is offline toxcore holds nothing for it: what it had waits again.
+        assertEquals(
+            listOf(Delivery.Request, Delivery.Delivered, Delivery.Waiting, Delivery.Waiting, null),
+            states(online = false),
+        )
     }
 
     @Test

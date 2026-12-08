@@ -117,7 +117,6 @@
     <string name="tox_id_error_self_add">אינך יכול להוסיף את עצמך</string>
     <string name="incoming_call">שיחה נכנסת</string>
     <string name="send">שלח</string>
-    <string name="sending">שולח…</string>
     <string name="status_message">הודעת סטטוס</string>
     <string name="status_message_default">מחובר על ידי Toxi</string>
     <string name="clear_history">נקה היסטוריה</string>

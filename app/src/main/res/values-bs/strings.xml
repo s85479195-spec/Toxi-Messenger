@@ -89,7 +89,6 @@
     <string name="status_message_default">Koristim Android klijent Toxi</string>
     <string name="status_message">Statusna poruka</string>
     <string name="settings">Podesavanja</string>
-    <string name="sending">Slanje…</string>
     <string name="send">Posalji</string>
     <string name="reject">Odbij</string>
     <string name="navigation_drawer_open">Otvori navigaciski panel</string>

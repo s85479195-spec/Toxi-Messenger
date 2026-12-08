@@ -8,6 +8,7 @@ import android.os.Looper
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.squareup.picasso.Picasso
+import im.tox.tox4j.core.exceptions.ToxFriendSendMessageException
 import im.toxi.app.settings.Settings
 import im.toxi.app.tox.EventListenerCallbacks
 import im.toxi.app.tox.ToxStarter
@@ -33,6 +34,7 @@ import im.toxi.core.repository.MessageRepository
 import im.toxi.core.repository.UserRepository
 import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.FileKind
+import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.PublicKey
 import im.toxi.domain.feature.CallManager
 import im.toxi.domain.feature.ChatManager
@@ -84,9 +86,9 @@ class RecordingSaveManager : SaveManager {
 }
 
 /**
- * Tox with a tap on what goes to a contact. Sending a file or a typing notification needs a friend who is
- * connected, which no test here has. With [recording] set, those calls are written down instead of handed
- * to toxcore; everything else is the real thing.
+ * Tox with a tap on what goes to a contact. Sending a message, a file or a typing notification needs a friend
+ * who is connected, which no test here has. With [recording] set, those calls are written down instead of
+ * handed to toxcore; everything else is the real thing.
  */
 class RecordingTox(
     scope: CoroutineScope,
@@ -108,6 +110,13 @@ class RecordingTox(
     val typing = CopyOnWriteArrayList<Pair<PublicKey, Boolean>>()
     val packets = CopyOnWriteArrayList<Pair<PublicKey, ByteArray>>()
 
+    /** The text messages handed over while [recording], with the id toxcore would have given each. */
+    val messages = CopyOnWriteArrayList<Triple<PublicKey, String, Int>>()
+
+    /** While set and [recording], toxcore refuses messages as if the friend had just gone offline. */
+    @Volatile
+    var refuseMessages = false
+
     /** What toxcore answers to a lossless packet while [recording]. */
     @Volatile
     var packetResult = CustomPacketError.Success
@@ -127,6 +136,17 @@ class RecordingTox(
     override fun stopFileTransfer(pk: PublicKey, fileNumber: Int) {
         if (!recording) return super.stopFileTransfer(pk, fileNumber)
         stopped += fileNumber
+    }
+
+    override fun sendMessage(publicKey: PublicKey, message: String, type: MessageType): Int {
+        if (!recording) return super.sendMessage(publicKey, message, type)
+        if (refuseMessages) {
+            throw ToxFriendSendMessageException(ToxFriendSendMessageException.Code.FRIEND_NOT_CONNECTED, "")
+        }
+        // toxcore numbers the messages to a friend from 1 on.
+        val id = messages.count { it.first == publicKey } + 1
+        messages += Triple(publicKey, message, id)
+        return id
     }
 
     override fun setTyping(publicKey: PublicKey, typing: Boolean) {

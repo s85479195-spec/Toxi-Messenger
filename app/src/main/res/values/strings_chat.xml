@@ -21,4 +21,27 @@
     <!-- Opens a received file in another app. -->
     <string name="chat_transfer_open">Open</string>
     <string name="chat_jump_to_newest">Jump to the newest message</string>
+
+    <!-- The state of a message the user wrote. Tox reports delivery only, never that a message was read. -->
+    <!-- Not handed to Tox yet: the contact is offline. -->
+    <string name="delivery_waiting">Waiting</string>
+    <!-- Handed to Tox while the contact was online; their app has not confirmed it yet. -->
+    <string name="delivery_sent">Sent</string>
+    <!-- The text that went out with the user's contact request; Tox does not confirm requests. -->
+    <string name="delivery_request">Sent with the contact request</string>
+    <!-- Spoken for the state line of a message; %1$s is the contact's name. -->
+    <string name="delivery_waiting_spoken">Waiting, goes out when %1$s is online</string>
+    <string name="delivery_sent_spoken">Sent, not confirmed by %1$s yet</string>
+    <!-- %1$s is the time the contact's app confirmed the message. -->
+    <string name="delivery_delivered_spoken">Delivered at %1$s</string>
+    <!-- %1$s is the time the request was made. -->
+    <string name="delivery_request_spoken">Sent with the contact request at %1$s</string>
+    <!-- What each state means, in the sheet of a message and in the explanation of all states. %1$s is the contact's name. -->
+    <string name="delivery_waiting_explained">Toxi keeps the message on this device and sends it when %1$s is online.</string>
+    <string name="delivery_sent_explained">Toxi handed the message to Tox while %1$s was online. The app of %1$s has not confirmed it yet. If the connection drops before that, Toxi sends it again, so it may arrive twice.</string>
+    <string name="delivery_delivered_explained">The app of %1$s confirmed that it received the message.</string>
+    <string name="delivery_request_explained">It went out with your contact request. Tox does not confirm requests.</string>
+    <string name="delivery_no_read">Tox does not report whether a message was read. These states are what this device knows.</string>
+    <!-- Title of the sheet that explains the states, and the menu entry that opens it. -->
+    <string name="delivery_legend_title">Message status</string>
 </resources>
