@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -30,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDirection
@@ -39,6 +42,7 @@ import im.toxi.app.truncated
 import im.toxi.app.ui.design.Baghead
 import im.toxi.app.ui.design.BagheadExpression
 import im.toxi.app.ui.design.Banner
+import im.toxi.app.ui.design.BannerTone
 import im.toxi.app.ui.design.DestructiveButton
 import im.toxi.app.ui.design.EmptyState
 import im.toxi.app.ui.design.KeyText
@@ -57,6 +61,9 @@ import im.toxi.app.ui.design.rememberHaptics
 import im.toxi.app.ui.theme.Spacing
 import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.UserStatus
+import im.toxi.core.vo.Verification
+import java.text.DateFormat
+import java.util.Date
 
 /** What the contact-profile screen shows. */
 sealed interface ContactProfileState {
@@ -86,8 +93,26 @@ sealed interface ContactProfileState {
         val pushUrlApproved: String? = null,
         /** The push URL the user declined (or removed); it is not offered again when the contact resends it. */
         val pushUrlDeclined: String? = null,
+        /** The user's own public key, shown for comparing next to the contact's; empty hides it. */
+        val ownPublicKey: String = "",
+        /** Whether and how the user checked the contact's key (only on this device). */
+        val verification: Verification = Verification.None,
+        /** When that was, in milliseconds since 1970. */
+        val verifiedAt: Long? = null,
+        /** What the last QR code scanned here said, until the user closes it. */
+        val scanResult: ScanResult? = null,
     ) : ContactProfileState
 }
+
+/** What the user can do about the verification of the contact's key. */
+class VerificationActions(
+    /** The user confirmed in the dialog that the keys they compared match. */
+    val onConfirm: () -> Unit = {},
+    /** Scan the contact's QR code; null where there is no camera. */
+    val onScan: (() -> Unit)? = null,
+    val onRemove: () -> Unit = {},
+    val onDismissScanResult: () -> Unit = {},
+)
 
 /** What the user can do with the push URL of a contact. Each gets the address that was shown. */
 class PushUrlActions(
@@ -107,6 +132,11 @@ private const val MAX_CONFIRM_DELETE_NAME_LENGTH = 32
  * called after the question was confirmed. If the contact sent a push URL
  * to be woken with, the full address and what agreeing to it means are
  * shown with [pushUrlActions].
+ *
+ * The contact's key and the user's own are shown in lines of four groups
+ * for comparing them with the contact; [verificationActions] mark the key
+ * as compared (after a question), scan the contact's QR code or take the
+ * mark back. The texts say what was compared and nothing more.
  */
 @Composable
 fun ContactProfileScreen(
@@ -117,9 +147,11 @@ fun ContactProfileScreen(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
     pushUrlActions: PushUrlActions = PushUrlActions(),
+    verificationActions: VerificationActions = VerificationActions(),
     snackbarState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var confirmVerified by rememberSaveable { mutableStateOf(false) }
 
     ToxiScaffold(
         modifier,
@@ -146,10 +178,36 @@ fun ContactProfileScreen(
                         action = stringResource(R.string.navigate_back) to onBack,
                     )
 
-                    is ContactProfileState.Found -> ContactContent(state, onMessage, onCopyKey, pushUrlActions) {
+                    is ContactProfileState.Found -> ContactContent(
+                        state,
+                        onMessage,
+                        onCopyKey,
+                        pushUrlActions,
+                        verificationActions,
+                        onAskVerified = { confirmVerified = true },
+                    ) {
                         confirmDelete = true
                     }
                 }
+            }
+        }
+    }
+
+    if (confirmVerified && state is ContactProfileState.Found && state.verification == Verification.None) {
+        ToxiDialog(
+            title = stringResource(R.string.verify_dialog_title),
+            confirmText = stringResource(R.string.verify_dialog_confirm),
+            onConfirm = {
+                confirmVerified = false
+                verificationActions.onConfirm()
+            },
+            dismissText = stringResource(android.R.string.cancel),
+            onDismiss = { confirmVerified = false },
+        ) {
+            val name = displayName(state).truncated(MAX_CONFIRM_DELETE_NAME_LENGTH)
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                Text(stringResource(R.string.verify_dialog_body, name))
+                Text(stringResource(R.string.verify_local_hint, name))
             }
         }
     }
@@ -188,6 +246,8 @@ private fun ContactContent(
     onMessage: () -> Unit,
     onCopyKey: () -> Unit,
     pushUrlActions: PushUrlActions,
+    verificationActions: VerificationActions,
+    onAskVerified: () -> Unit,
     onAskDelete: () -> Unit,
 ) {
     val connected = contact.connection != ConnectionStatus.None
@@ -237,8 +297,8 @@ private fun ContactContent(
                 )
             },
         )
-        PublicKeyBlock(contact.publicKey, onCopyKey)
     }
+    VerificationSection(contact, onCopyKey, verificationActions, onAskVerified)
     // Only for a contact whose client offered a way to wake it: most never do. A declined URL is shown only
     // while there is nothing newer: once the contact sends another one, that is what counts.
     val declined = contact.pushUrlDeclined.takeIf { contact.pushUrlOffered == null && contact.pushUrlApproved == null }
@@ -258,37 +318,131 @@ private fun ContactContent(
     )
 }
 
+/**
+ * Whether the user compared the contact's key, both keys for comparing, what comparing does and does not tell, and
+ * the ways to mark it: confirm after comparing, or scan the contact's QR code.
+ */
 @Composable
-private fun PublicKeyBlock(publicKey: String, onCopy: () -> Unit) {
+private fun VerificationSection(
+    contact: ContactProfileState.Found,
+    onCopyKey: () -> Unit,
+    actions: VerificationActions,
+    onAskVerified: () -> Unit,
+) {
+    val name = displayName(contact)
+    val verified = contact.verification != Verification.None
+    Section(stringResource(R.string.verify_section)) {
+        val date = contact.verifiedAt?.let { verifiedDate(it) }.orEmpty()
+        ListRow(
+            title = stringResource(if (verified) R.string.verify_state_done else R.string.verify_state_none),
+            supporting = when (contact.verification) {
+                Verification.None -> stringResource(R.string.verify_state_none_hint, name)
+                Verification.Compared -> stringResource(R.string.verify_state_compared_hint, name, date)
+                Verification.Scanned -> stringResource(R.string.verify_state_scanned_hint, name, date)
+            } + if (verified) "\n" + stringResource(R.string.verify_local_hint, name) else "",
+            leading = { RowIcon(if (verified) ToxiIcons.CircleCheck else ToxiIcons.Key) },
+        )
+        KeyBlock(stringResource(R.string.verify_contact_key), contact.publicKey, onCopyKey)
+        if (contact.ownPublicKey.isNotEmpty()) KeyBlock(stringResource(R.string.verify_own_key), contact.ownPublicKey)
+        Column(
+            Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s),
+        ) {
+            for (text in listOf(R.string.verify_what, R.string.verify_how)) {
+                Text(
+                    stringResource(text, name),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        contact.scanResult?.let { result ->
+            Banner(
+                scanResultText(result, name),
+                modifier = Modifier.padding(vertical = Spacing.s),
+                tone = when (result) {
+                    ScanResult.Matches -> BannerTone.Info
+                    ScanResult.DoesNotMatch -> BannerTone.Error
+                    ScanResult.OwnId, ScanResult.Checksum, ScanResult.NotToxId -> BannerTone.Warning
+                },
+                icon = if (result == ScanResult.Matches) ToxiIcons.CircleCheck else ToxiIcons.Alert,
+                dismiss = stringResource(R.string.verify_scan_dismiss) to actions.onDismissScanResult,
+            )
+        }
+        FlowRow(
+            Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s),
+        ) {
+            if (verified) {
+                QuietButton(stringResource(R.string.verify_remove), onClick = actions.onRemove)
+            } else {
+                SecondaryButton(stringResource(R.string.verify_mark), onClick = onAskVerified, icon = ToxiIcons.Check)
+                actions.onScan?.let {
+                    SecondaryButton(stringResource(R.string.verify_scan), onClick = it, icon = ToxiIcons.QrScan)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun scanResultText(result: ScanResult, name: String): String = when (result) {
+    ScanResult.Matches -> stringResource(R.string.verify_scan_matches, name)
+    ScanResult.DoesNotMatch -> stringResource(R.string.verify_scan_mismatch, name)
+    ScanResult.OwnId -> stringResource(R.string.verify_scan_own, name)
+    ScanResult.Checksum -> stringResource(R.string.verify_scan_checksum)
+    ScanResult.NotToxId -> stringResource(R.string.verify_scan_not_tox_id)
+}
+
+/** The day of [millis] in the user's language, such as "8 Dec 2026". */
+@Composable
+private fun verifiedDate(millis: Long): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(millis, locale) { DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(Date(millis)) }
+}
+
+/** A public key in four lines of four groups, under [label]; with a copy button where [onCopy] is given. */
+@Composable
+private fun KeyBlock(label: String, publicKey: String, onCopy: (() -> Unit)? = null) {
     val haptics = rememberHaptics()
     Column(
-        Modifier.padding(start = Spacing.l, end = Spacing.xs, top = Spacing.s, bottom = Spacing.l),
+        Modifier.padding(start = Spacing.l, end = Spacing.xs, top = Spacing.s, bottom = Spacing.s),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.defaultMinSize(minHeight = Spacing.touchTarget),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                stringResource(R.string.profiles_public_key),
+                label,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
-            PlainIconButton(
-                ToxiIcons.Copy,
-                contentDescription = stringResource(R.string.profiles_copy_public_key),
-                onClick = {
-                    haptics.confirm()
-                    onCopy()
-                },
-            )
+            if (onCopy != null) {
+                PlainIconButton(
+                    ToxiIcons.Copy,
+                    contentDescription = stringResource(R.string.profiles_copy_public_key),
+                    onClick = {
+                        haptics.confirm()
+                        onCopy()
+                    },
+                )
+            }
         }
-        KeyText(publicKey, Modifier.padding(end = Spacing.m))
-        Text(
-            stringResource(R.string.profiles_public_key_explanation),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Spacing.s, end = Spacing.m),
-        )
+        KeyText(publicKey, Modifier.padding(end = Spacing.m), groupsPerLine = 4)
     }
+}
+
+@Composable
+private fun RowIcon(icon: Painter) {
+    Icon(
+        icon,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(Spacing.xl),
+    )
 }
 
 /**

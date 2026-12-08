@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="verify_section">Schlüssel prüfen</string>
+    <string name="verify_state_none">Nicht verifiziert</string>
+    <string name="verify_state_none_hint">Du hast diesen Schlüssel nicht als mit %1$s verglichen markiert.</string>
+    <string name="verify_state_done">Verifiziert</string>
+    <string name="verify_state_compared_hint">Am %2$s hast du bestätigt, dass du die Schlüssel mit %1$s verglichen hast und sie übereinstimmen.</string>
+    <string name="verify_state_scanned_hint">Am %2$s hast du den QR-Code von %1$s gescannt, und sein Schlüssel stimmte mit diesem überein.</string>
+    <string name="verify_local_hint">Nur auf diesem Gerät vermerkt. %1$s erfährt davon nichts.</string>
+    <string name="verify_contact_key">Schlüssel des Kontakts</string>
+    <string name="verify_own_key">Dein Schlüssel</string>
+    <string name="verify_what">Tox verschlüsselt mit diesem Schlüssel, ob du ihn vergleichst oder nicht. Der Vergleich zeigt dir, ob der Schlüssel, den du hinzugefügt hast, wirklich der von %1$s ist: Stimmt jede Gruppe überein, hat dir niemand dazwischen eine falsche Tox-ID untergeschoben.</string>
+    <string name="verify_how">Vergleiche beide Schlüssel mit %1$s persönlich oder über einen anderen Weg, dem du vertraust, zum Beispiel in einem Anruf, in dem du die Stimme erkennst. Auf dem anderen Telefon stehen die beiden Schlüssel umgekehrt. Andere Tox-Apps zeigen den Schlüssel als die ersten 64 Zeichen der Tox-ID.</string>
+    <string name="verify_mark">Als verifiziert markieren…</string>
+    <string name="verify_scan">QR-Code des Kontakts scannen</string>
+    <string name="verify_remove">Verifizierung entfernen</string>
+    <string name="verify_dialog_title">Stimmen die Schlüssel überein?</string>
+    <string name="verify_dialog_body">Markiere %1$s nur dann als verifiziert, wenn du beide Schlüssel mit %1$s persönlich oder über einen Weg, dem du vertraust, verglichen hast und jede Gruppe übereinstimmt.</string>
+    <string name="verify_dialog_confirm">Sie stimmen überein</string>
+    <string name="verify_scan_matches">Der Schlüssel in diesem QR-Code ist der von %1$s. %1$s ist jetzt als verifiziert markiert.</string>
+    <string name="verify_scan_mismatch">Der Schlüssel in diesem QR-Code stimmt NICHT mit dem von %1$s überein. %1$s wurde nicht als verifiziert markiert. Prüfe, ob du den Code im eigenen Profil von %1$s gescannt hast. Ist es der richtige, hat der Kontakt in deiner Liste einen anderen Schlüssel, etwa den eines älteren Profils oder den einer anderen Person.</string>
+    <string name="verify_scan_own">Dieser QR-Code enthält deine eigene Tox-ID, nicht die von %1$s. Nichts wurde markiert.</string>
+    <string name="verify_scan_checksum">Die Tox-ID in diesem QR-Code hat eine falsche Prüfsumme: Sie wurde nicht richtig gelesen oder verändert. Nichts wurde markiert. Scanne sie noch einmal.</string>
+    <string name="verify_scan_not_tox_id">Dieser QR-Code enthält keine Tox-ID. Nichts wurde markiert.</string>
+    <string name="verify_scan_dismiss">Ergebnis des Scans schließen</string>
+</resources>

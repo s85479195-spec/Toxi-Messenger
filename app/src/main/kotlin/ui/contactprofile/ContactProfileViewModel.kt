@@ -11,6 +11,7 @@ import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.PublicKey
 import im.toxi.core.vo.User
+import im.toxi.core.vo.Verification
 import im.toxi.domain.feature.CallManager
 import im.toxi.domain.feature.ChatManager
 import im.toxi.domain.feature.ContactManager
@@ -20,6 +21,8 @@ import im.toxi.domain.tox.Tox
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -51,6 +54,36 @@ class ContactProfileViewModel @Inject constructor(
 
     /** False when the screen was restored before the profile was unlocked. */
     fun isToxRunning() = tox.started
+
+    /** The user's own public key, for comparing; only while Tox is running. */
+    val ownPublicKey: String by lazy { tox.publicKey.string() }
+
+    private val _scanResult = MutableStateFlow<ScanResult?>(null)
+
+    /** What the last QR code scanned on this screen said, until the user closes it. */
+    val scanResult: StateFlow<ScanResult?> = _scanResult
+
+    /** The user compared the keys with the contact and confirmed that they match. */
+    fun confirmVerified() = contactManager.verify(publicKey, Verification.Compared)
+
+    fun removeVerification() {
+        _scanResult.value = null
+        contactManager.removeVerification(publicKey)
+    }
+
+    /**
+     * Checks the text of a scanned QR code against the contact's key. Only a valid Tox ID with exactly this key
+     * marks the contact as verified; everything else is reported and marks nothing.
+     */
+    fun checkScanned(text: String) {
+        val result = checkScannedToxId(text, publicKey.string(), ownPublicKey)
+        if (result == ScanResult.Matches) contactManager.verify(publicKey, Verification.Scanned)
+        _scanResult.value = result
+    }
+
+    fun dismissScanResult() {
+        _scanResult.value = null
+    }
 
     fun approvePushUrl(shownUrl: String) = contactManager.approvePushUrl(publicKey, shownUrl)
     fun declinePushUrl(shownUrl: String) = contactManager.declinePushUrl(publicKey, shownUrl)

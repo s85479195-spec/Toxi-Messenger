@@ -22,7 +22,6 @@
     <string name="profiles_connection_relayed">Through a relay</string>
     <string name="profiles_public_key">Public key</string>
     <string name="profiles_copy_public_key">Copy public key</string>
-    <string name="profiles_public_key_explanation">This key identifies your contact on the Tox network.</string>
     <!-- Second paragraph of the question before a contact is deleted. -->
     <string name="profiles_delete_consequence">The chat history with this contact and the files received from them that Toxi stored are deleted from this device.</string>
     <string name="profiles_contact_not_found_title">Contact not found</string>
