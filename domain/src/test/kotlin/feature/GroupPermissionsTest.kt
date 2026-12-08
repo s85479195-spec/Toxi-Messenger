@@ -77,4 +77,17 @@ class GroupPermissionsTest {
     fun `only the founder changes password, privacy, peer limit, voice state and topic lock`() {
         assertEquals(setOf(Founder), roles(GroupPermissions::canChangeGroupSettings))
     }
+
+    @Test
+    fun `the roles one may give are those canSetRole allows, never founder nor the role the peer has`() {
+        for (self in GroupRole.entries) {
+            for (target in GroupRole.entries) {
+                val assignable = GroupPermissions.assignableRoles(self, target)
+                assertEquals(roles { GroupPermissions.canSetRole(self, target, it) }, assignable)
+                assertEquals(false, Founder in assignable || target in assignable)
+            }
+        }
+        assertEquals(setOf(Moderator, Observer), GroupPermissions.assignableRoles(Founder, User))
+        assertEquals(setOf(User), GroupPermissions.assignableRoles(Moderator, Observer))
+    }
 }

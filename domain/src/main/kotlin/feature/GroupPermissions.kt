@@ -11,7 +11,8 @@ import im.toxi.core.vo.GroupVoice
  * gc_send_message, gc_send_private_message, gc_set_topic, gc_set_peer_role, gc_kick_peer, gc_founder_set_*,
  * gc_invite_friend, gc_set_ignore). The user interface offers only what this allows; toxcore refuses the rest
  * anyway. Setting one's own name or status, inviting a friend and ignoring a peer (only on this device) are open
- * to every role.
+ * to every role. Nobody may kick, ignore or set the role of themselves. What else an action needs (membership,
+ * a connection, the peer being there) is in [GroupCapabilities].
  */
 object GroupPermissions {
     /** A message to the whole group. Observers never speak; the voice state decides for the others. */
@@ -52,4 +53,8 @@ object GroupPermissions {
 
     /** Password, privacy state, peer limit, voice state and topic lock: the founder's controls. */
     fun canChangeGroupSettings(self: GroupRole): Boolean = self == GroupRole.Founder
+
+    /** The roles [self] may give another peer who has [target] now; see [canSetRole]. */
+    fun assignableRoles(self: GroupRole, target: GroupRole): Set<GroupRole> =
+        GroupRole.entries.filterTo(LinkedHashSet()) { canSetRole(self, target, it) }
 }
