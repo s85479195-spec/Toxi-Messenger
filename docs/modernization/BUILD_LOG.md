@@ -1229,6 +1229,15 @@ im Chat EN hell und DE dunkel, abgelehnte Adresse mit „Wieder fragen“ im Pro
   `EventListenerCallbacks` jetzt als eigenes Feld und hat `wakeTransport`/`friendWaker`; `ChatViewModel` hat einen
   Konstruktorparameter mehr.
 
+**Stand auf `main` nach dem Zusammenführen von T5 Teil 1 (§21), C2 (§22) und der Statusleisten-Korrektur
+(Merge `7b69ab73`):** `./gradlew build assembleDebugAndroidTest --no-build-cache --rerun-tasks` → BUILD SUCCESSFUL
+(17 min 38 s, 523 Tasks ausgeführt); Unit-Tests **702/702** (app 526, core 80, domain 96, 0 übersprungen); Lint
+0 Fehler, 13 Warnungen; Release-APK (unsigniert) 16 457 011 Bytes, Test-APK 1 182 641 Bytes; ktlint sauber;
+`reuse lint` konform. Instrumentierte Tests (u. a. Migration 5→6) nur kompiliert, **nicht ausgeführt**.
+Statusleiste: Sie ist durchsichtig über dem App-Hintergrund; ihre Symbole waren immer hell, bei Tag also hell auf
+hell. Jetzt folgen sie dem Hell/Dunkel-Modus (`android:windowLightStatusBar`, Nachtwert `false`; `StatusBarTest`,
+2 Tests). Nicht auf einem Gerät angesehen.
+
 ## 22. C2: Startbildschirm (SplashScreen-API)
 
 **Bibliothek.** `androidx.core:core-splashscreen` **1.2.0**, das aktuelle stabile Release (laut `maven-metadata.xml`
