@@ -70,6 +70,30 @@
                 app:exitAnim="@anim/fade_out"
                 app:popEnterAnim="@anim/fade_in"
                 app:popExitAnim="@anim/slide_out_right"/>
+        <action android:id="@+id/action_contactListFragment_to_groupChatFragment"
+                app:destination="@id/groupChatFragment"
+                app:enterAnim="@anim/slide_in_right"
+                app:exitAnim="@anim/fade_out"
+                app:popEnterAnim="@anim/fade_in"
+                app:popExitAnim="@anim/slide_out_right"/>
+        <action android:id="@+id/action_contactListFragment_to_groupInfoFragment"
+                app:destination="@id/groupInfoFragment"
+                app:enterAnim="@anim/slide_in_right"
+                app:exitAnim="@anim/fade_out"
+                app:popEnterAnim="@anim/fade_in"
+                app:popExitAnim="@anim/slide_out_right"/>
+        <action android:id="@+id/action_contactListFragment_to_createGroupFragment"
+                app:destination="@id/createGroupFragment"
+                app:enterAnim="@anim/slide_in_right"
+                app:exitAnim="@anim/fade_out"
+                app:popEnterAnim="@anim/fade_in"
+                app:popExitAnim="@anim/slide_out_right"/>
+        <action android:id="@+id/action_contactListFragment_to_joinGroupFragment"
+                app:destination="@id/joinGroupFragment"
+                app:enterAnim="@anim/slide_in_right"
+                app:exitAnim="@anim/fade_out"
+                app:popEnterAnim="@anim/fade_in"
+                app:popExitAnim="@anim/slide_out_right"/>
     </fragment>
 
     <fragment android:id="@+id/friendRequestFragment"
@@ -133,4 +157,32 @@
             android:id="@+id/userProfileFragment"
             android:name="im.toxi.app.ui.userprofile.UserProfileFragment"
             android:label="fragment_user_profile"/>
+
+    <fragment android:id="@+id/groupChatFragment"
+            android:name="im.toxi.app.ui.group.GroupChatFragment"
+            android:label="GroupChatFragment">
+        <argument android:name="groupChatId" app:argType="string"/>
+        <argument android:name="groupPeerKey" app:argType="string" app:nullable="true" android:defaultValue="@null"/>
+
+        <action android:id="@+id/action_groupChatFragment_to_groupInfoFragment"
+                app:destination="@id/groupInfoFragment"
+                app:enterAnim="@anim/slide_in_right"
+                app:exitAnim="@anim/fade_out"
+                app:popEnterAnim="@anim/fade_in"
+                app:popExitAnim="@anim/slide_out_right"/>
+    </fragment>
+
+    <fragment android:id="@+id/groupInfoFragment"
+            android:name="im.toxi.app.ui.group.GroupInfoFragment"
+            android:label="GroupInfoFragment">
+        <argument android:name="groupChatId" app:argType="string"/>
+    </fragment>
+
+    <fragment android:id="@+id/createGroupFragment"
+            android:name="im.toxi.app.ui.group.CreateGroupFragment"
+            android:label="CreateGroupFragment"/>
+
+    <fragment android:id="@+id/joinGroupFragment"
+            android:name="im.toxi.app.ui.group.JoinGroupFragment"
+            android:label="JoinGroupFragment"/>
 </navigation>
