@@ -21,6 +21,9 @@ enum class ToxSaveStatus {
     BadProxyType,
     ProxyNotFound,
     SaveNotFound,
+
+    /** The profile is protected by this device, and this device cannot open it (see [DeviceKeyProblem]). */
+    DeviceKeyUnavailable,
 }
 
 fun testToxSave(options: SaveOptions, password: String?): ToxSaveStatus = try {

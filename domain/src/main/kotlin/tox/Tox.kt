@@ -7,13 +7,10 @@
 package im.toxi.domain.tox
 
 import android.util.Log
-import im.tox.tox4j.core.data.ToxPassSalt
 import im.tox.tox4j.core.exceptions.ToxBootstrapException
 import im.tox.tox4j.core.exceptions.ToxNewException
-import im.tox.tox4j.crypto.ToxCryptoConstants
-import im.tox.tox4j.crypto.exceptions.ToxDecryptionException
-import im.tox.tox4j.impl.jni.PassKey
-import im.tox.tox4j.impl.jni.ToxCryptoImpl
+import im.tox.tox4j.crypto.exceptions.ToxEncryptionException
+import im.tox.tox4j.crypto.exceptions.ToxKeyDerivationException
 import im.toxi.core.repository.ContactRepository
 import im.toxi.core.repository.UserRepository
 import im.toxi.core.vo.ChatId
@@ -26,14 +23,20 @@ import im.toxi.core.vo.GroupVoice
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.PublicKey
 import im.toxi.core.vo.UserStatus
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.collections.forEach as kForEach
-import kotlin.random.Random
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -49,7 +52,7 @@ open class Tox @Inject constructor(
     private val scope: CoroutineScope,
     private val contactRepository: ContactRepository,
     private val userRepository: UserRepository,
-    private val saveManager: SaveManager,
+    private val profileStore: ProfileStore,
     private val nodeRegistry: BootstrapNodeRegistry,
 ) : ToxGroups {
     val toxId: ToxID get() = tox.getToxId()
@@ -80,26 +83,63 @@ open class Tox @Inject constructor(
 
     // Once Tox runs, only read or replaced while holding saveMutex: closing a
     // PassKey frees its native slot, which the next derived key can reuse.
-    private var passkey: PassKey? = null
+    private var key: ProfileKey? = null
+
+    /** The user's password of the running profile; null if it has none. */
+    @Volatile
     var password: String? = null
         private set
 
-    fun changePassword(new: String?) {
-        val newKey = if (new.isNullOrEmpty()) {
-            null
-        } else {
-            val salt = ByteArray(ToxCryptoConstants.SALT_LENGTH)
-            Random.Default.nextBytes(salt)
-            ToxCryptoImpl.passKeyDeriveWithSalt(new.toByteArray(), ToxPassSalt(salt))
-        }
-        password = new
-        save { replacePassKey(newKey) }
+    private val _protection = MutableStateFlow<ProfileProtection>(ProfileProtection.Pending)
+
+    /** How the profile file is stored, as of the last write; [ProfileProtection.Pending] before the first. */
+    val protection: StateFlow<ProfileProtection> = _protection.asStateFlow()
+
+    /** The outcome of [changePassword]. */
+    enum class PasswordChange {
+        Done,
+
+        /** The password was to be removed, and the device protection could not be set up: it stays. */
+        DeviceProtectionFailed,
+
+        /** The profile could not be written with the new key: everything stays as it was. */
+        NotWritten,
     }
 
-    private fun replacePassKey(key: PassKey?) {
-        val old = passkey
-        passkey = key
-        old?.close()
+    /**
+     * Sets the user's password, or removes it if [new] is null or empty. Without a password the profile is
+     * protected by this device again, never written in the clear: if that cannot be set up, the password
+     * stays. The profile is written with the new key and checked before it replaces the old file; only
+     * then is the new key in use. The key derivation runs in the background.
+     */
+    fun changePassword(new: String?): Deferred<PasswordChange> = scope.async {
+        saveMutex.withLock {
+            val newKey = try {
+                if (new.isNullOrEmpty()) profileStore.deviceKey(publicKey) else profileStore.passwordKey(new)
+            } catch (e: DeviceProtectionException) {
+                Log.e(TAG, "The password stays: the device protection could not be set up (${e.code})")
+                return@withLock PasswordChange.DeviceProtectionFailed
+            } catch (e: ToxKeyDerivationException) {
+                Log.e(TAG, "No key could be derived for the new password (${e.code})")
+                return@withLock PasswordChange.NotWritten
+            }
+            if (!writeProfile(newKey)) {
+                newKey.close()
+                return@withLock PasswordChange.NotWritten
+            }
+            replaceKey(newKey)
+            password = (newKey as? ProfileKey.Password)?.password
+            _protection.value = newKey.protection()
+            // Only now that the profile is on disk with the password.
+            if (newKey is ProfileKey.Password) profileStore.forgetDeviceKey(publicKey)
+            PasswordChange.Done
+        }
+    }
+
+    private fun replaceKey(new: ProfileKey?) {
+        val old = key
+        key = new
+        if (old !== new) old?.close()
     }
 
     // Replaced by switchNetwork while other threads call into it.
@@ -118,26 +158,26 @@ open class Tox @Inject constructor(
     // Serialises start-up of the loops, switchNetwork and stop.
     private val lifecycleMutex = Mutex()
 
-    fun start(saveOption: SaveOptions, password: String?, listener: ToxEventListener, avListener: ToxAvEventListener) {
-        tox = if (password == null) {
-            replacePassKey(null)
+    /**
+     * Starts toxcore with the profile in [saveOption], which is toxcore's save data in the clear (or none,
+     * for a new profile). The profile is written back with [key]; without one (a new profile, an imported
+     * one without a password, or one from an older version) Tox protects it with this device's keystore
+     * when it first writes it, and only if that cannot be set up writes it unencrypted, as before. [key]
+     * belongs to Tox from here on, also if this throws.
+     */
+    fun start(saveOption: SaveOptions, key: ProfileKey?, listener: ToxEventListener, avListener: ToxAvEventListener) {
+        tox = try {
             ToxWrapper(listener, avListener, saveOption)
-        } else {
-            val saveData = checkNotNull(saveOption.saveData) { "An encrypted profile needs save data" }
-            val key = ToxCryptoImpl.passKeyDeriveWithSalt(password.toByteArray(), ToxCryptoImpl.getSalt(saveData))
-            val decrypted = try {
-                ToxCryptoImpl.decrypt(key, saveData)
-            } catch (e: ToxDecryptionException) {
-                key.close()
-                throw e
-            }
-            replacePassKey(key)
-            ToxWrapper(listener, avListener, saveOption.copy(saveData = decrypted))
+        } catch (e: ToxNewException) {
+            key?.close()
+            throw e
         }
+        replaceKey(key)
+        password = (key as? ProfileKey.Password)?.password
+        _protection.value = key?.protection() ?: ProfileProtection.Pending
 
         this.listener = listener
         this.avListener = avListener
-        this.password = password
         network = saveOption.copy(saveData = null)
         started = true
 
@@ -260,26 +300,50 @@ open class Tox @Inject constructor(
             stopLoops()
             save().join()
             tox.stop()
-            saveMutex.withLock { replacePassKey(null) }
+            saveMutex.withLock {
+                replaceKey(null)
+                _protection.value = ProfileProtection.Pending
+            }
             started = false
         }
     }
 
     private val saveMutex = Mutex()
-    private fun save(beforeSave: () -> Unit = {}) = scope.launch {
+
+    /**
+     * Writes the profile. The job ends cancelled, and the old file stays, if it could not be written; the
+     * next write tries again.
+     */
+    private fun save() = scope.launch {
         saveMutex.withLock {
-            beforeSave()
-            saveManager.save(publicKey, encryptedSaveData())
+            if (key == null && _protection.value == ProfileProtection.Pending) protectWithDevice()
+            if (!writeProfile(key)) throw CancellationException("The profile was not written")
+            key?.let { _protection.value = it.protection() }
         }
     }
 
-    // Call with saveMutex held.
-    private fun encryptedSaveData(): ByteArray {
-        val passkey = passkey
-        return if (passkey == null) {
-            tox.getSaveData()
-        } else {
-            ToxCryptoImpl.encrypt(passkey, tox.getSaveData())
+    // Call with saveMutex held. Once per start: a profile that stays unprotected is written as before.
+    private fun protectWithDevice() {
+        try {
+            replaceKey(profileStore.deviceKey(publicKey))
+        } catch (e: DeviceProtectionException) {
+            Log.e(TAG, "The profile is written unencrypted: its device protection could not be set up (${e.code})")
+            _protection.value = ProfileProtection.Unprotected(e.code)
+        }
+    }
+
+    // Call with saveMutex held. Whether the profile is on disk, written with [key].
+    private fun writeProfile(key: ProfileKey?): Boolean {
+        val saveData = tox.getSaveData()
+        return try {
+            profileStore.write(publicKey, saveData, key)
+            true
+        } catch (e: IOException) {
+            // The class only: a message could carry a path.
+            Log.e(TAG, "The profile was not written (${e.javaClass.simpleName})")
+            false
+        } finally {
+            saveData.fill(0)
         }
     }
 
@@ -329,7 +393,20 @@ open class Tox @Inject constructor(
     fun sendMessage(publicKey: PublicKey, message: String, type: MessageType) =
         tox.sendMessage(publicKey, message, type)
 
-    suspend fun getSaveData(): ByteArray = saveMutex.withLock { encryptedSaveData() }
+    /**
+     * A copy of the profile for a backup: encrypted with toxencryptsave under [password], which other Tox
+     * clients read, or in the clear if [password] is null. The device protection is never part of it: a
+     * copy that only this device could open would be no backup.
+     */
+    @Throws(ToxKeyDerivationException::class, ToxEncryptionException::class)
+    suspend fun exportProfile(password: String?): ByteArray = saveMutex.withLock {
+        val saveData = tox.getSaveData()
+        try {
+            profileStore.export(saveData, password)
+        } finally {
+            saveData.fill(0)
+        }
+    }
 
     private fun bootstrap() {
         nodeRegistry.get(4).kForEach { node ->

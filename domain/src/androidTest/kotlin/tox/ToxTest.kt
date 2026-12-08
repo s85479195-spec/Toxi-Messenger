@@ -8,10 +8,12 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import im.toxi.core.db.Database
+import im.toxi.core.db.encryption.KeyUnavailableReason
 import im.toxi.core.repository.ContactRepository
 import im.toxi.core.repository.UserRepository
 import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.PublicKey
+import java.security.GeneralSecurityException
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,7 +33,20 @@ class FakeSaveManager : SaveManager {
     override fun list(): List<String> = listOf()
     override fun load(pk: PublicKey): ByteArray? = null
     override fun save(pk: PublicKey, saveData: ByteArray) {}
+    override fun setAside(pk: PublicKey, suffix: String) {}
 }
+
+/** No keystore: the profile, which goes nowhere here, is written unencrypted. */
+class NoDeviceProfileKeys : DeviceProfileKeys {
+    override fun record(pk: PublicKey): DeviceKeyRecord = DeviceKeyRecord.None
+    override fun load(pk: PublicKey): DeviceSecretResult =
+        DeviceSecretResult.Unavailable(KeyUnavailableReason.KeyFileMissing)
+    override fun create(pk: PublicKey): DeviceSecret = throw GeneralSecurityException("No keystore in this test")
+    override fun delete(pk: PublicKey) {}
+    override fun setAside(pk: PublicKey, suffix: String) {}
+}
+
+private fun profileStore() = ProfileStore(FakeSaveManager(), NoDeviceProfileKeys())
 
 @RunWith(AndroidJUnit4::class)
 class ToxTest {
@@ -48,7 +63,7 @@ class ToxTest {
                 this,
                 contactRepository,
                 userRepository,
-                FakeSaveManager(),
+                profileStore(),
                 FakeBootstrapNodeRegistry(),
             ).apply { isBootstrapNeeded = false }
             tox.start(SaveOptions(null, false, ProxyType.None, "", 0), null, ToxEventListener(), ToxAvEventListener())
@@ -77,7 +92,7 @@ class ToxTest {
             this,
             contactRepository,
             userRepository,
-            FakeSaveManager(),
+            profileStore(),
             FakeBootstrapNodeRegistry(
                 listOf(
                     BootstrapNode(
