@@ -519,7 +519,7 @@ private fun OngoingCallBar(
 
 /** "Today", "Yesterday", else the date. */
 @Composable
-private fun dayLabel(time: Long, now: Long): String {
+internal fun dayLabel(time: Long, now: Long): String {
     val zone = TimeZone.getDefault()
     val today = epochDay(now, zone)
     return remember(time, today) {
