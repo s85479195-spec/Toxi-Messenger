@@ -132,6 +132,10 @@ class SettingsScreenTest {
         )) {
             rule.onNodeWithText(said, substring = true).assertExists()
         }
+        // One paragraph per kind of file, not one block: Android joins lines of a resource unless they are \n.
+        for (paragraph in listOf("Pictures (", "Videos and audio (", "Documents (", "MKV, WebM")) {
+            rule.onNodeWithText("\n\n$paragraph", substring = true).assertExists()
+        }
         saveScreenshot(rule.activity.window.decorView, "settings-privacy-metadata-dark")
 
         state = defaults.copy(removeMetadata = false, anonymiseFileNames = true, sendTyping = false)
