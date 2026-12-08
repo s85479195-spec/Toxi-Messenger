@@ -2763,3 +2763,25 @@ Nicht geprüft bleibt, was §30 aufzählt, vor allem der echte Android Keystore 
 anderes Gerät und die Dauer der Schlüsselableitung beim Start. Der Hinweis zum Export beim ersten Start, den §30 als
 offen nennt, folgt gesondert.
 
+### Nachtrag zu §30: Hinweis zum Export auf der Startseite
+
+Der in §30 offene Punkt „Hinweis zum Export“ ist umgesetzt. Solange nur dieses Gerät das Profil öffnen kann
+(`Tox.protection` ist `Device`: kein Passwort, Geräteschutz eingerichtet), zeigt die Startseite über den Chats einen
+Hinweis: Nur dieses Gerät kann das Profil öffnen; nach einem Gerätewechsel oder einem zurückgesetzten Keystore bringt
+nur ein Export die Identität zurück. Knöpfe: „Export…“ (der Export-Dialog aus §30) und ein Schließen-Knopf
+(„Export-Hinweis ausblenden“). Ein erfolgreicher, zurückgelesener Export oder das Schließen beendet den Hinweis
+dauerhaft (`Settings.profileExportReminded`). Mit Passwort oder ungeschütztem Profil erscheint er nicht – beide
+kommen mit den App-Daten mit. Kein Dialog, der den Start blockiert: Der Hinweis lässt die Chats benutzbar.
+
+- **Design-System:** `Banner` hat einen optionalen Schließen-Knopf (`dismiss`: Beschriftung für Screenreader und
+  Aktion), 48 dp groß; die übrigen Banner sind unverändert.
+- **Tests:** `HomeScreenTest` (Text, beide Knöpfe, deutsche Fassung, Screenshot `home-export-reminder`),
+  `ComponentsTest` (Schließen-Knopf nur, wo gesetzt, Zielgröße, Aktion), `ContactListViewModelTest` mit echtem
+  toxcore: ein neues Profil ohne Passwort bekommt den Hinweis, Schließen beendet ihn und speichert das; nach dem
+  Setzen eines Passworts verschwindet er, ohne als erledigt gespeichert zu werden.
+- **Geprüft bisher:** die betroffenen Testklassen (122 Tests, alle bestanden), ktlint. Der vollständige Build ohne
+  Cache folgt mit dem nächsten Zusammenführen (C4).
+- **Nicht geprüft:** Gerät; dass der Export über die Dateiauswahl den Hinweis beendet, folgt aus dem Code
+  (`writeAndCheck` nach erfolgreicher Prüfung), ist aber wie der ganze Weg über das Storage Access Framework nicht
+  getestet.
+
