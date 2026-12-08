@@ -27,9 +27,10 @@ private const val WORK_DIR = "outgoing"
  * - The work is done on the IO dispatcher and stops when the calling
  *   coroutine is cancelled; no copy is left then.
  * - Which formats are cleaned, and how, is described at [ScrubEngine],
- *   [JpegScrubber], [PngScrubber], [WebpScrubber], [GifScrubber] and
- *   [ZipScrubber]. Everything else, video, PDF, HEIC, AVIF and TIFF
- *   included, is [ScrubResult.CannotClean].
+ *   [JpegScrubber], [PngScrubber], [WebpScrubber], [GifScrubber],
+ *   [ZipScrubber] and [IsoMediaScrubber] (MP4, MOV, M4A, 3GP). Everything
+ *   else, MKV/WebM, PDF, HEIC, AVIF and TIFF included, is
+ *   [ScrubResult.CannotClean].
  */
 @Singleton
 class MetadataScrubber @Inject constructor(private val context: Context) {
@@ -63,7 +64,10 @@ class MetadataScrubber @Inject constructor(private val context: Context) {
         }
     }
 
-    /** Whether the platform still reads [file] as a picture (its header and size; the pixels are not decoded). */
+    /**
+     * Whether the platform still reads [file] as a picture (its header and size; the pixels are not decoded).
+     * Videos are not asked here: [ScrubEngine] reads them again with its own rules.
+     */
     private fun decodes(file: File): Boolean {
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, options)

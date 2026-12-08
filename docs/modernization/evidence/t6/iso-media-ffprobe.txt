@@ -1,0 +1,57 @@
+# IsoMediaScrubber against FFmpeg: ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers
+
+## audio.m4a (2577 bytes, cleaned 2577 bytes)
+ok   ffprobe reads it without a warning
+ok   same picture and sound streams:
+       codec_name=aac|codec_type=audio|sample_rate=8000|channels=1|duration=0.500000|nb_frames=5
+     data streams (timecode, timed metadata): 0 before, 0 after
+ok   all 5 packets identical (size, timestamps, MD5)
+ok   decodes to the end without an error
+     tags before: tag:creation_time=2026-05-01T10:00:00.000000Z|tag:language=und|tag:handler_name=SoundHandler|tag:vendor_id=[0][0][0][0]  tag:major_brand=M4A |tag:minor_version=512|tag:compatible_brands=M4A isomiso2|tag:creation_time=2026-05-01T10:00:00.000000Z|tag:title=SECRET-COMMENT-shot-at-home|tag:artist=SECRET-AUTHOR-Erika-Mustermann|tag:encoder=Lavf60.16.100 
+     tags after:  tag:language=und|tag:handler_name=SoundHandler|tag:vendor_id=[0][0][0][0] tag:major_brand=M4A |tag:minor_version=512|tag:compatible_brands=M4A isomiso2 
+
+## faststart.mp4 (7061 bytes, cleaned 7061 bytes)
+ok   ffprobe reads it without a warning
+ok   same picture and sound streams:
+       codec_name=h264|codec_type=video|width=64|height=48|pix_fmt=yuv420p|duration=0.500000|nb_frames=5
+       codec_name=aac|codec_type=audio|sample_rate=8000|channels=1|duration=0.500000|nb_frames=5
+     data streams (timecode, timed metadata): 0 before, 0 after
+ok   all 10 packets identical (size, timestamps, MD5)
+ok   decodes to the end without an error
+     tags before: tag:creation_time=2026-05-01T10:00:00.000000Z|tag:language=und|tag:handler_name=VideoHandler|tag:vendor_id=[0][0][0][0]|tag:encoder=Lavc60.31.102 libx264 tag:creation_time=2026-05-01T10:00:00.000000Z|tag:language=und|tag:handler_name=SoundHandler|tag:vendor_id=[0][0][0][0] tag:major_brand=isom|tag:minor_version=512|tag:compatible_brands=isomiso2avc1mp41|tag:creation_time=2026-05-01T10:00:00.000000Z|tag:title=SECRET-COMMENT-shot-at-home|tag:artist=SECRET-AUTHOR-Erika-Mustermann|tag:encoder=Lavf60.16.100|tag:comment=SECRET-COMMENT-shot-at-home|tag:location-eng=+52.5200+013.4050/|tag:location=+52.5200+013.4050/ 
+     tags after:  tag:language=und|tag:handler_name=VideoHandler|tag:vendor_id=[0][0][0][0]|tag:encoder=Lavc60.31.102 libx264 tag:language=und|tag:handler_name=SoundHandler|tag:vendor_id=[0][0][0][0] tag:major_brand=isom|tag:minor_version=512|tag:compatible_brands=isomiso2avc1mp41 
+
+## fragmented.mp4 (12276 bytes, cleaned 12276 bytes)
+ok   ffprobe reads it without a warning
+ok   same picture and sound streams:
+       codec_name=h264|codec_type=video|width=64|height=48|pix_fmt=yuv420p|duration=1.128027|nb_frames=N/A
+       codec_name=aac|codec_type=audio|sample_rate=8000|channels=1|duration=1.128000|nb_frames=N/A
+     data streams (timecode, timed metadata): 0 before, 0 after
+ok   all 19 packets identical (size, timestamps, MD5)
+ok   decodes to the end without an error
+     tags before: tag:creation_time=2026-05-01T10:00:00.000000Z|tag:language=und|tag:handler_name=VideoHandler|tag:vendor_id=[0][0][0][0]|tag:encoder=Lavc60.31.102 libx264 tag:creation_time=2026-05-01T10:00:00.000000Z|tag:language=und|tag:handler_name=SoundHandler|tag:vendor_id=[0][0][0][0] tag:major_brand=iso5|tag:minor_version=512|tag:compatible_brands=iso5iso6mp41|tag:creation_time=2026-05-01T10:00:00.000000Z|tag:title=SECRET-COMMENT-shot-at-home|tag:artist=SECRET-AUTHOR-Erika-Mustermann|tag:encoder=Lavf60.16.100|tag:location-eng=+52.5200+013.4050/|tag:location=+52.5200+013.4050/ 
+     tags after:  tag:language=und|tag:handler_name=VideoHandler|tag:vendor_id=[0][0][0][0]|tag:encoder=Lavc60.31.102 libx264 tag:language=und|tag:handler_name=SoundHandler|tag:vendor_id=[0][0][0][0] tag:major_brand=iso5|tag:minor_version=512|tag:compatible_brands=iso5iso6mp41 
+
+## quicktime.mov (8007 bytes, cleaned 8007 bytes)
+ok   ffprobe reads it without a warning
+ok   same picture and sound streams:
+       codec_name=h264|codec_type=video|width=64|height=48|pix_fmt=yuv420p|duration=0.500000|nb_frames=5
+       codec_name=aac|codec_type=audio|sample_rate=8000|channels=1|duration=0.500000|nb_frames=5
+     data streams (timecode, timed metadata): 1 before, 0 after
+ok   all 10 packets identical (size, timestamps, MD5)
+ok   decodes to the end without an error
+     tags before: tag:creation_time=2026-05-01T10:00:00.000000Z|tag:handler_name=VideoHandler|tag:vendor_id=FFMP|tag:encoder=Lavc60.31.102 libx264|tag:timecode=10:11:13:3 tag:creation_time=2026-05-01T10:00:00.000000Z|tag:handler_name=SoundHandler|tag:vendor_id=[0][0][0][0] tag:creation_time=2026-05-01T10:00:00.000000Z|tag:language=eng|tag:handler_name=TimeCodeHandler|tag:timecode=10:11:13:3 tag:major_brand=qt  |tag:minor_version=512|tag:compatible_brands=qt  |tag:com.apple.quicktime.author=SECRET-AUTHOR-Erika-Mustermann|tag:timecode=10:11:12:13|tag:com.apple.quicktime.location.ISO6709=+52.5200+013.4050/|tag:com.apple.quicktime.make=SECRET-DEVICE-ToxiCam-9000|tag:creation_time=2026-05-01T10:00:00Z|tag:encoder=Lavf60.16.100 
+     tags after:  tag:handler_name=VideoHandler|tag:vendor_id=FFMP|tag:encoder=Lavc60.31.102 libx264 tag:handler_name=SoundHandler|tag:vendor_id=[0][0][0][0] tag:major_brand=qt  |tag:minor_version=512|tag:compatible_brands=qt   
+
+## video.3gp (6862 bytes, cleaned 6862 bytes)
+ok   ffprobe reads it without a warning
+ok   same picture and sound streams:
+       codec_name=h264|codec_type=video|width=64|height=48|pix_fmt=yuv420p|duration=0.500000|nb_frames=5
+       codec_name=aac|codec_type=audio|sample_rate=8000|channels=1|duration=0.500000|nb_frames=5
+     data streams (timecode, timed metadata): 0 before, 0 after
+ok   all 10 packets identical (size, timestamps, MD5)
+ok   decodes to the end without an error
+     tags before: tag:creation_time=2026-05-01T10:00:00.000000Z|tag:language=und|tag:handler_name=VideoHandler|tag:vendor_id=[0][0][0][0] tag:creation_time=2026-05-01T10:00:00.000000Z|tag:language=und|tag:handler_name=SoundHandler|tag:vendor_id=[0][0][0][0] tag:major_brand=3gp6|tag:minor_version=256|tag:compatible_brands=3gp6isomiso2avc1|tag:creation_time=2026-05-01T10:00:00.000000Z|tag:location-eng=+52.5200+013.4050/|tag:location=+52.5200+013.4050/ 
+     tags after:  tag:language=und|tag:handler_name=VideoHandler|tag:vendor_id=[0][0][0][0] tag:language=und|tag:handler_name=SoundHandler|tag:vendor_id=[0][0][0][0] tag:major_brand=3gp6|tag:minor_version=256|tag:compatible_brands=3gp6isomiso2avc1 
+
+RESULT: all checks passed

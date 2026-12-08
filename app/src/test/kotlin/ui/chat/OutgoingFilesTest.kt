@@ -221,6 +221,51 @@ class OutgoingFilesTest {
         return bytesOf("RIFF", le32(body.size + 4), "WEBP", body)
     }
 
+    /** A small MP4: ftyp, mdat with three frames, moov with one video track, its times and the position in udta. */
+    private fun mp4WithMetadata(): ByteArray {
+        fun box(type: String, vararg parts: Any): ByteArray {
+            val content = bytesOf(*parts)
+            return bytesOf(be32(8 + content.size), type, content)
+        }
+        fun full(type: String, flags: Int, vararg parts: Any) = box(type, 0, 0, 0, flags, *parts)
+        val frames = List(3) { i -> bytesOf("FRAME-$i:", ByteArray(40) { (it * i).toByte() }) }
+        val ftyp = box("ftyp", "isom", be32(512), "isommp41")
+        val mdat = box("mdat", *frames.toTypedArray())
+        val offsets = frames.runningFold(ftyp.size + 8) { at, frame -> at + frame.size }.dropLast(1)
+        val time = be32(0x7A6B5C4D)
+        // Track 1, duration 300, then reserved, layer, group, volume and matrix (52 bytes), then 64 x 48 pixels.
+        val trackHeader = bytesOf(be32(1), be32(0), be32(300), ByteArray(52), be32(64 shl 16), be32(48 shl 16))
+        val stbl = box(
+            "stbl",
+            full("stsd", 0, be32(1), box("avc1", ByteArray(78), box("avcC", 1, 0x64, 0, 0x0A))),
+            full("stts", 0, be32(1), be32(3), be32(100)),
+            full("stsc", 0, be32(1), be32(1), be32(1), be32(1)),
+            full("stsz", 0, be32(0), be32(3), *frames.map { be32(it.size) }.toTypedArray()),
+            full("stco", 0, be32(3), *offsets.map { be32(it) }.toTypedArray()),
+        )
+        val moov = box(
+            "moov",
+            full("mvhd", 0, time, time, be32(1000), be32(300), be32(0x10000), be16(0x100), ByteArray(70), be32(2)),
+            box(
+                "trak",
+                full("tkhd", 3, time, time, trackHeader),
+                box(
+                    "mdia",
+                    full("mdhd", 0, time, time, be32(1000), be32(300), be16(0x55C4), be16(0)),
+                    full("hdlr", 0, be32(0), "vide", ByteArray(12), "VideoHandler", 0),
+                    box(
+                        "minf",
+                        full("vmhd", 1, ByteArray(8)),
+                        box("dinf", full("dref", 0, be32(1), full("url ", 1))),
+                        stbl,
+                    ),
+                ),
+            ),
+            box("udta", box("\u00A9xyz", be16(SECRET.length), be16(0x15C7), SECRET)),
+        )
+        return bytesOf(ftyp, mdat, moov)
+    }
+
     private fun pick(name: String, content: ByteArray): Uri {
         File(TestFiles.root, name).writeBytes(content)
         val uri = Uri.parse("content://$AUTHORITY/$name")
@@ -295,6 +340,31 @@ class OutgoingFilesTest {
             assertContentEquals(original, File(TestFiles.root, name).readBytes(), "the user's file is as it was")
             assertEquals(emptyList(), work.listFiles().orEmpty().toList(), "the copy is deleted after the transfer")
         }
+    }
+
+    @Test
+    fun `a video is sent as a copy without metadata, of the same size and with the same frames`() {
+        val original = mp4WithMetadata()
+        assertTrue(contains(original, SECRET))
+
+        vm.createFt(pick("clip.mp4", original))
+        offered()
+
+        val offer = tox.files[0]
+        assertEquals("clip.mp4", offer.name)
+        assertEquals(original.size.toLong(), offer.size, "in a video nothing moves: the copy has the same size")
+        assertEquals(offer.size, work.listFiles().orEmpty().single().length())
+        awaitUntil("the note on the row") { rows().single().metadataRemoved }
+
+        val sent = download(0)
+
+        assertFalse(contains(sent, SECRET), "the position is not sent")
+        // ftyp and the frames in mdat are the same bytes at the same places.
+        val moov = String(original, Charsets.ISO_8859_1).indexOf("moov") - 4
+        assertContentEquals(original.copyOfRange(0, moov), sent.copyOfRange(0, moov))
+        assertTrue(contains(sent.copyOfRange(moov, sent.size), "free"), "udta became a free box")
+        assertContentEquals(original, File(TestFiles.root, "clip.mp4").readBytes(), "the user's file is as it was")
+        assertEquals(emptyList(), work.listFiles().orEmpty().toList(), "the copy is deleted after the transfer")
     }
 
     @Test

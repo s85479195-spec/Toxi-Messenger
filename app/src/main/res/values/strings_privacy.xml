@@ -6,9 +6,11 @@
 
 Pictures (JPEG, PNG, WebP, GIF): location, camera, date, comments and other added data are removed. The picture is not recompressed and keeps its rotation.
 
+Videos and audio (MP4, MOV, M4A, 3GP): title, location, device, recording date, cover and other added data are removed, as are tracks that only hold such data, such as positions or timecode. Picture and sound are not recompressed. Toxi asks before sending a video with subtitles or other kinds of tracks.
+
 Documents (Word, Excel, PowerPoint, OpenDocument): author, company, dates and other document properties are removed, also from pictures of those four formats inside. Names on comments and tracked changes stay.
 
-Videos, PDF, HEIC and all other files cannot be cleaned: Toxi asks before it sends one as it is.</string>
+MKV, WebM, PDF, HEIC, AVIF and all other files cannot be cleaned: Toxi asks before it sends one as it is.</string>
     <string name="privacy_anonymise_names">Anonymise file names</string>
     <string name="privacy_anonymise_names_hint">Sends every file under a random name that keeps only the ending, such as k3v9x2ab.jpg. A file name can give away a date or what the file is about. Only the contact you send the file to sees the name, and they will no longer see what the file was called.</string>
     <string name="privacy_send_typing">Send typing notifications</string>

@@ -2010,3 +2010,153 @@ behalten). Danach auf `main`, KSP-Caches gelöscht: `./gradlew --max-workers=2 b
 | Test-APK | 1 180 913 Bytes, kompiliert; nicht ausgeführt (kein Emulator) |
 
 Nicht geprüft bleibt, was §26 aufzählt (Gerät, andere Clients, falsches Passwort beim Beitritt, volles Peer-Limit).
+
+## 27. T6 Teil 2: Metadaten aus MP4/MOV entfernen
+
+**Was.** Videos und Audio im ISO-Basismedienformat (ISO/IEC 14496-12) und im QuickTime-Format – MP4, MOV,
+M4A/M4V, 3GP/3G2 – gehen mit eingeschaltetem „Metadaten entfernen“ jetzt als bereinigte Kopie hinaus, statt nur die
+Rückfrage aus §19 zu bekommen. Reines JVM in `domain/metadata/IsoMediaScrubber.kt`, eingehängt in `ScrubEngine`
+(neues `ScrubFormat.IsoMedia`); `ChatViewModel`, `FileTransferManager` und die Rückfrage bleiben, wie sie sind.
+Nichts wird dekodiert, kodiert oder neu gemuxt, keine neue Abhängigkeit, keine Schema-Änderung.
+
+**Erkennung am Inhalt**, nicht an Name oder MIME-Typ: erster Kasten `ftyp`, dessen Hauptmarke kein Standbild ist,
+oder – bei alten QuickTime-Dateien ohne `ftyp` – `moov`, `mdat`, `wide`, `free`, `skip` oder `pnot`. MKV/WebM
+(EBML), DASH-Segmente (`styp`), HEIC und AVIF zählen nicht dazu und bekommen weiter die Rückfrage.
+
+**Entscheidung: an Ort und Stelle überschreiben, nicht herausschneiden.** Jeder Kasten, der weg muss, wird ein
+`free`-Kasten derselben Größe, mit demselben Größenfeld (32 oder 64 Bit) und nur Nullen dahinter; kein Byte
+verschiebt sich. Damit bleiben alle Positionsangaben der Datei richtig, ohne dass Toxi eine davon anfasst:
+`stco`/`co64` (Lage der Chunks), in fragmentierten Dateien `base_data_offset` in `tfhd`, `data_offset` in `trun`, die
+Referenzen in `sidx` und die `moof`-Positionen in `mfra`/`tfra`. Herausschneiden hätte verlangt, all diese Tabellen
+umzurechnen, für 64-Bit-Positionen und Fragmente jeweils eigens; ein Rechenfehler zeigt falsche Bilder oder bricht
+die Datei, und hier läuft kein echter Player, der das merken würde. Überschreiben dagegen lässt sich im Test Byte für
+Byte nachprüfen (jedes geänderte Byte liegt in einem entfernten Kasten, einem Zeitfeld oder in ungenutzten Bytes von
+`mdat`). `free` darf nach ISO/IEC 14496-12 in jedem Container stehen und wird von Lesern übersprungen. **Preis:** die
+Kopie ist genauso groß wie das Original, und dass und wie viel entfernt wurde, sieht man an den `free`-Kästen. Nur
+Samsungs Anhang am Dateiende wird abgeschnitten (auf ihn zeigt nichts).
+
+**Ablauf.** Das Video wird einmal ganz in den App-Cache kopiert (der Index `moov` darf hinter den Mediendaten
+liegen) und dann mit `RandomAccessFile` gelesen: Kastenköpfe, `moov` und die Kästen der Fragmente, nie die
+Mediendaten selbst. Erst entsteht der ganze Plan, dann wird geschrieben; danach liest Toxi die Kopie mit denselben
+Regeln noch einmal – sie muss gültig sein und darf nichts mehr zu entfernen haben, sonst `CannotClean`. Das ersetzt
+für Videos die Prüfung mit `BitmapFactory`. Ist nichts zu entfernen, geht das Original hinaus (`Unchanged`).
+
+**Regel je Kasten:**
+
+| Kasten | Regel | Grund |
+|---|---|---|
+| `ftyp` | bleibt; muss der erste Kasten sein; eine Standbild-Marke (`mif1`, `msf1`, `heic`, `avif`, `crx ` …) unter Haupt- oder kompatiblen Marken → Rückfrage | HEIF, AVIF, Canon CR3 nutzen dasselbe Format (siehe unten) |
+| `mvhd`, `tkhd`, `mdhd` | bleiben; Erstellungs- und Änderungszeit werden 0, Version und Größe bleiben (die Größe je Version wird geprüft) | Aufnahmezeit |
+| in `moov`: `iods`, `mvex` (`mehd`, `trex`, `leva`, `trep`), QuickTime `ctab`, `clip`; in `trak`: `tref`, `edts` (Schnittliste), `trgr`, QuickTime `load`, `imap`, `matt`, `txas`, `tapt`, `clip`; in `mdia`: `hdlr`, `elng`; in `minf`: `vmhd`, `smhd`, `hmhd`, `nmhd`, `sthd`, `gmhd`, `hdlr`, `dinf`/`dref`; `stbl` mit `stsd` (Codecs), `stts`, `ctts`, `cslg`, `stss`, `stps`, `sdtp`, `stsh`, `padb`, `stdp`, `sbgp`, `sgpd`, `subs`, `csgp`, `stsc`, `stsz`/`stz2`, `stco`/`co64` | bleiben Byte für Byte | für die Wiedergabe nötig; die Drehung (Matrix in `tkhd`) bleibt |
+| `mdat` | bleibt; in Dateien ohne Fragmente wird jedes Byte genullt, das keine behaltene Spur als Sample benutzt | Samples entfernter Spuren, liegengebliebene Reste |
+| `udta` und `meta`, auf jeder Ebene | → `free` | Titel, Interpret, Kommentar, Cover (`covr`), Ort (`©xyz`, `loci`), `XMP_`, Apples `keys`/`ilst` (Ort, Hersteller, Modell, Software, Datum), Samsungs `smta`, Androids `com.android.*`, GoPros Kameradaten, 3GPP `titl`/`auth`/…, Nero-Kapitel `chpl`, jeder `©…`-Eintrag |
+| `uuid`, auf jeder Ebene | → `free`; die drei PIFF-Schutzkästen → geschützt | XMP (`be7acfcb-…`), C2PA, Herstellerdaten |
+| `pnot`, `PICT` | → `free` | QuickTime-Vorschaubild |
+| `prft` | → `free` | Uhrzeit des Erzeugers (NTP) |
+| `free`, `skip`, `wide` | Inhalt genullt | kann Reste alter Metadaten enthalten |
+| Spur mit Handler `meta` (zeitgesteuerte Metadaten: iPhone `mebx`, GoPro `gpmd` …) oder `tmcd` (Timecode) | ganze Spur → `free`, ihre Samples nach der `mdat`-Regel genullt; Verweise (`tref`) behaltener Spuren, die nur auf entfernte zeigen → `free`; ein Verweis auf behaltene **und** entfernte Spuren → Rückfrage | Positionen, Gesichter, Sensordaten; Timecode ist oft die Uhrzeit der Aufnahme |
+| Spur mit anderem Handler als `vide`, `soun`, `meta`, `tmcd` (Untertitel `text`/`sbtl`/`subt`, `clcp`, Hint, Bildfolgen `pict` …) | Rückfrage | Inhalt nicht beurteilbar; Drohnen schreiben z. B. GPS-Daten in Untertitel |
+| `moof` (`mfhd`, `traf` mit `tfhd`, `tfdt`, `trun`, `sbgp`, `sgpd`, `subs`, `saiz`, `saio`, `sdtp`), `sidx`, `ssix`, `styp`, `pdin`, `mfra` (`tfra`, `mfro`) | bleiben | Fragmente; `meta`, `udta`, `uuid` und Unbekanntes darin → `free` |
+| Samsungs Anhang (Blöcke, Verzeichnis `SEFH`, Länge, `SEFT`) hinter dem letzten Kasten | abgeschnitten, wenn das Verzeichnis stimmig ist und die Kästen genau dort enden; sonst Rückfrage | Aufnahmezeit, Ländercode u. a. |
+| unbekannter Kasten, auf jeder Ebene | → `free` | ISO/IEC 14496-12 verlangt, dass Leser unbekannte Kästen überspringen; was ein Player braucht, steht oben. Konservativ im Sinn des Datenschutzes: nichts Unbekanntes geht unbesehen hinaus |
+| Strukturkasten an falscher Stelle (`moov` in `moov`, `trak` in `trak`, `mdat` in `moov` …) | beschädigt → Rückfrage | |
+| `cmov` (komprimiertes `moov`), `rmra` (Referenzfilm), Datenreferenz auf eine andere Datei oder mit Pfad, `saiz`/`saio` außerhalb von Fragmenten | Rückfrage | Toxi kann nicht hineinsehen bzw. nicht prüfen, worauf sie zeigen |
+| Beschreibungen `encv`, `enca`, `enct`, `encs`, `encf`, `encm`, `drms`, `drmi`, `aavd`; `sinf` in einer Beschreibung; `pssh`; `senc`; PIFF-UUIDs | geschützt → Rückfrage | verschlüsselt oder DRM |
+
+**Streng:** falsche oder abgeschnittene Größen, Größe 0 unterhalb der obersten Ebene (oben heißt 0 „bis zum
+Dateiende“, ist also immer der letzte Kasten), 64-Bit-Größe unter 16, Bytes nach dem letzten Kasten, fehlendes `moov`
+oder `mdat`, zwei `moov`, `ftyp` nicht vorn, Pflichtkästen nicht genau einmal (`mvhd`, `tkhd`, `mdia`, `mdhd`, `hdlr`,
+`minf`, `dinf`, `dref`, `stbl`, `stsd`, `stsc`, `stsz`/`stz2`, `stco`/`co64`, `mfhd`, `tfhd`), unbekannte Versionen,
+Probentabellen, die nicht zusammenpassen, Samples außerhalb von `mdat`, doppelte Track-IDs, Fragmente ohne `mvex`
+→ `CannotClean`, keine Ausgabedatei. **Tiefe:** Toxi steigt nur in die Container der Tabelle ab (am tiefsten
+`moov/trak/mdia/minf/stbl/stsd` und `…/dinf/dref`); ein Strukturkasten anderswo ist ein Fehler, und was überschrieben
+wird, liest Toxi gar nicht – beliebig tiefe Verschachtelung kann weder durchrutschen noch den Parser in die Tiefe
+treiben. **Grenzen:** `stsd` 1 MiB, je Probentabelle 8 MiB, 16 Mio. Samples je Spur, 1 Mio. Chunks je Datei,
+darüber Rückfrage (reicht für viele Stunden Video).
+
+**Fragmentierte Dateien** (`moof`) gehen, weil sich keine Position ändert. Dort wird `mdat` aber nicht nach
+ungenutzten Bytes durchsucht (die Samples stehen in den Fragmenten, deren `trun`-Tabellen Toxi nicht nachrechnet),
+und eine Spur, die entfernt werden müsste, führt zur Rückfrage. **64-Bit-Größen** (`mdat` über 4 GiB) und `co64`
+gehen ebenfalls.
+
+**HEIC/HEIF/AVIF: weiter Rückfrage.** Dort liegen Exif und XMP als eigene Items im obersten `meta`, gefunden über
+`iinf`, `iloc` und `iref`. Sie sauber zu entfernen hieße, `iinf`, `iloc`, `iref` und `ipma` gemeinsam
+umzuschreiben (mit Gitterbildern, Vorschaubildern, Alpha- und Tiefenbildern und den drei Lageverfahren von `iloc`)
+und die Item-Daten in `mdat` oder `idat` zu nullen. Mit derselben Strenge prüfen ließe sich das hier nicht: es gibt
+keine echte HEIC-Datei (kein Gerät; FFmpeg 6.1 schreibt kein HEIC, `libheif`/`heif-enc` fehlen), und Robolectrics
+`BitmapFactory` dekodiert kein HEIF – kein Beleg also, dass das Bild danach noch angezeigt wird. Eine Standbild-Marke
+oder ein oberstes `meta` mit Handler `pict` führt deshalb zur Rückfrage, nie zu einem Bild ohne Bilddaten.
+
+**Sichtbare Texte** (EN/DE, `strings_privacy.xml`): neuer Absatz „Videos und Audio (MP4, MOV, M4A, 3GP)“ – was
+entfernt wird, dass Bild und Ton nicht neu komprimiert werden und dass Toxi bei Untertiteln und anderen Spuren
+nachfragt; der Satz zu den Formaten mit Rückfrage nennt jetzt „MKV, WebM, PDF, HEIC, AVIF und alle anderen
+Dateien“. Die Rückfrage selbst nennt keine Formate und bleibt.
+
+**Tests.** `IsoMediaScrubberTest` (18, JVM) mit zwei Arten von Dateien:
+- **Selbst gebaute Filme** (`IsoFixtures.kt`, nach ISO/IEC 14496-12 und den QuickTime-Beschreibungen): Video-, Ton-,
+  Positions- (`mebx`, Samples mit GPS) und Timecode-Spur, `udta` mit `©xyz`, `©mak`, `loci`, `XMP_`, `smta`, `meta`
+  mit `keys`/`ilst`, XMP-`uuid`, `pnot`/`PICT`, `free` mit Geheimnis, liegengebliebene Bytes in `mdat`; Index vorn
+  oder hinten, 32- und 64-Bit-Größen mit `stco` bzw. `co64`, Samsung-Anhang, fragmentierte Filme mit `sidx`,
+  `moof`, `mfra`. Ein **eigener, unabhängiger Leser im Test** prüft danach: kein Geheimnis mehr in der Datei, Größe
+  gleich, jedes geänderte Byte liegt in einem entfernten Kasten, einem Zeitfeld oder ungenutzten `mdat`-Bytes; die
+  Samples jeder behaltenen Spur, über `stsc`/`stsz`/`stco` der **Kopie** aufgesucht, sind dieselben Bytes wie im
+  Original; Zeiten 0; ungenutzte `mdat`-Bytes 0; in fragmentierten Filmen alles außerhalb von `moov` gleich.
+- **Echte kleine Dateien aus FFmpeg 6.1.1** (`domain/src/test/resources/metadata/iso/`, 2,5–12 KiB, aus Testbild und
+  Sinuston erzeugt mit `scripts/fixtures/iso-media/make-fixtures.sh`, nichts heruntergeladen): MP4 mit Index vorn,
+  QuickTime mit Apples `keys` und Timecode-Spur, fragmentiertes MP4 mit `sidx`/`mfra`, M4A mit Cover, 3GP mit
+  `titl`/`auth`/`loci`. Gleiche Prüfungen.
+- **Ablehnung:** 23 Arten beschädigter Filme (Größen, Größe 0, 64-Bit-Größe, Müll am Ende, fehlendes oder doppeltes
+  `moov`, `ftyp` nicht vorn, Strukturkästen an falscher Stelle, zu tiefe Verschachtelung, Tabellen, die nicht
+  passen, Chunks außerhalb von `mdat` …), der Film an **jeder** Byteposition abgeschnitten, 1 500 zufällig
+  veränderte Filme (nie eine Ausnahme; was angenommen wird, behält seine Samples), Abbruch an jedem Prüfpunkt →
+  nie eine Datei im Arbeitsverzeichnis; verschlüsselt (`encv`, `sinf`, `pssh`, `senc`, PIFF) → geschützt; HEIF,
+  AVIF, CR3, Untertitel- und Hint-Spuren, externe Datenreferenzen, `cmov`, gemischte `tref` → Rückfrage.
+- **Größer als der Heap:** ein Film mit **603 980 426 Bytes** läuft in einer Test-JVM mit **536 870 912 Bytes** Heap
+  durch (0,6 s).
+
+`ScrubEngineTest`: MKV, WebM, AVIF und ein DASH-Segment bleiben unberührt (statt MP4). `OutgoingFilesTest` (+1,
+Robolectric, echtes ViewModel, echter `FileTransferManager`): ein MP4 wird als Kopie gleicher Größe angeboten,
+gesendet ohne Geheimnis, `ftyp` und Bilddaten byteidentisch, Original unverändert, Kopie danach gelöscht.
+`SettingsScreenTest`: die neuen Sätze stehen im Einstellungstext.
+
+**Wiedergabe, geprüft mit FFmpeg** (`scripts/fixtures/iso-media/check-with-ffprobe.sh`, nur für Tests; Bericht:
+`docs/modernization/evidence/t6/iso-media-ffprobe.txt`): Für alle fünf FFmpeg-Dateien liest `ffprobe` 6.1.1 die
+bereinigte Kopie ohne Warnung, Bild- und Tonspuren sind dieselben, alle Pakete sind gleich (Größe, Zeitstempel,
+MD5 per `framemd5`: m4a 5, faststart 10, fragmented 19, mov 10, 3gp 10), und `ffmpeg -f null` dekodiert die Kopie
+ohne Fehler bis zum Ende. Titel, Interpret, Kommentar, Ort, Gerät und Datum fehlen danach; die Timecode-Spur der
+MOV ist weg (1 Datenspur vorher, 0 nachher).
+
+| Schritt (Stand dieses Abschnitts) | Ergebnis |
+|---|---|
+| `./gradlew build assembleDebugAndroidTest` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | **gebaut + getestet**: BUILD SUCCESSFUL (17 min 51 s); 865 Unit-Tests (app 630, core 89, domain 146), 0 übersprungen, 0 fehlgeschlagen. Neu: 19 (domain 18, app 1). Die app-Tests liefen in diesem Lauf; die domain-Tests (alle 146, mit nativen Tests) liefen unmittelbar davor auf demselben Stand und waren deshalb „up to date“; core kam aus dem Build-Cache (in §27 unverändert) |
+| Prüfung mit FFmpeg 6.1.1 | 5/5 Dateien: ffprobe ohne Warnung, alle Pakete gleich, Kopie dekodiert bis zum Ende (Bericht in `evidence/t6/`) |
+| Instrumentierte Tests | **nur gebaut** (Test-APK 1 180 913 Bytes), nicht ausgeführt (kein Emulator); keine neuen, keine neue Dagger-Bindung |
+| Lint | app 0 Fehler, 12 Warnungen, domain 1 Warnung, core und tox4j keine – keine davon in einer Datei von §27 |
+| ktlint | sauber |
+| `reuse lint` | konform (1056 Dateien mit Urheber- und Lizenzangabe) |
+| Release-APK (unsigniert) | 16 570 652 Bytes (8 048 mehr als auf `main`) |
+| Neue Abhängigkeiten | keine; FFmpeg nur auf der Baumaschine, um die Testdateien zu erzeugen und die Kopien zu prüfen |
+
+**Nicht verifiziert:**
+- **Kein Gerät, kein Emulator, keine echte Kamera-Datei.** Keine Datei von iPhone, Samsung, Pixel, GoPro oder DJI
+  wurde bereinigt; deren Kästen (`mebx`-Spuren, `keys`, `smta`, `SEFT`, GoPro-`udta`) sind nach öffentlichen
+  Beschreibungen nachgebaut. Samsungs Anhang folgt allein dem Leser von ExifTool (`Samsung.pm`); weicht ein Gerät
+  davon ab, kommt die Rückfrage, nicht eine halbe Bereinigung.
+- **Wiedergabe nur mit FFmpeg 6.1.1 geprüft.** Ob Androids `MediaExtractor`/ExoPlayer, die Galerie-Apps,
+  QuickTime, VLC oder Browser `free` mitten in `moov`, `trak`, `tref` oder `stbl` ebenso überspringen, ist nicht
+  ausprobiert (die Norm verlangt es). Die Prüfung in der App liest die Kopie nur mit Toxis eigenem Leser.
+- Große echte Videos (Gigabytes, Stunden) liefen nicht; belegt ist nur, dass die Datei nie im Speicher liegt.
+
+**Bleibt in der Datei:** Name der Handler (`VideoHandler`, bei Apple `Core Media Video`), Kompressorname und
+Hersteller-Kennung in der Codec-Beschreibung (`stsd`, z. B. „Lavc60.31.102 libx264“), Marken in `ftyp`, Dauer,
+Zeitskala, Bildgröße, Drehung, Sprache, Schnittliste; alles in den Samples selbst – etwa die Einstellungen des
+Encoders, die x264 in jedes Video schreibt, oder ins Bild eingeblendete Angaben wie Datum und Ort bei Dashcams;
+in fragmentierten Dateien Bytes in `mdat`, die kein Sample benutzt. Wie groß die entfernten Daten waren, verraten
+die `free`-Kästen.
+
+**Geht verloren, obwohl harmlos:** Titel und Cover von M4A-Musik, Nero-Kapitel, Androids
+`com.android.capture.fps` (eine Galerie erkennt Zeitlupe dann womöglich nicht mehr), Timecode-Spuren und Apples
+`mebx`-Spuren (z. B. Fokusdaten des Kinomodus). Wer das behalten will, schaltet „Metadaten entfernen“ aus.
+
+**Kosten:** Das Video liegt während der Bereinigung einmal ganz im App-Cache (so groß wie das Original); reicht
+der Platz nicht, schlägt das Kopieren fehl und es kommt die Rückfrage wie bei jedem anderen Fehler.
