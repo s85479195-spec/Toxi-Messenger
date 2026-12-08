@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2020-2022 aTox contributors
+// SPDX-FileCopyrightText: 2026 Toxi contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -41,6 +42,8 @@ class ContactDaoTest {
         avatarUri = "uri",
         hasUnreadMessages = true,
         draftMessage = "i made this",
+        muted = true,
+        pinned = true,
     )
 
     private val second = first.copy(publicKey = "5678")
@@ -107,7 +110,7 @@ class ContactDaoTest {
 
     @Test
     fun setters() = runTest {
-        dao.save(second)
+        dao.save(second.copy(muted = false, pinned = false))
         dao.setName(second.publicKey, first.name)
         dao.setStatusMessage(second.publicKey, first.statusMessage)
         dao.setLastMessage(second.publicKey, first.lastMessage)
@@ -115,8 +118,9 @@ class ContactDaoTest {
         dao.setConnectionStatus(second.publicKey, first.connectionStatus)
         dao.setTyping(second.publicKey, first.typing)
         dao.setAvatarUri(second.publicKey, first.avatarUri)
-        dao.setHasUnreadMessages(second.publicKey, first.hasUnreadMessages)
         dao.setDraftMessage(second.publicKey, first.draftMessage)
+        dao.setMuted(second.publicKey, first.muted)
+        dao.setPinned(second.publicKey, first.pinned)
         assertEquals(first, dao.load(second.publicKey).first()?.copy(publicKey = first.publicKey))
     }
 

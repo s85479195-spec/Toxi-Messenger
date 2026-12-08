@@ -28,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -39,9 +38,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import im.toxi.app.R
+import im.toxi.app.ui.contactlist.ChatQuickActionRows
+import im.toxi.app.ui.contactlist.ChatQuickActions
+import im.toxi.app.ui.contactlist.ChatSigns
+import im.toxi.app.ui.contactlist.accessibilityActions
+import im.toxi.app.ui.contactlist.chatStates
 import im.toxi.app.ui.contactlist.formatLastActivity
 import im.toxi.app.ui.design.Avatar
-import im.toxi.app.ui.design.CountBadge
 import im.toxi.app.ui.design.GhostButton
 import im.toxi.app.ui.design.ListRow
 import im.toxi.app.ui.design.PrimaryButton
@@ -80,36 +83,39 @@ private fun lineText(line: GroupLine.Message): String {
 
 /**
  * A group in the chat list: its name with the group sign, the time of the last message, then the last
- * message or the topic, prefixed with the status while the group is not connected, the muted sign and the
- * number of unread messages. A long press opens [onLongClick]'s menu.
+ * message or the topic, prefixed with the status while the group is not connected, the signs for muted and
+ * pinned and the number of unread messages. A long press opens [onLongClick]'s menu; screen readers reach
+ * the group's info and the [quick] actions on the row.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun GroupRowItem(row: GroupRow, onClick: () -> Unit, onLongClick: () -> Unit, onInfo: () -> Unit) {
+fun GroupRowItem(
+    row: GroupRow,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onInfo: () -> Unit,
+    quick: ChatQuickActions? = null,
+) {
     val context = LocalContext.current
     val time = remember(row.lastActivity) {
         if (row.lastActivity != 0L) formatLastActivity(context, row.lastActivity) else null
     }
     val status = statusLabel(row.status)
-    val unread = if (row.unread > 0) {
-        pluralStringResource(R.plurals.group_unread, row.unread, row.unread)
-    } else {
-        null
-    }
-    val muted = if (row.muted) stringResource(R.string.group_muted) else null
+    val states = chatStates(row.pinned, row.muted, row.unread)
     val info = stringResource(R.string.group_info)
+    val quickActions = quick?.let { accessibilityActions(it) }.orEmpty()
     Row(
         Modifier
             .fillMaxWidth()
             .combinedClickable(onLongClick = onLongClick, onClick = onClick)
             .semantics {
-                stateDescription = listOfNotNull(status, muted, unread).joinToString(", ")
+                stateDescription = (listOf(status) + states).joinToString(", ")
                 customActions = listOf(
                     CustomAccessibilityAction(info) {
                         onInfo()
                         true
                     },
-                )
+                ) + quickActions
             }
             .defaultMinSize(minHeight = 72.dp)
             .padding(horizontal = Spacing.l, vertical = Spacing.m),
@@ -138,7 +144,11 @@ fun GroupRowItem(row: GroupRow, onClick: () -> Unit, onLongClick: () -> Unit, on
                     Text(
                         time,
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (row.unread > 0) {
+                            MaterialTheme.toxiColors.accent
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                         maxLines = 1,
                         modifier = Modifier.padding(start = Spacing.s),
                     )
@@ -167,15 +177,7 @@ fun GroupRowItem(row: GroupRow, onClick: () -> Unit, onLongClick: () -> Unit, on
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                if (row.muted) {
-                    Icon(
-                        ToxiIcons.BellOff,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = Spacing.s).size(16.dp),
-                    )
-                }
-                CountBadge(row.unread, Modifier.padding(start = Spacing.s), contentDescription = unread)
+                ChatSigns(muted = row.muted, pinned = row.pinned, unread = row.unread)
             }
         }
     }
@@ -284,20 +286,16 @@ fun passwordError(state: TextFieldState): String? =
         null
     }
 
-/** The long press on a group in the list: its info, and muting it. */
+/** The long press on a group in the list: the quick actions (read, pin, mute) and its info. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GroupSheet(row: GroupRow, onInfo: () -> Unit, onMute: (Boolean) -> Unit, onDismiss: () -> Unit) {
+fun GroupSheet(row: GroupRow, quick: ChatQuickActions, onInfo: () -> Unit, onDismiss: () -> Unit) {
     ToxiBottomSheet(onDismiss = onDismiss, title = row.name) {
+        ChatQuickActionRows(quick, stringResource(R.string.group_mute_summary))
         ListRow(
             stringResource(R.string.group_info),
             leading = { Icon(ToxiIcons.Info, contentDescription = null) },
             onClick = onInfo,
-        )
-        ListRow(
-            stringResource(if (row.muted) R.string.group_unmute else R.string.group_mute),
-            leading = { Icon(if (row.muted) ToxiIcons.Bell else ToxiIcons.BellOff, contentDescription = null) },
-            onClick = { onMute(!row.muted) },
         )
     }
 }

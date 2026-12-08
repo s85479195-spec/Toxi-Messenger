@@ -2439,3 +2439,109 @@ schlug er fehl (der Proxy bekam `root`, den Benutzer dieser Maschine), mit ihr b
 verschiedene Zufallsanmeldungen, und beide Aufrufe erreichten den Server. Alle Wake-Tests danach: 102 von 102
 grün. **Nicht geprüft:** auf einem Gerät mit Orbot; ob Orbot die Anmeldung tatsächlich wählt, hängt von seiner
 Tor-Konfiguration ab.
+
+## 29. C3: Chatliste – Ungelesen-Zähler, Vorschau, Stumm, Anheften, Suche und Filter
+
+**Was.** Die Startseite aus §16 und D2 bekommt, was ROADMAP C3 offen ließ. Migration 9 → 10 der
+Nachrichtendatenbank, keine Protokolländerung, keine neue Abhängigkeit; alles bleibt auf dem Gerät.
+- **Ungelesen-Zähler für Kontakte** wie bei Gruppen (§25): neue Spalte `contacts.last_read_id`, die ID der letzten
+  gesehenen Nachricht. Gezählt werden empfangene Nachrichten (auch Dateien) mit größerer ID. Die IDs vergibt SQLite
+  mit `AUTOINCREMENT` und nie zweimal; Löschen einzelner Nachrichten oder des ganzen Verlaufs hält den Zähler deshalb
+  richtig. Gelesen wird beim Öffnen des Chats, bei jeder Nachricht, die in den offenen Chat kommt, über „Als gelesen
+  markieren“ in der Liste und aus der Benachrichtigung (Antworten, Als gelesen markieren).
+- **Vorschau der letzten Nachricht** in der zweiten Zeile: eigene mit „Du: …“, Aktionen als „* …“, Dateien als
+  „Datei: Name“ bzw. „Du hast eine Datei gesendet: Name“ mit Büroklammer – nie eine rohe ID. Vorrang wie bisher:
+  tippt gerade, dann Entwurf, dann die letzte Nachricht, dann der Statustext.
+- **Stumm je Kontakt** (`contacts.muted`): keine Benachrichtigung für Nachrichten und Dateien dieses Kontakts; der
+  Zähler läuft weiter, die Zeile zeigt eine durchgestrichene Glocke. Nur auf diesem Gerät, der Kontakt erfährt nichts.
+- **Anheften** von Kontakten und Gruppen (`contacts.pinned`, `group_chats.pinned`): angeheftete Chats stehen oben,
+  untereinander in der Reihenfolge von D2 (GROUPS_DESIGN Abschnitt 10, „Liste“), ebenso alle anderen darunter.
+- **Suche** über der Liste: Namen von Kontakten und Gruppen, Statustexte von Kontakten und der Anfang des
+  öffentlichen Schlüssels (ab vier Hex-Zeichen, Leerzeichen egal); ohne Rücksicht auf Groß-/Kleinschreibung und
+  Akzente. Nachrichteninhalte werden nicht durchsucht, und das leere Ergebnis sagt genau das. „Zurück“ leert die Suche.
+- **Filter** als Chips: Alle, Ungelesen, Kontakte, Gruppen. Freundschaftsanfragen und Gruppeneinladungen stehen nur
+  bei „Alle“ ohne Suchbegriff über den Chats; ein Filter ohne Treffer sagt das („Keine ungelesenen Chats.“).
+- **Schnellaktionen:** Das Blatt nach langem Drücken bietet bei Kontakten und Gruppen „Als gelesen markieren“ (nur,
+  wenn etwas ungelesen ist), Anheften/Nicht mehr anheften und Stumm/Ton an, jeweils mit „Nur auf diesem Gerät“; bei
+  Kontakten danach wie bisher Profil und Kontakt löschen, bei Gruppen die Gruppeninfos.
+- **Barrierefreiheit:** Der Zustand jeder Zeile sagt Anwesenheit bzw. Verbindung, „Angeheftet“, „Stumm“ und die
+  Anzahl („3 ungelesene Nachrichten“, ohne Zahl „Ungelesene Nachrichten“); das Abzeichen wird nicht noch einmal
+  vorgelesen. Die Schnellaktionen sind auch Bedienhilfen-Aktionen der Zeile. Die Filter sind eine Auswahlgruppe aus
+  Optionsfeldern. Texte Englisch und Deutsch.
+- **Migration 9 → 10:** drei Spalten in `contacts`, eine in `group_chats` (alle `INTEGER NOT NULL DEFAULT 0`), ein
+  Index `index_messages_conversation`; `core/schemas/…/10.json`.
+- Der Text vor dem Löschen einer unlesbaren Datenbank nennt jetzt Lesepositionen und die Einstellungen zu Stumm und
+  Anheften statt „Ungelesen-Markierungen“.
+
+**Entscheidungen.**
+- **Leseposition statt Zähler-Spalte.** Ein mitgezählter Wert müsste bei jedem Löschen nachgeführt werden; die
+  Position nicht. Dasselbe Verfahren wie bei Gruppen seit Version 8.
+- **Was vor Version 10 ungelesen war.** Die alte Spalte `has_unread_messages` kennt keine Anzahl. Die Migration setzt
+  die Leseposition jedes Kontakts auf seine letzte Nachricht, zählt also nichts nach, was niemand gezählt hat. Ein
+  gesetzter alter Merker bleibt als Punkt ohne Zahl, bis der Chat gelesen ist; gesetzt wird die Spalte nicht mehr
+  (entfernt auch nicht: SQLite müsste dafür die Tabelle neu anlegen).
+- **Index auf `messages.conversation`.** Vorschau und Zähler fragen je Unterhaltung; der Chat selbst lädt ebenfalls
+  nach Unterhaltung. Vorher gab es keinen Index.
+- **Anrufe in der Vorschau: keine.** Toxi speichert Anrufe nicht als Nachrichten (`MessageType` kennt nur Text,
+  Aktion, Datei). Eine Anrufzeile in der Liste hätte erfunden werden müssen.
+- **Stumm wirkt nicht auf Anrufe und Freundschaftsanfragen.** Die Benachrichtigung eines Anrufs ist der einzige Weg,
+  ihn anzunehmen; Stumm würde Anrufe nicht leiser, sondern unerreichbar machen. Das Blatt sagt „Anrufe klingeln
+  weiter“. Freundschaftsanfragen kommen von Schlüsseln, die noch kein Kontakt sind, also auch kein stummer.
+- **Favoriten** (ROADMAP, PRODUCT_VISION 3.2) sind durch Anheften abgedeckt; ein zweites, ähnliches Merkmal mit
+  eigenem Filter hätte nur verwechselt werden können.
+- **Keine Suche in Nachrichten.** Effizient ginge das nur mit einem Volltextindex in der verschlüsselten Datenbank
+  (eigene Migration, eigene Fragen zur Größe); ein `LIKE` über alle Nachrichten bei jedem Tastendruck nicht. Die
+  Oberfläche sagt, was durchsucht wird.
+- **Schlüssel erst ab vier Zeichen,** damit ein kurzes Wort nicht zufällig auf einen Schlüssel passt.
+- **Keine Wischgesten.** Langes Drücken und die Bedienhilfen-Aktionen erreichen dieselben Aktionen; eine Wischgeste
+  wäre eine zweite, unsichtbare Bedienung, die ohne Gerät nicht zu prüfen war.
+- **Stumm nur über die Liste,** nicht zusätzlich im Kontaktprofil (offen).
+
+**Tests (neu oder geändert):**
+- app (Robolectric): `HomeScreenTest` (26 → 35; Vorschau, Zähler und Zeichen samt dem, was die Zeile sagt; angeheftet
+  oben; Blatt mit „Als gelesen markieren“ nur bei Ungelesenem, Anheften, Stumm; Bedienhilfen-Aktionen der Zeile;
+  Suche nach Name und Statustext, leeres Ergebnis, „Zurück“; Filter einzeln und ohne Treffer; Screenshots hell, dunkel
+  und klein mit doppelter Schrift von rechts nach links), `HomeModelTest` (neu, 6; Vorrang der zweiten Zeile,
+  Vorschau nach Art, Zähler und alter Merker, Reihenfolge mit Angehefteten, Filter, Suche mit Akzenten und Schlüssel),
+  `ChatListDaoTest` (neu, 5; zählt nur Empfangenes nach der Leseposition, Löschen und Verlauf leeren, letzte
+  Nachricht je Unterhaltung, Lesen löscht den alten Merker, Stumm und Anheften nur für den einen Chat und von
+  `GroupDao.put` nicht überschrieben), `ContactListViewModelTest` (neu, 3; Zeilen aus der Datenbank, Schnellaktionen
+  bis in die Datenbank; mit echtem toxcore und den Event-Callbacks: ein stummer Kontakt wird nicht benachrichtigt, ein
+  anderer schon, der offene Chat ist sofort gelesen), `SchemaMigrationTest` (5 → 6; Version 9 öffnet als 10, alles
+  bisher gilt als gelesen, alter Merker bleibt, nichts stumm oder angeheftet, Index vorhanden, neue Nachrichten
+  zählen).
+- core (instrumentiert, nur gebaut): `DatabaseMigrationTest.migrate_9_to_10` (neu) und alle Migrationen bis 10;
+  `EncryptedDatabaseTest` migriert die SQLCipher-Datenbank bis 10 und prüft die neuen Spalten und den Index;
+  `ContactDaoTest` mit Stumm und Anheften.
+
+**Belege:** `docs/modernization/evidence/c3/` – `chat-list.jpg` (Liste hell und dunkel mit Vorschau, Zähler, „99+“,
+Punkt ohne Zahl, angeheftet, stumm; Filter „Ungelesen“), `search-and-quick-actions.jpg` (Suche mit Treffer, ohne
+Treffer mit dem Hinweis, was durchsucht wird; Blatt eines Kontakts), `small-screen-rtl.jpg` (kleiner Bildschirm,
+doppelte Schrift, von rechts nach links), aus den Robolectric-Screenshots (`app/build/outputs/screenshots`).
+
+| Schritt (Stand dieses Abschnitts) | Ergebnis |
+|---|---|
+| `./gradlew build assembleDebugAndroidTest` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | **gebaut + getestet**: BUILD SUCCESSFUL (19 min 1 s); 965 Unit-Tests (app 728, core 89, domain 148), 0 übersprungen, 0 fehlgeschlagen. Neu in diesem Abschnitt: 24, alle in app (`HomeScreenTest` +9, `HomeModelTest` 6, `ChatListDaoTest` 5, `ContactListViewModelTest` 3, `SchemaMigrationTest` +1) |
+| Instrumentierte Tests | **nur gebaut** (Test-APK app 1 181 329 Bytes, core 10 786 117 Bytes), nicht ausgeführt (kein Emulator); neu `DatabaseMigrationTest.migrate_9_to_10`, geändert `EncryptedDatabaseTest` und `ContactDaoTest`; keine neue Dagger-Bindung |
+| Lint | 0 Fehler; app 12 Warnungen, domain 1, core und tox4j keine – alle schon vorher vorhanden (darunter `StaticFieldLeak` für den `Context` im `ContactListViewModel`, den es vor §29 schon gab) |
+| ktlint | sauber |
+| `reuse lint` | konform (1097 Dateien mit Urheber- und Lizenzangabe) |
+| Release-APK (unsigniert) | 16 793 176 Bytes (Nachtrag zu §28 auf `main`: 16 771 128) |
+| Neue Abhängigkeiten | keine |
+
+**Grenzen / nicht verifiziert:**
+- **Kein Lauf auf Gerät oder Emulator.** Die Liste ist nur unter Robolectric gelaufen (411 × 891 dp hell und dunkel,
+  320 × 640 dp mit doppelter Schrift von rechts nach links). TalkBack selbst ist nicht geprüft, nur die Semantik, die
+  die Tests lesen (Zustand, Aktionen, Auswahl).
+- **Migration 9 → 10 am Gerät** (auch mit SQLCipher) nur kompiliert, nicht ausgeführt; auf der JVM mit Room aus dem
+  exportierten Schema 9 geprüft (`SchemaMigrationTest`), ohne SQLCipher.
+- **Benachrichtigungen** nur unter Robolectric beobachtet (stummer Kontakt keine, anderer eine); ob ein Gerät
+  bestehende Benachrichtigungen beim Stummschalten stehen lässt (sie bleiben, bis sie gelesen oder weggewischt
+  werden), nicht geprüft.
+- Die Suche vergleicht nach Unicode-Zerlegung ohne Akzente; Zeichen ohne solche Zerlegung (z. B. „ß“ gegen „ss“)
+  werden nicht gleichgesetzt.
+- Wie sich ein sehr langer Verlauf auf Vorschau und Zähler auswirkt (eine Abfrage je Änderung an `messages`, mit
+  Index), ist nicht gemessen.
+
+**Offene Punkte:** Stumm und Anheften im Kontaktprofil; Wischgesten; Suche in Nachrichteninhalten (bräuchte einen
+Volltextindex); eine Anruf-Vorschau setzt voraus, dass Anrufe gespeichert werden.

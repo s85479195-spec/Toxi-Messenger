@@ -420,6 +420,61 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    fun migrate_9_to_10() {
+        helper.createDatabase(TEST_DB, 9).use { db ->
+            for ((key, unread) in listOf(PEER to 1, OTHER_PEER to 0)) {
+                db.execSQL(
+                    "INSERT INTO contacts (public_key, name, status_message, last_message, status, " +
+                        "connection_status, typing, avatar_uri, has_unread_messages, draft_message) " +
+                        "VALUES ('$key', 'robin', '', 7, 0, 0, 0, '', $unread, 'a draft')",
+                )
+            }
+            for ((id, sender) in listOf(3 to 1, 6 to 0)) {
+                db.execSQL(
+                    "INSERT INTO messages (id, conversation, message, sender, type, correlation_id, timestamp) " +
+                        "VALUES ($id, '$PEER', 'hi', $sender, 0, 0, 1)",
+                )
+            }
+            db.execSQL(
+                "INSERT INTO group_chats (chat_id, name, topic, privacy, voice, topic_locked, peer_limit, " +
+                    "has_password, self_public_key, self_name, self_role, membership, connection, " +
+                    "disconnect_reason, muted, last_read_id) VALUES ('$CHAT_ID', 'Birds', '', 1, 0, 1, 100, 0, " +
+                    "'$PEER', 'robin', 0, 0, 0, NULL, 1, 4)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(TEST_DB, 10, true, MIGRATION_9_10).use { db ->
+            db.query(
+                "SELECT public_key, draft_message, has_unread_messages, last_read_id, muted, pinned FROM contacts " +
+                    "ORDER BY public_key",
+            ).use {
+                // Everything so far counts as read; the old mark stays until the chat is read.
+                assertTrue(it.moveToFirst())
+                assertEquals(PEER, it.getString(0))
+                assertEquals("a draft", it.getString(1))
+                assertEquals(1, it.getInt(2))
+                assertEquals(6L, it.getLong(3))
+                assertEquals(0, it.getInt(4))
+                assertEquals(0, it.getInt(5))
+                assertTrue(it.moveToNext())
+                assertEquals(OTHER_PEER, it.getString(0))
+                assertEquals(0, it.getInt(2))
+                assertEquals(0L, it.getLong(3))
+            }
+            db.query("SELECT muted, last_read_id, pinned FROM group_chats").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(1, it.getInt(0))
+                assertEquals(4L, it.getLong(1))
+                assertEquals(0, it.getInt(2))
+            }
+            db.query("SELECT COUNT(*) FROM messages").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(2, it.getInt(0))
+            }
+        }
+    }
+
+    @Test
     fun run_all_migrations() {
         helper.createDatabase(TEST_DB, 1).use { db ->
             with(contact) {
@@ -503,9 +558,9 @@ class DatabaseMigrationTest {
             }
         }
 
-        helper.runMigrationsAndValidate(TEST_DB, 9, true, *ALL_MIGRATIONS).use { db ->
+        helper.runMigrationsAndValidate(TEST_DB, 10, true, *ALL_MIGRATIONS).use { db ->
             db.query("SELECT * FROM contacts").let { cursor ->
-                assertEquals(cursor.columnCount, 13)
+                assertEquals(cursor.columnCount, 16)
                 with(contact) {
                     cursor.moveToFirst()
                     assertEquals(publicKey, cursor.getString(0))
@@ -520,6 +575,11 @@ class DatabaseMigrationTest {
                     assertEquals(draftMessage, cursor.getString(9))
                     assertTrue(cursor.isNull(10))
                     assertTrue(cursor.isNull(11))
+                    assertTrue(cursor.isNull(12))
+                    // Version 10: the message from before counts as read; not muted, not pinned.
+                    assertEquals(msg.id, cursor.getLong(13))
+                    assertEquals(0, cursor.getInt(14))
+                    assertEquals(0, cursor.getInt(15))
                 }
             }
             db.query("SELECT * FROM messages").let { cursor ->

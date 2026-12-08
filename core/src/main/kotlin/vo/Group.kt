@@ -150,6 +150,10 @@ data class GroupChat(
      */
     @ColumnInfo(name = "last_read_id", defaultValue = "0")
     val lastReadId: Long = 0,
+
+    /** Pinned to the top of the chat list; only on this device. Since version 10. */
+    @ColumnInfo(name = "pinned", defaultValue = "0")
+    val pinned: Boolean = false,
 )
 
 /** Another member of a group (we are not one of our own peers). The row stays when the peer goes. */

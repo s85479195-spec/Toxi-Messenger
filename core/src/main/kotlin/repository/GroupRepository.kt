@@ -42,6 +42,7 @@ class GroupRepository @Inject constructor(private val dao: GroupDao) {
     fun setSelfName(chatId: String, name: String) = dao.setSelfName(chatId, name)
     fun setSelfRole(chatId: String, role: GroupRole) = dao.setSelfRole(chatId, role)
     fun setMuted(chatId: String, muted: Boolean) = dao.setMuted(chatId, muted)
+    fun setPinned(chatId: String, pinned: Boolean) = dao.setPinned(chatId, pinned)
     fun markRead(chatId: String) = dao.markRead(chatId)
 
     fun getPeers(chatId: String): Flow<List<GroupPeer>> = dao.loadPeers(chatId)

@@ -64,6 +64,16 @@ class ContactManager @Inject constructor(
         contactRepository.setDraftMessage(pk.string(), draft)
     }
 
+    /** No notifications for the contact's messages and files; only on this device. */
+    fun setMuted(pk: PublicKey, muted: Boolean) = scope.launch {
+        contactRepository.setMuted(pk.string(), muted)
+    }
+
+    /** Keeps the chat at the top of the list; only on this device. */
+    fun setPinned(pk: PublicKey, pinned: Boolean) = scope.launch {
+        contactRepository.setPinned(pk.string(), pinned)
+    }
+
     /**
      * The user agrees that Toxi calls the push URL the contact offered. [shownUrl] is the address the
      * user saw: if the contact sent another one in the meantime, nothing is agreed to.

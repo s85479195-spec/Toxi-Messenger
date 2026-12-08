@@ -49,6 +49,11 @@ data class Contact(
     @ColumnInfo(name = "avatar_uri")
     var avatarUri: String = "",
 
+    /**
+     * Unread without a number: until version 9 this flag was all Toxi kept about unread messages. Since
+     * version 10 the number comes from [lastReadId]; the flag is no longer set, and cleared when the chat is
+     * read. A contact that had it at the migration stays unread until then.
+     */
     @ColumnInfo(name = "has_unread_messages")
     var hasUnreadMessages: Boolean = false,
 
@@ -72,4 +77,28 @@ data class Contact(
      */
     @ColumnInfo(name = "push_url_declined")
     var pushUrlDeclined: String? = null,
+
+    /**
+     * The newest message (its `id` in messages) the user has seen in this chat; received messages after it
+     * are unread. Ids are never reused, so deleting messages keeps the count right. Since version 10.
+     */
+    @ColumnInfo(name = "last_read_id", defaultValue = "0")
+    var lastReadId: Long = 0,
+
+    /** No notifications for this contact's messages and files; only on this device. Since version 10. */
+    @ColumnInfo(name = "muted", defaultValue = "0")
+    var muted: Boolean = false,
+
+    /** Pinned to the top of the chat list; only on this device. Since version 10. */
+    @ColumnInfo(name = "pinned", defaultValue = "0")
+    var pinned: Boolean = false,
+)
+
+/** How many received messages of a contact came after the one the user saw last. */
+data class ContactUnread(
+    @ColumnInfo(name = "public_key")
+    val publicKey: String,
+
+    @ColumnInfo(name = "unread")
+    val unread: Int,
 )

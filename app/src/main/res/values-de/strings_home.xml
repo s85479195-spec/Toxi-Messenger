@@ -16,4 +16,31 @@
     <string name="home_scan_qr">QR-Code scannen</string>
     <string name="home_add_contact_refused">Tox hat diesen Kontakt nicht angenommen (%1$s).</string>
     <string name="home_tox_id_hint">76 Zeichen oder ein tox:-Link</string>
+
+    <string name="home_search">Chats durchsuchen</string>
+    <string name="home_filters">Anzeigen</string>
+    <string name="home_filter_all">Alle</string>
+    <string name="home_filter_unread">Ungelesen</string>
+    <string name="home_filter_contacts">Kontakte</string>
+    <string name="home_filter_groups">Gruppen</string>
+    <string name="home_search_none">Kein Chat passt zu „%1$s“.</string>
+    <string name="home_search_scope">Durchsucht werden Namen, Statustexte und der Anfang öffentlicher Schlüssel, keine Nachrichten.</string>
+    <string name="home_filter_none_unread">Keine ungelesenen Chats.</string>
+    <string name="home_filter_none_contacts">Noch keine Kontakte.</string>
+    <string name="home_filter_none_groups">Noch keine Gruppen.</string>
+    <string name="home_line_own">Du: %1$s</string>
+    <string name="home_line_file">Datei: %1$s</string>
+    <string name="home_line_file_own">Du hast eine Datei gesendet: %1$s</string>
+    <plurals name="home_unread_count">
+        <item quantity="one">%d ungelesene Nachricht</item>
+        <item quantity="other">%d ungelesene Nachrichten</item>
+    </plurals>
+    <string name="home_muted">Stumm</string>
+    <string name="home_pinned">Angeheftet</string>
+    <string name="home_mute">Benachrichtigungen stummschalten</string>
+    <string name="home_unmute">Benachrichtigungen wieder einschalten</string>
+    <string name="home_mute_contact_summary">Nur auf diesem Gerät; der Kontakt erfährt nichts davon. Anrufe klingeln weiter.</string>
+    <string name="home_pin">Oben anheften</string>
+    <string name="home_unpin">Nicht mehr anheften</string>
+    <string name="home_pin_summary">Nur auf diesem Gerät</string>
 </resources>

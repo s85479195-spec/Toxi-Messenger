@@ -88,6 +88,21 @@ class EventListenerCallbacks @Inject constructor(
     private fun notifyMessage(contact: Contact, message: String) =
         notificationHelper.showMessageNotification(contact, message, silent = tox.getStatus() == UserStatus.Busy)
 
+    /**
+     * What came from [publicKey] has been stored. In the chat that is on the screen it is read at once;
+     * otherwise it is unread and notified, unless the user muted the contact.
+     */
+    private fun received(publicKey: String, tag: String, text: () -> String) {
+        if (chatManager.activeChat == publicKey) {
+            contactRepository.markRead(publicKey)
+            return
+        }
+        scope.launch {
+            val contact = tryGetContact(publicKey, tag) ?: return@launch
+            if (!contact.muted) notifyMessage(contact, text())
+        }
+    }
+
     fun setUp(listener: ToxEventListener) = with(listener) {
         friendStatusMessageHandler = { publicKey, message ->
             contactRepository.setStatusMessage(publicKey, message)
@@ -141,13 +156,7 @@ class EventListenerCallbacks @Inject constructor(
                 Message(publicKey, msg, Sender.Received, type.toMessageType(), Int.MIN_VALUE, Date().time),
             )
 
-            if (chatManager.activeChat != publicKey) {
-                scope.launch {
-                    val contact = tryGetContact(publicKey, "Message") ?: return@launch
-                    notifyMessage(contact, msg)
-                }
-                contactRepository.setHasUnreadMessages(publicKey, true)
-            }
+            received(publicKey, "Message") { msg }
         }
 
         friendNameHandler = { publicKey, newName ->
@@ -165,14 +174,7 @@ class EventListenerCallbacks @Inject constructor(
             val id = fileTransferManager.add(FileTransfer(publicKey, fileNo, kind, fileSize, name, outgoing = false))
 
             if (kind == FileKind.Data.ordinal) {
-                if (chatManager.activeChat != publicKey) {
-                    scope.launch {
-                        val contact = tryGetContact(publicKey, "FileRecv") ?: return@launch
-                        val msg = ctx.getString(R.string.notification_file_transfer, name)
-                        notifyMessage(contact, msg)
-                    }
-                    contactRepository.setHasUnreadMessages(publicKey, true)
-                }
+                received(publicKey, "FileRecv") { ctx.getString(R.string.notification_file_transfer, name) }
 
                 val autoAccept = settings.ftAutoAccept
                 if (autoAccept == FtAutoAccept.All || autoAccept == FtAutoAccept.Images && isImage(filename)) {

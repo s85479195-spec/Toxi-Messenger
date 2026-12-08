@@ -202,21 +202,19 @@ class ContactListFragment : Fragment() {
     @Composable
     private fun Home() {
         val user by viewModel.user.observeAsState()
-        val contacts by viewModel.contacts.observeAsState()
+        val chats by viewModel.chats.observeAsState()
         val requests by viewModel.friendRequests.observeAsState()
         val vpnPause by viewModel.vpnPause.observeAsState()
         val groups by viewModel.groups.observeAsState()
         val groupInvites by viewModel.groupInvites.observeAsState()
-        val defaultName = stringResource(R.string.contact_default_name)
-        val chats = remember(contacts, defaultName) { chatRows(contacts.orEmpty(), defaultName) }
         val requestRows = remember(requests) { requests.orEmpty().map { it.toRow() } }
 
         HomeScreen(
             state = HomeState(
-                loaded = contacts != null && requests != null && groups != null && groupInvites != null,
+                loaded = chats != null && requests != null && groups != null && groupInvites != null,
                 self = user?.toHomeSelf(),
                 requests = requestRows,
-                chats = chats,
+                chats = chats.orEmpty(),
                 groups = groups.orEmpty(),
                 groupInvites = groupInvites.orEmpty(),
                 share = share,
@@ -273,6 +271,11 @@ class ContactListFragment : Fragment() {
             )
         },
         onMuteGroup = viewModel::muteGroup,
+        onPinGroup = viewModel::pinGroup,
+        onMarkGroupRead = viewModel::markGroupRead,
+        onMuteContact = { pk, muted -> viewModel.muteContact(PublicKey(pk), muted) },
+        onPinContact = { pk, pinned -> viewModel.pinContact(PublicKey(pk), pinned) },
+        onMarkContactRead = { pk -> viewModel.markContactRead(PublicKey(pk)) },
         onCreateGroup = { findNavController().navigate(R.id.action_contactListFragment_to_createGroupFragment) },
         onJoinGroup = { findNavController().navigate(R.id.action_contactListFragment_to_joinGroupFragment) },
         onAcceptGroupInvite = { id, name, password ->

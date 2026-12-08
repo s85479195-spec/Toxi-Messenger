@@ -451,10 +451,10 @@ class EncryptedDatabaseTest {
         }
         assertFalse(hasPlainSqliteHeader(context.getDatabasePath(MIGRATED)))
 
-        migrationHelper.runMigrationsAndValidate(MIGRATED, 9, true, *ALL_MIGRATIONS).use { db ->
+        migrationHelper.runMigrationsAndValidate(MIGRATED, 10, true, *ALL_MIGRATIONS).use { db ->
             db.query(
                 "SELECT name, draft_message, has_unread_messages, push_url_offered, push_url_approved, " +
-                    "push_url_declined FROM contacts",
+                    "push_url_declined, last_read_id, muted, pinned FROM contacts",
             ).use {
                 assertTrue(it.moveToFirst())
                 assertEquals("robot", it.getString(0))
@@ -463,6 +463,10 @@ class EncryptedDatabaseTest {
                 assertTrue(it.isNull(3))
                 assertTrue(it.isNull(4))
                 assertTrue(it.isNull(5))
+                // Version 10: no message, nothing read; not muted, not pinned.
+                assertEquals(0L, it.getLong(6))
+                assertEquals(0, it.getInt(7))
+                assertEquals(0, it.getInt(8))
             }
             // Version 7 added the group tables, empty; version 8 two columns of group_chats.
             db.query("SELECT COUNT(*), COUNT(muted), COUNT(last_read_id) FROM group_chats").use {
@@ -473,6 +477,11 @@ class EncryptedDatabaseTest {
             db.query("SELECT COUNT(*) FROM group_ignored_peers").use {
                 assertTrue(it.moveToFirst())
                 assertEquals(0, it.getInt(0))
+            }
+            // Version 10 an index on the messages of a chat.
+            db.query("SELECT COUNT(*) FROM sqlite_master WHERE name = 'index_messages_conversation'").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(1, it.getInt(0))
             }
         }
     }

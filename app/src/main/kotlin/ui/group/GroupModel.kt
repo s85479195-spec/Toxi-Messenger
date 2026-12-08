@@ -147,6 +147,8 @@ data class GroupRow(
     val muted: Boolean,
     /** Time of the last message in ms, 0 when there is none. */
     val lastActivity: Long,
+    /** At the top of the list; only on this device. */
+    val pinned: Boolean = false,
 )
 
 fun groupRows(
@@ -176,6 +178,7 @@ fun groupRows(
             unread = counts[group.chatId] ?: 0,
             muted = group.muted,
             lastActivity = message?.timestamp ?: 0L,
+            pinned = group.pinned,
         )
     }
 }

@@ -286,6 +286,8 @@ Was die Oberfläche aus den Grenzen von NGC macht (BUILD_LOG §25):
   Gruppe bei den Kontakten online, eine andere bei denen offline. Zweite Zeile: letzte Nachricht (privat als
   „Privat: …“) oder Topic; solange die Gruppe nicht verbunden ist, davor der Zustand, wie toxcore ihn gemeldet hat
   („Falsches Passwort“, „Gruppe nicht gefunden“ …). Einladungen von Freunden stehen über den Chats.
+  Seit C3 (BUILD_LOG §29) stehen angeheftete Kontakte und Gruppen ganz oben; untereinander wie darunter gilt die
+  Reihenfolge von eben. Einladungen und Anfragen erscheinen nur ohne Filter und ohne Suchbegriff.
 - **Zustand statt Versprechen:** Senden geht nur im Zustand „verbunden“. Beim Verbinden meldet toxcore Erfolg, ohne
   dass jemand die Nachricht bekommt; deshalb sperrt die Eingabe dann ebenso wie getrennt, und das ViewModel prüft
   den Zustand vor dem Senden noch einmal. Scheitert das Senden, steht der Text wieder im Feld und eine Meldung sagt

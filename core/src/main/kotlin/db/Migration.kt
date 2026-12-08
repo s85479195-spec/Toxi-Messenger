@@ -113,6 +113,25 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
     )
 }
 
+// The chat list (C3): per contact the newest message the user has seen, for the unread count as groups have it
+// since version 8, muted and pinned (only on this device); pinned per group; an index on messages.conversation for
+// the last message and the count per contact. All messages from before count as seen: the flag has_unread_messages
+// kept no number. A contact that had the flag keeps it, and so stays unread (without a number) until its chat is
+// read. The index statement is the one Room exported for version 10.
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE contacts ADD COLUMN last_read_id INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE contacts ADD COLUMN muted INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE contacts ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE group_chats ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_messages_conversation` ON `messages` (`conversation`)")
+        db.execSQL(
+            "UPDATE contacts SET last_read_id = " +
+                "IFNULL((SELECT MAX(id) FROM messages WHERE messages.conversation = contacts.public_key), 0)",
+        )
+    }
+}
+
 val ALL_MIGRATIONS = arrayOf(
     MIGRATION_1_2,
     MIGRATION_2_3,
@@ -122,4 +141,5 @@ val ALL_MIGRATIONS = arrayOf(
     MIGRATION_6_7,
     MIGRATION_7_8,
     MIGRATION_8_9,
+    MIGRATION_9_10,
 )

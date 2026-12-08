@@ -75,7 +75,9 @@ umsetzbar, mit Begründung.
 
 Chatliste mit Avataren, Online-Punkt, Vorschau, Ungelesen-Zähler, Suche, angehefteten Chats, Favoriten,
 Filtern (Ungelesen/Favoriten/Gruppen) und Schnellaktionen (Wischen/Langdruck: Anheften, Stumm, Gelesen, Löschen
-für mich) – alles lokal und **geplant** (Phase C3). Einige Teile (Ungelesen, Online, Vorschau) gibt es schon.
+für mich) – alles lokal. **Umgesetzt** in Phase C3 (BUILD_LOG §29): Vorschau, Zähler, Suche (ohne
+Nachrichteninhalte), Anheften, Filter Alle/Ungelesen/Kontakte/Gruppen, Schnellaktionen per Langdruck (Gelesen,
+Anheften, Stumm; Kontakt löschen wie bisher). Favoriten sind das Anheften; Wischgesten gibt es nicht.
 
 ### 3.3 Erweiterte Funktionen (Abschnitt 5)
 

@@ -98,7 +98,7 @@ class ActionReceiver : BroadcastReceiver() {
 
             RemoteInput.getResultsFromIntent(intent)?.let { results ->
                 results.getCharSequence(KEY_TEXT_REPLY)?.toString()?.let { input ->
-                    contactRepository.setHasUnreadMessages(pk.string(), false)
+                    contactRepository.markRead(pk.string())
                     chatManager.sendMessage(pk, input)
                     friendWaker.wakeIfOffline(pk)
                     notificationHelper.showMessageNotification(
@@ -118,7 +118,7 @@ class ActionReceiver : BroadcastReceiver() {
                 }
                 Action.CallIgnore -> callManager.removePendingCall(pk)
                 Action.MarkAsRead -> {
-                    contactRepository.setHasUnreadMessages(pk.string(), false)
+                    contactRepository.markRead(pk.string())
                     notificationHelper.dismissNotifications(pk)
                 }
                 null -> Log.e(TAG, "Missing action in intent $intent")

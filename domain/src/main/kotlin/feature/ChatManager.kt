@@ -9,6 +9,7 @@ import android.util.Log
 import im.toxi.core.repository.ContactRepository
 import im.toxi.core.repository.MessageRepository
 import im.toxi.core.vo.ConnectionStatus
+import im.toxi.core.vo.ContactUnread
 import im.toxi.core.vo.Message
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.PublicKey
@@ -20,6 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -32,17 +34,27 @@ class ChatManager @Inject constructor(
     private val messageRepository: MessageRepository,
     private val tox: Tox,
 ) {
+    /** The key of the contact whose chat is on the screen, empty while none is. What it has counts as read. */
     var activeChat = ""
         set(value) {
             field = value
             if (value.isNotEmpty()) {
                 scope.launch {
-                    contactRepository.setHasUnreadMessages(value, false)
+                    contactRepository.markRead(value)
                 }
             }
         }
 
     fun messagesFor(publicKey: PublicKey) = messageRepository.get(publicKey.string())
+
+    /** The newest message of each chat, for the chat list. */
+    fun latestMessages(): Flow<List<Message>> = messageRepository.getLatest()
+
+    /** Per contact, how many received messages came after the one the user saw last. */
+    fun unreadCounts(): Flow<List<ContactUnread>> = messageRepository.getUnread()
+
+    /** Everything in the chat with [publicKey] until now counts as seen. */
+    fun markRead(publicKey: PublicKey) = scope.launch { contactRepository.markRead(publicKey.string()) }
 
     fun sendMessage(publicKey: PublicKey, message: String, type: MessageType = MessageType.Normal) = scope.launch {
         val contact = contactRepository.get(publicKey.string()).first()

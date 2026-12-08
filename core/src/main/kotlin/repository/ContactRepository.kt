@@ -30,7 +30,9 @@ class ContactRepository @Inject constructor(private val dao: ContactDao) {
     fun setConnectionStatus(publicKey: String, status: ConnectionStatus) = dao.setConnectionStatus(publicKey, status)
     fun setTyping(publicKey: String, typing: Boolean) = dao.setTyping(publicKey, typing)
     fun setAvatarUri(publicKey: String, uri: String) = dao.setAvatarUri(publicKey, uri)
-    fun setHasUnreadMessages(publicKey: String, anyUnread: Boolean) = dao.setHasUnreadMessages(publicKey, anyUnread)
+    fun markRead(publicKey: String) = dao.markRead(publicKey)
+    fun setMuted(publicKey: String, muted: Boolean) = dao.setMuted(publicKey, muted)
+    fun setPinned(publicKey: String, pinned: Boolean) = dao.setPinned(publicKey, pinned)
     fun setDraftMessage(publicKey: String, draft: String) = dao.setDraftMessage(publicKey, draft)
 
     fun offerPushUrl(publicKey: String, url: String) = dao.offerPushUrl(publicKey, url)

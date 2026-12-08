@@ -18,4 +18,37 @@
     <!-- Adding a contact failed inside Tox. %1$s is the reason as Tox names it. -->
     <string name="home_add_contact_refused">Tox did not accept this contact (%1$s).</string>
     <string name="home_tox_id_hint">76 characters, or a tox: link</string>
+
+    <!-- The chat list: search, filters, the second line of a chat, its states and quick actions -->
+    <string name="home_search">Search chats</string>
+    <!-- Names the row of filters for screen readers. -->
+    <string name="home_filters">Show</string>
+    <string name="home_filter_all">All</string>
+    <string name="home_filter_unread">Unread</string>
+    <string name="home_filter_contacts">Contacts</string>
+    <string name="home_filter_groups">Groups</string>
+    <!-- %1$s is what was searched for. -->
+    <string name="home_search_none">No chat matches “%1$s”.</string>
+    <string name="home_search_scope">Searched are names, status messages and the start of public keys, not messages.</string>
+    <string name="home_filter_none_unread">No unread chats.</string>
+    <string name="home_filter_none_contacts">No contacts yet.</string>
+    <string name="home_filter_none_groups">No groups yet.</string>
+    <!-- The last message, sent by the user. %1$s is the message. -->
+    <string name="home_line_own">You: %1$s</string>
+    <!-- The last message was a file the contact sent. %1$s is the file name. -->
+    <string name="home_line_file">File: %1$s</string>
+    <!-- The last message was a file the user sent. %1$s is the file name. -->
+    <string name="home_line_file_own">You sent a file: %1$s</string>
+    <plurals name="home_unread_count">
+        <item quantity="one">%d unread message</item>
+        <item quantity="other">%d unread messages</item>
+    </plurals>
+    <string name="home_muted">Muted</string>
+    <string name="home_pinned">Pinned</string>
+    <string name="home_mute">Mute notifications</string>
+    <string name="home_unmute">Unmute notifications</string>
+    <string name="home_mute_contact_summary">Only on this device; the contact does not learn of it. Calls still ring.</string>
+    <string name="home_pin">Pin to top</string>
+    <string name="home_unpin">Unpin</string>
+    <string name="home_pin_summary">Only on this device</string>
 </resources>

@@ -11,17 +11,20 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.core.db.ALL_MIGRATIONS
 import im.toxi.core.db.Database
+import im.toxi.core.vo.ContactUnread
 import im.toxi.core.vo.GroupChat
 import im.toxi.core.vo.GroupIgnoredPeer
 import im.toxi.core.vo.GroupMessage
 import im.toxi.core.vo.GroupPeer
 import im.toxi.core.vo.GroupUnread
+import im.toxi.core.vo.Message
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.Sender
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
@@ -33,7 +36,9 @@ private const val NAME = "schema-migration-test"
 private const val PK = "76518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
 private const val CHAT_ID = "10C00EB250C3233E343E2AEBA07115A5C28920E9C8D29492F6D00B29049EDC7E"
 private const val PEER = "ADA00000F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
-private const val LATEST = 9
+private const val OTHER = "A6518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A31"
+private const val SILENT = "C0518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A32"
+private const val LATEST = 10
 
 /**
  * The migrations on SQLite, without a device: a database of an older version is built from the schema Room
@@ -285,7 +290,116 @@ class SchemaMigrationTest {
         }
     }
 
-    // What a contact row of versions 5 to 8 needs besides its key.
+    @Test
+    fun `version 9 opens as the latest version with everything read so far, nothing muted or pinned, old marks kept`() {
+        // PK had the old unread mark, OTHER not; SILENT has no messages.
+        createFromExportedSchema(
+            9,
+            ContentValues().apply { put("public_key", PK) }.withContactDefaults().apply {
+                put("has_unread_messages", 1)
+                put("draft_message", "a draft")
+                put("push_url_approved", "https://push.example/up")
+            },
+        )
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            for (key in listOf(OTHER, SILENT)) {
+                db.insertOrThrow(
+                    "contacts",
+                    null,
+                    ContentValues().apply {
+                        put("public_key", key)
+                    }.withContactDefaults(),
+                )
+            }
+            fun message(id: Long, key: String, sender: Sender, text: String) = db.insertOrThrow(
+                "messages",
+                null,
+                ContentValues().apply {
+                    put("id", id)
+                    put("conversation", key)
+                    put("message", text)
+                    put("sender", sender.ordinal)
+                    put("type", MessageType.Normal.ordinal)
+                    put("correlation_id", 0)
+                    put("timestamp", id)
+                },
+            )
+            message(3, PK, Sender.Received, "hi")
+            message(5, OTHER, Sender.Sent, "hello")
+            message(8, PK, Sender.Received, "are you there?")
+            message(9, OTHER, Sender.Received, "yes")
+            db.insertOrThrow(
+                "group_chats",
+                null,
+                ContentValues().apply {
+                    put("chat_id", CHAT_ID)
+                    put("name", "Birds")
+                    put("topic", "")
+                    put("privacy", 1)
+                    put("voice", 0)
+                    put("topic_locked", 1)
+                    put("peer_limit", 100)
+                    put("has_password", 0)
+                    put("self_public_key", PK)
+                    put("self_name", "robin")
+                    put("self_role", 0)
+                    put("membership", 0)
+                    put("connection", 0)
+                    put("muted", 1)
+                    put("last_read_id", 4)
+                },
+            )
+        }
+
+        val room = openWithMigrations()
+        try {
+            assertEquals(LATEST, room.openHelper.writableDatabase.version)
+            val dao = room.contactDao()
+            fun contact(key: String) = checkNotNull(runBlocking { dao.load(key).first() })
+            fun unread() = runBlocking { room.messageDao().loadUnread().first() }
+
+            // Kept as they were; read up to each chat's newest message; not muted, not pinned.
+            with(contact(PK)) {
+                assertEquals("robinli" to "a draft", name to draftMessage)
+                assertEquals("https://push.example/up", pushUrlApproved)
+                assertEquals(8L, lastReadId)
+                assertEquals(false to false, muted to pinned)
+                // The old mark had no number: it stays until the chat is read.
+                assertTrue(hasUnreadMessages)
+            }
+            assertEquals(9L to false, contact(OTHER).let { it.lastReadId to it.hasUnreadMessages })
+            assertEquals(0L, contact(SILENT).lastReadId)
+            assertEquals(emptyList(), unread())
+            assertEquals(listOf(8L, 9L), runBlocking { room.messageDao().loadLatest().first() }.map { it.id }.sorted())
+            // The group keeps mute and read position and is not pinned.
+            with(checkNotNull(room.groupDao().get(CHAT_ID))) {
+                assertEquals(Triple(true, 4L, false), Triple(muted, lastReadId, pinned))
+            }
+            room.openHelper.writableDatabase
+                .query("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'messages'").use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals("index_messages_conversation", it.getString(0))
+                }
+
+            // New messages count from there on; reading clears the count and the old mark.
+            room.messageDao().save(Message(PK, "hello?", Sender.Received, MessageType.Normal, 0, 10))
+            room.messageDao().save(Message(PK, "mine", Sender.Sent, MessageType.Normal, 0, 11))
+            assertEquals(listOf(ContactUnread(PK, 1)), unread())
+            dao.markRead(PK)
+            assertEquals(emptyList(), unread())
+            assertFalse(contact(PK).hasUnreadMessages)
+
+            dao.setMuted(SILENT, true)
+            dao.setPinned(SILENT, true)
+            room.groupDao().setPinned(CHAT_ID, true)
+            assertEquals(true to true, contact(SILENT).let { it.muted to it.pinned })
+            assertEquals(true, room.groupDao().get(CHAT_ID)?.pinned)
+        } finally {
+            room.close()
+        }
+    }
+
+    // What a contact row of versions 5 to 9 needs besides its key.
     private fun ContentValues.withContactDefaults() = apply {
         put("name", "robinli")
         put("status_message", "")
