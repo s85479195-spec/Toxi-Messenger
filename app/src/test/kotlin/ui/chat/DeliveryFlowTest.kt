@@ -114,7 +114,8 @@ class DeliveryFlowTest {
         // Bob's Tox ends: Alice's toxcore reports him offline, and a new message waits on her device.
         val bobsProfile = runBlocking {
             bob.graph.tox.stop().join()
-            checkNotNull(bob.graph.saveManager.load(bob.publicKey))
+            // In the clear: the file on disk is protected by Bob's (test) keystore since T3b.
+            bob.graph.savedProfile()
         }
         awaitUntil("Alice to see Bob go offline") { !alice.isOnline(bob) }
         alice.graph.chatManager.sendMessage(bob.publicKey, "Bist du da?")
