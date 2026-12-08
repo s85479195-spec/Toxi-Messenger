@@ -28,6 +28,12 @@ anyone who gets the file can claim your identity on Tox.
 3. Toxi stores the message and audio/video call logs only on your device, they
 are not stored on any other server.
 
+3.1 If you mark a contact as verified in the contact's profile (after
+comparing the keys, or by scanning the contact's QR code), Toxi stores that
+mark and its date only on your device, with the contacts. Nobody is told, the
+contact neither; Toxi sends nothing because of it. A verified mark says only
+that the key in your list was compared with the contact's.
+
 4. All the data sent over the network, including messages and audio/video
 calls, are sent encrypted in such a way that only the intended recipient can
 decrypt them.
@@ -72,3 +78,12 @@ data.
 7. To connect to the DHT Toxi utilizes a list of bootstrap nodes maintained by
 Tox Project at https://nodes.tox.chat/. Toxi chooses several of the bootstrap
 nodes of this list at random and connects to them.
+
+8. With the app lock on, Toxi asks Android for the device's screen lock or
+biometrics before it shows anything. Toxi does not see the PIN, pattern,
+password or biometric data; Android only tells it whether they were
+confirmed. The app lock hides Toxi on an unlocked device. It does not
+encrypt anything (see 2.4 and 3): while Toxi is locked, Tox keeps running
+in the background, and notifications show what they show without the lock.
+On Android 12 and older, the app lock also blocks screenshots of Toxi, so
+that the list of recent apps shows no content.
