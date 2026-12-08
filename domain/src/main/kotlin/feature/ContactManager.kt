@@ -10,6 +10,7 @@ import im.tox.tox4j.core.exceptions.ToxFriendAddException
 import im.toxi.core.repository.ContactRepository
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.PublicKey
+import im.toxi.core.vo.Verification
 import im.toxi.domain.tox.Tox
 import im.toxi.domain.tox.ToxID
 import java.util.Date
@@ -72,6 +73,20 @@ class ContactManager @Inject constructor(
     /** Keeps the chat at the top of the list; only on this device. */
     fun setPinned(pk: PublicKey, pinned: Boolean) = scope.launch {
         contactRepository.setPinned(pk.string(), pinned)
+    }
+
+    /**
+     * The user checked that the key of [pk] belongs to the person they mean, by [how]. Noted with the time, only on
+     * this device: nothing is sent, the contact is not told.
+     */
+    fun verify(pk: PublicKey, how: Verification) = scope.launch {
+        require(how != Verification.None) { "verify needs a way the key was checked" }
+        contactRepository.setVerified(pk.string(), how, System.currentTimeMillis())
+    }
+
+    /** The user takes back that they checked the key of [pk]. */
+    fun removeVerification(pk: PublicKey) = scope.launch {
+        contactRepository.setVerified(pk.string(), Verification.None, null)
     }
 
     /**

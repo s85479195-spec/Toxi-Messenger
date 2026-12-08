@@ -16,6 +16,7 @@ import im.toxi.core.vo.GroupVoice
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.Sender
 import im.toxi.core.vo.UserStatus
+import im.toxi.core.vo.Verification
 
 class Converters private constructor() {
     companion object {
@@ -26,6 +27,14 @@ class Converters private constructor() {
         @TypeConverter
         @JvmStatic
         fun fromStatus(status: UserStatus): Int = status.ordinal
+
+        @TypeConverter
+        @JvmStatic
+        fun toVerification(verification: Int): Verification = Verification.entries[verification]
+
+        @TypeConverter
+        @JvmStatic
+        fun fromVerification(verification: Verification): Int = verification.ordinal
 
         @TypeConverter
         @JvmStatic

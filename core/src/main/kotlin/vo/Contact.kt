@@ -22,6 +22,22 @@ enum class UserStatus {
     Busy,
 }
 
+/**
+ * Whether and how the user checked that a contact's public key is really the key of the person they mean. Tox has
+ * no server that could vouch for a key, and a contact is its key: this only records what the user compared. It is
+ * kept on this device; the contact is not told. Stored by its ordinal: do not reorder.
+ */
+enum class Verification {
+    /** Not checked. Nothing is known either way. */
+    None,
+
+    /** The user compared the keys with the contact (in person or over another channel) and confirmed they match. */
+    Compared,
+
+    /** The user scanned the contact's QR code, and the public key in its Tox ID was this contact's key. */
+    Scanned,
+}
+
 @Entity(tableName = "contacts")
 data class Contact(
     @PrimaryKey
@@ -92,6 +108,14 @@ data class Contact(
     /** Pinned to the top of the chat list; only on this device. Since version 10. */
     @ColumnInfo(name = "pinned", defaultValue = "0")
     var pinned: Boolean = false,
+
+    /** Whether and how the user checked this contact's key; only on this device. Since version 11. */
+    @ColumnInfo(name = "verified", defaultValue = "0")
+    var verified: Verification = Verification.None,
+
+    /** When the user checked the key (milliseconds since 1970); null while [verified] is none. Since version 11. */
+    @ColumnInfo(name = "verified_at")
+    var verifiedAt: Long? = null,
 )
 
 /** How many received messages of a contact came after the one the user saw last. */

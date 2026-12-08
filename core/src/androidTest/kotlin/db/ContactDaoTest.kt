@@ -11,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.UserStatus
+import im.toxi.core.vo.Verification
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -44,6 +45,8 @@ class ContactDaoTest {
         draftMessage = "i made this",
         muted = true,
         pinned = true,
+        verified = Verification.Scanned,
+        verifiedAt = 1_700_000_000_000,
     )
 
     private val second = first.copy(publicKey = "5678")
@@ -110,7 +113,7 @@ class ContactDaoTest {
 
     @Test
     fun setters() = runTest {
-        dao.save(second.copy(muted = false, pinned = false))
+        dao.save(second.copy(muted = false, pinned = false, verified = Verification.None, verifiedAt = null))
         dao.setName(second.publicKey, first.name)
         dao.setStatusMessage(second.publicKey, first.statusMessage)
         dao.setLastMessage(second.publicKey, first.lastMessage)
@@ -121,7 +124,24 @@ class ContactDaoTest {
         dao.setDraftMessage(second.publicKey, first.draftMessage)
         dao.setMuted(second.publicKey, first.muted)
         dao.setPinned(second.publicKey, first.pinned)
+        dao.setVerified(second.publicKey, first.verified, first.verifiedAt)
         assertEquals(first, dao.load(second.publicKey).first()?.copy(publicKey = first.publicKey))
+    }
+
+    @Test
+    fun verification_is_kept_until_taken_back_and_only_for_the_one_contact() = runTest {
+        dao.save(first.copy(verified = Verification.None, verifiedAt = null))
+        dao.save(second.copy(verified = Verification.None, verifiedAt = null))
+        suspend fun verification() = dao.load(first.publicKey).first()?.let { it.verified to it.verifiedAt }
+        dao.setVerified(first.publicKey, Verification.Compared, 42)
+        assertEquals(Verification.Compared to 42L, verification())
+        assertEquals(Verification.None, dao.load(second.publicKey).first()?.verified)
+        // What Tox reports about the contact does not touch it.
+        dao.setName(first.publicKey, "renamed")
+        dao.resetTransientData()
+        assertEquals(Verification.Compared to 42L, verification())
+        dao.setVerified(first.publicKey, Verification.None, null)
+        assertEquals(Verification.None to null, verification())
     }
 
     @Test

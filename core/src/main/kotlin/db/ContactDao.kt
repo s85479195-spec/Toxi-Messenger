@@ -14,6 +14,7 @@ import androidx.room.Update
 import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.UserStatus
+import im.toxi.core.vo.Verification
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -77,6 +78,13 @@ interface ContactDao {
 
     @Query("UPDATE contacts SET pinned = :pinned WHERE public_key = :publicKey")
     fun setPinned(publicKey: String, pinned: Boolean)
+
+    /**
+     * The user checked the contact's key by [how] at [at], or took that back ([Verification.None] with no time).
+     * Only on this device.
+     */
+    @Query("UPDATE contacts SET verified = :how, verified_at = :at WHERE public_key = :publicKey")
+    fun setVerified(publicKey: String, how: Verification, at: Long?)
 
     @Query("UPDATE contacts SET draft_message = :draft WHERE public_key = :publicKey")
     fun setDraftMessage(publicKey: String, draft: String)

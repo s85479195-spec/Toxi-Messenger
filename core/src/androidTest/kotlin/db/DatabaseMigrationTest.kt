@@ -475,6 +475,38 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    fun migrate_10_to_11() {
+        helper.createDatabase(TEST_DB, 10).use { db ->
+            db.execSQL(
+                "INSERT INTO contacts (public_key, name, status_message, last_message, status, connection_status, " +
+                    "typing, avatar_uri, has_unread_messages, draft_message, last_read_id, muted, pinned) " +
+                    "VALUES ('$PEER', 'robin', '', 7, 0, 0, 0, '', 0, 'a draft', 3, 1, 1)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(TEST_DB, 11, true, MIGRATION_10_11).use { db ->
+            db.query("SELECT name, draft_message, last_read_id, muted, pinned, verified, verified_at FROM contacts")
+                .use {
+                    // Kept as it was; nobody had checked a key before.
+                    assertTrue(it.moveToFirst())
+                    assertEquals("robin", it.getString(0))
+                    assertEquals("a draft", it.getString(1))
+                    assertEquals(3L, it.getLong(2))
+                    assertEquals(1, it.getInt(3))
+                    assertEquals(1, it.getInt(4))
+                    assertEquals(0, it.getInt(5))
+                    assertTrue(it.isNull(6))
+                }
+            db.execSQL("UPDATE contacts SET verified = 2, verified_at = 99 WHERE public_key = '$PEER'")
+            db.query("SELECT verified, verified_at FROM contacts").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(2, it.getInt(0))
+                assertEquals(99L, it.getLong(1))
+            }
+        }
+    }
+
+    @Test
     fun run_all_migrations() {
         helper.createDatabase(TEST_DB, 1).use { db ->
             with(contact) {
@@ -558,9 +590,9 @@ class DatabaseMigrationTest {
             }
         }
 
-        helper.runMigrationsAndValidate(TEST_DB, 10, true, *ALL_MIGRATIONS).use { db ->
+        helper.runMigrationsAndValidate(TEST_DB, 11, true, *ALL_MIGRATIONS).use { db ->
             db.query("SELECT * FROM contacts").let { cursor ->
-                assertEquals(cursor.columnCount, 16)
+                assertEquals(cursor.columnCount, 18)
                 with(contact) {
                     cursor.moveToFirst()
                     assertEquals(publicKey, cursor.getString(0))
@@ -580,6 +612,9 @@ class DatabaseMigrationTest {
                     assertEquals(msg.id, cursor.getLong(13))
                     assertEquals(0, cursor.getInt(14))
                     assertEquals(0, cursor.getInt(15))
+                    // Version 11: not verified.
+                    assertEquals(0, cursor.getInt(16))
+                    assertTrue(cursor.isNull(17))
                 }
             }
             db.query("SELECT * FROM messages").let { cursor ->
