@@ -2211,3 +2211,68 @@ Lösung müsste toxcore beim Abgleich erneut fragen, und der läuft im Schreib-T
 Danach nur noch ein Kommentar im Wake-Test korrigiert (die falsche Vermutung oben); die Klasse lief danach erneut
 grün (19/19). Nicht geprüft bleibt, was §25 und §27 aufzählen: Gerät, andere Tox-Clients als Gegenstelle,
 Migration 7 → 8 auf SQLCipher am Gerät, echte Kamera-Videos, Wiedergabe außerhalb von FFmpeg.
+
+### Nachtrag zu §23: Ursache des unzuverlässigen `HttpsWakeTransportTest`
+
+Offen war (Nachtrag zu §25 und §27), woher im vollständigen Build die Antwort über den geschlossenen SOCKS-Port kam
+und warum einer der Einzelläufe hing. Beides ist gefunden und liegt im Testgerüst bzw. in Javas eigener
+`HttpURLConnection`, die nur die Tests benutzen. Der Produktcode ist unverändert (Zweig `ui/wakeflake`, Commits
+`949308bd` und `ccb4e1e6`, nur Testcode).
+
+**(a) `Answered` statt `Failed`: Der „geschlossene“ Test-Proxy hat den Aufruf noch angenommen.** Der alte Test
+schloss den `TunnelProxy` gleich nach dem Start. Wartet dessen Thread dann schon in `accept()`, ersetzt JDK 21 unter
+Linux beim `close()` nur den Dateideskriptor (`dup2`) und weckt den Thread mit einem Signal; der lauschende Socket
+lebt weiter, bis der wartende `accept`-Aufruf zurückkehrt. Eine Verbindung, die in dieser Lücke ankommt, bekommt der
+Thread noch (der Kernel sieht zuerst in die Warteschlange, und `NioSocketImpl.endAccept` wirft bei angenommener
+Verbindung nicht), und der Proxy tunnelte sie zum Server. Unter Last kommt der geweckte Thread spät dran, die Lücke
+wird groß. Der Aufruf ging also **durch** den Proxy, nicht an ihm vorbei.
+- Reines JDK (Thread wartet in `accept()`, schließen, sofort verbinden): 40 von 2000 Verbindungen kamen nach
+  `close()` noch zustande, 25 davon nahm der Thread an. Ohne wartenden Thread: 0 von 2000.
+- Ablauf des alten Tests mit dem echten Transport: ruhige Maschine 0 von je 2000. Unter Last (8 Endlosschleifen auf
+  4 Kernen) genau wie im alten Test 2 von 1200 `Answered(200)`; wartete der Proxy-Thread schon in `accept()`, 522 von
+  1500. In einer gezählten Messung 266 von 600 beantwortet, davon **0** ohne Eintrag im Mitschnitt des Proxys.
+- Der Test seit `072d9677` (Port von einem gebundenen, nicht lauschenden Socket gehalten): unter Last 0 von 1200.
+- **Geändert:** `TunnelProxy` und `RawTlsServer` schließen eine Verbindung, die `accept()` nach `close()` noch
+  liefert, statt sie zu bedienen (gleiche Last: vorher 266 von 600 beantwortet, nachher 0 von 600). Der Kommentar an
+  `refusingPort()` nennt jetzt den wirklichen Grund.
+
+**(b) Der hängende Lauf: Javas Keep-Alive-Aufräumer.** Die Thread-Dumps (`jstack`) aller hängenden Läufe zeigen
+dasselbe: Der Fristwächter des Transports steht in `HttpURLConnection.disconnect()` → `KeepAliveStream.close()` und
+wartet auf das Lock des Antwortstroms. Das hält der JDK-Thread „Keep-Alive-SocketCleaner“, der in
+`KeepAliveStreamCleaner.run` den Rest des Bodys liest. Betroffen ist nur „a body that trickles in ever so slowly …“
+(direkter Weg): Der Transport hört an der Frist auf zu lesen und schließt den Strom; das JDK gibt einen Body mit
+höchstens 512 KiB Rest (`http.KeepAlive.remainingData`) an diesen Thread, der ihn unter dem Lock ausliest, hier
+100 000 Bytes mit 10 Bytes je Sekunde, also fast drei Stunden (sein Zeitlimit von 5 s greift nicht, alle 100 ms
+kommt ein Byte). Im selben Augenblick (gleiche Frist) ruft der Wächter `disconnect()`; `KeepAliveStream.close()`
+prüft „schon weitergegeben“ ohne Lock, sieht noch `false` und wartet dann hinter dem Aufräumer.
+- Frische JVM je Lauf, JUnit direkt: dieser Test allein hing in 2 von 3 und in 2 von 30 Läufen, die ganze Klasse in
+  2 von 2 (nach 400 s abgebrochen). 40 Durchläufe der Klasse in **einer** JVM: kein Hänger, weil der Aufräumer dort
+  seit dem ersten Durchlauf mit dessen Strom beschäftigt ist und spätere nicht mehr anfasst.
+- **Geändert:** Der tröpfelnde Testserver antwortet mit `Connection: close`. Dann hält das JDK die Verbindung nicht
+  offen, das Schließen des Stroms schließt den Socket, kein Aufräumer ist beteiligt. Die Prüfung im Test (Status
+  200, Dauer 1,5–5 s) ist unverändert.
+- **In der App nicht möglich, soweit am Quelltext prüfbar:** Androids `HttpURLConnection` ist OkHttp 2 (AOSP
+  `external/okhttp`). Dort schließt `disconnect()` den Socket, ohne den Strom anzufassen, und das Schließen eines
+  Bodys wartet höchstens 100 ms auf den Rest; einen Aufräum-Thread gibt es nicht. Geprüft am Quelltext von OkHttp
+  2.7.5 (Maven Central); AOSP selbst war von hier aus nicht erreichbar, auf einem Gerät nicht geprüft. Auf einer
+  Desktop-JVM könnte der Transport so über seine Frist hinaus hängen (Server kündigt höchstens 512 KiB an und
+  tröpfelt); dort läuft Toxi nicht.
+
+**`JAVA_TOOL_OPTIONS` (System-Proxy der Build-Maschine) spielt keine Rolle:** Alle drei Wege geben dem JDK den
+`Proxy` ausdrücklich (`NO_PROXY`, HTTP, SOCKS). Dann fragen weder `HttpURLConnection` noch `Socket(Proxy)` den
+`ProxySelector`, und nur der wertet `https.proxyHost` und `http.nonProxyHosts` aus. Die Testproxys verbinden sich mit
+`Socket(host, port)`; dafür zählt nur `socksProxyHost`, und das ist nicht gesetzt.
+
+| Prüfung | Ergebnis |
+|---|---|
+| tröpfelnder Test allein, je frische JVM | vorher 4 von 33 Läufen hängend; nachher **100 von 100** grün |
+| ganze Klasse, je frische JVM | vorher 2 von 2 hängend; nachher **30 von 30** grün (19/19), unter Last **12 von 12** |
+| ganze Klasse über Gradle (`:app:testDebugUnitTest --tests '*HttpsWakeTransportTest*' --rerun`) | **8 von 8** grün (19/19, 10–18 s je Lauf) |
+| Build | `./gradlew --max-workers=2 build assembleDebugAndroidTest` (mit Build-Cache): **BUILD SUCCESSFUL** in 18 min 21 s |
+| Unit-Tests | **919 von 919** bestanden (app 682 und domain 148 ausgeführt, core 89 aus dem Cache), 0 übersprungen |
+| Lint | 0 Fehler; 14 Warnungen (app 13, domain 1), wie vorher |
+| Test-APK | 1 181 329 Bytes, kompiliert; nicht ausgeführt (kein Emulator) |
+| ktlint | sauber |
+
+Nicht geprüft: Androids `HttpURLConnection` an der Frist und Androids `SocksSocketImpl` an einem geschlossenen
+Proxy auf einem Gerät; beurteilt nur am Quelltext von OkHttp 2.7.5 bzw. von JDK 21, nicht an dem von Android.
