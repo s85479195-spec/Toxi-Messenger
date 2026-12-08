@@ -1258,6 +1258,62 @@
       ]
     },
     {
+      "id": "com-google-code-findbugs",
+      "name": "JSR 305 annotations (FindBugs)",
+      "version": "3.0.2",
+      "license": "Apache-2.0",
+      "copyright": [
+        "The FindBugs project"
+      ],
+      "url": "https://findbugs.sourceforge.net/",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "com.google.code.findbugs:jsr305:3.0.2"
+      ],
+      "note": "Comes with Tink. The jar carries no copyright notice; the licence is the one its POM names."
+    },
+    {
+      "id": "com-google-code-gson",
+      "name": "Gson",
+      "version": "2.13.2",
+      "license": "Apache-2.0",
+      "copyright": [
+        "2008 Google Inc."
+      ],
+      "url": "https://github.com/google/gson",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "com.google.code.gson:gson:2.13.2"
+      ],
+      "note": "Comes with Tink."
+    },
+    {
+      "id": "com-google-crypto-tink",
+      "name": "Tink for Android",
+      "version": "1.24.0",
+      "license": "Apache-2.0 AND BSD-3-Clause",
+      "copyright": [
+        "Google LLC",
+        "2008 Google Inc. (Protocol Buffers)"
+      ],
+      "url": "https://github.com/tink-crypto/tink-java",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt",
+        "third_party/notices/protobuf-LICENSE.txt"
+      ],
+      "artifacts": [
+        "com.google.crypto.tink:tink-android:1.24.0"
+      ],
+      "note": "Used by the UnifiedPush connector to decrypt Web Push messages; Toxi does not read what a push message contains. Contains a renamed copy of the Protocol Buffers Java lite runtime 4.33.6 (BSD-3-Clause) under com.google.crypto.tink.shaded.protobuf."
+    },
+    {
       "id": "com-google-dagger",
       "name": "Dagger",
       "version": "2.55",
@@ -1277,7 +1333,7 @@
     {
       "id": "com-google-errorprone",
       "name": "Error Prone annotations",
-      "version": "2.15.0",
+      "version": "2.41.0",
       "license": "Apache-2.0",
       "copyright": [
         "The Error Prone Authors"
@@ -1288,7 +1344,7 @@
         "LICENSES/Apache-2.0.txt"
       ],
       "artifacts": [
-        "com.google.errorprone:error_prone_annotations:2.15.0"
+        "com.google.errorprone:error_prone_annotations:2.41.0"
       ]
     },
     {
@@ -1534,6 +1590,25 @@
       "artifacts": [
         "org.jspecify:jspecify:1.0.0"
       ]
+    },
+    {
+      "id": "org-unifiedpush-connector",
+      "name": "UnifiedPush connector for Android",
+      "version": "3.3.6",
+      "license": "Apache-2.0",
+      "copyright": [
+        "UnifiedPush contributors",
+        "2017 Google Inc. (Web Push code from Tink)"
+      ],
+      "url": "https://codeberg.org/UnifiedPush/android-connector",
+      "part": "library",
+      "texts": [
+        "LICENSES/Apache-2.0.txt"
+      ],
+      "artifacts": [
+        "org.unifiedpush.android:connector:3.3.6"
+      ],
+      "note": "For wake-up via UnifiedPush (opt-in). Its Kotlin sources carry no copyright notice; its POM names Apache-2.0. It contains a modified copy of Tink's Web Push code (com.google.crypto.tink.apps.fixed_webpush)."
     }
   ]
 }
