@@ -444,8 +444,11 @@ class ScrubEngineTest {
     fun `other formats are not touched`() {
         val others = mapOf(
             "pdf" to bytesOf("%PDF-1.7\n/Author ($SECRET_AUTHOR)"),
-            "mp4" to bytesOf(be32(24), "ftypisom", ByteArray(12), SECRET_GPS),
+            "mkv" to bytesOf(0x1A, 0x45, 0xDF, 0xA3, 0x9F, 0x42, 0x86, 0x81, 0x01, "matroska", SECRET_GPS),
+            "webm" to bytesOf(0x1A, 0x45, 0xDF, 0xA3, 0x9F, 0x42, 0x86, 0x81, 0x01, "webm", SECRET_GPS),
             "heic" to bytesOf(be32(24), "ftypheic", ByteArray(12)),
+            "avif" to bytesOf(be32(24), "ftypavif", ByteArray(4), "mif1miaf"),
+            "dash segment" to bytesOf(be32(24), "stypmsdh", ByteArray(12)),
             "tiff" to bytesOf("II", le16(42), le32(8), ByteArray(16)),
             "zip" to zipOf(listOf(ZipPart("notes.txt", "hello".toByteArray()))),
             "epub" to zipOf(listOf(ZipPart("mimetype", "application/epub+zip".toByteArray(), stored = true))),

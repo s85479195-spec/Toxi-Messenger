@@ -23,7 +23,8 @@ private val ZIP_MAGIC = byteArrayOf('P'.code.toByte(), 'K'.code.toByte(), 3, 4)
  *
  * The file is read once, front to back, through one buffer; pictures of any
  * size need no more memory than that. Office files are copied into [work]
- * first, because a ZIP archive is read from its end.
+ * first, because a ZIP archive is read from its end; videos are copied and
+ * then cleaned in place, because their index may come after the media data.
  */
 object ScrubEngine {
     sealed interface Outcome {
@@ -58,6 +59,11 @@ object ScrubEngine {
                         val out = File.createTempFile("clean", null, work).also { f -> output = f }
                         picture to scrubPicture(picture, src, out)
                     }
+                    IsoMediaScrubber.recognise(head) -> {
+                        val out = File.createTempFile("clean", null, work).also { f -> output = f }
+                        out.outputStream().use { o -> src.copyRest(o) }
+                        ScrubFormat.IsoMedia to IsoMediaScrubber.scrub(out, tick)
+                    }
                     head.startsWith(ZIP_MAGIC) -> {
                         val copy = File.createTempFile("archive", null, work).also { f -> archive = f }
                         copy.outputStream().use { o -> src.copyRest(o) }
@@ -71,6 +77,8 @@ object ScrubEngine {
             if (removed.isEmpty()) return Outcome.Unchanged(format)
             val readable = when (format) {
                 ScrubFormat.Ooxml, ScrubFormat.Odf -> ZipFile(out).use { zip -> zip.size() > 0 }
+                // Read again with the same strict rules: it has to parse and have nothing left to remove.
+                ScrubFormat.IsoMedia -> IsoMediaScrubber.isClean(out, tick)
                 else -> verify(format, out)
             }
             if (!readable) return Outcome.Failed(CannotCleanReason.Damaged)
@@ -101,6 +109,6 @@ object ScrubEngine {
         ScrubFormat.Png -> PngScrubber.scrub(src, output)
         ScrubFormat.Gif -> GifScrubber.scrub(src, output)
         ScrubFormat.Webp -> WebpScrubber.scrub(src, output)
-        ScrubFormat.Ooxml, ScrubFormat.Odf -> error("not a picture")
+        ScrubFormat.Ooxml, ScrubFormat.Odf, ScrubFormat.IsoMedia -> error("not a picture")
     }
 }

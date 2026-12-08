@@ -95,6 +95,7 @@ path = [
     "app/src/main/res/values/strings_*.xml",
     "app/src/main/res/values-de/strings_*.xml",
     "docs/modernization/**",
+    "domain/src/test/resources/metadata/**",
     "domain/src/test/resources/savedata/**",
     "scripts/fixtures/legacy-savedata/README.md",
     "third_party/fonts/README.md",

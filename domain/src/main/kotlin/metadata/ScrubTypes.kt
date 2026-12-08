@@ -36,6 +36,18 @@ enum class Removed {
 
     /** Metadata of pictures stored inside an office file. */
     EmbeddedPictures,
+
+    /**
+     * The metadata boxes of a video or audio file (`udta`, `meta`): title, artist, cover, location, make
+     * and model of the device, software, dates.
+     */
+    MediaMetadata,
+
+    /** Tracks of a video that carry no picture or sound: timed metadata (positions, faces) and timecode. */
+    MetadataTracks,
+
+    /** Bytes in the media data of a video that no remaining track uses, such as the samples of removed tracks. */
+    UnusedMediaData,
 }
 
 /** Why a file is sent as it is, or not without asking. */
@@ -53,8 +65,8 @@ enum class CannotCleanReason {
     ReadFailed,
 }
 
-/** The formats that are cleaned. */
-enum class ScrubFormat { Jpeg, Png, Webp, Gif, Ooxml, Odf }
+/** The formats that are cleaned. [IsoMedia]: MP4, MOV (QuickTime), M4A, M4V, 3GP and 3G2. */
+enum class ScrubFormat { Jpeg, Png, Webp, Gif, Ooxml, Odf, IsoMedia }
 
 /** What [MetadataScrubber] did with a file. [name] is the name to announce to the contact. */
 sealed interface ScrubResult {

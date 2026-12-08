@@ -37,6 +37,8 @@ android {
                 // TOXI_REQUIRE_NATIVE_TESTS=1 is set (as in CI).
                 it.systemProperty("java.library.path", rootProject.file("build/native/host/lib").path)
                 it.environment("TOXI_REQUIRE_NATIVE_TESTS", System.getenv("TOXI_REQUIRE_NATIVE_TESTS") ?: "")
+                // Where IsoMediaScrubberTest keeps its cleaned movies for scripts/fixtures/iso-media/check-with-ffprobe.sh.
+                it.environment("TOXI_ISO_MEDIA_OUT", System.getenv("TOXI_ISO_MEDIA_OUT") ?: "")
             }
         }
     }
