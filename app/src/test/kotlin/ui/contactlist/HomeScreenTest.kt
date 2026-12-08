@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -17,9 +18,12 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
@@ -27,6 +31,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -66,12 +71,12 @@ class HomeScreenTest {
 
     private val self = HomeSelf(KEY_D, "Robin", "Brought to you live, by Toxi", Presence.Available, connected = true)
 
-    private val ada = ChatRow(KEY_A, "Ada Lovelace", null, Presence.Available, "", ChatLine.Typing, 0, unread = true)
+    private val ada = ChatRow(KEY_A, "Ada Lovelace", null, Presence.Available, "", ChatLine.Typing, 0, unread = 2)
     private val chats = listOf(
         ada,
-        ChatRow(KEY_B, "Grace Hopper", null, Presence.Away, "", ChatLine.Draft("see you at"), 0, unread = false),
-        ChatRow(KEY_C, "Linus", null, Presence.Busy, "", ChatLine.Status("Compiling"), 0, unread = false),
-        ChatRow(KEY_D, "Unknown", "D151 8406", Presence.Offline, "", ChatLine.None, 0, unread = false),
+        ChatRow(KEY_B, "Grace Hopper", null, Presence.Away, "", ChatLine.Draft("see you at"), 0),
+        ChatRow(KEY_C, "Linus", null, Presence.Busy, "", ChatLine.Status("Compiling"), 0),
+        ChatRow(KEY_D, "Unknown", "D151 8406", Presence.Offline, "", ChatLine.None, 0),
     )
     private val request = RequestRow(KEY_R, "Hi, it is Margaret from the conference. Add me!")
 
@@ -124,7 +129,7 @@ class HomeScreenTest {
     fun `presence and unread are said, not only drawn`() {
         show(populated)
 
-        rule.onNodeWithText("Ada Lovelace").assert(stateIs("Available, Unread messages"))
+        rule.onNodeWithText("Ada Lovelace").assert(stateIs("Available, 2 unread messages"))
         rule.onNodeWithText("Grace Hopper").assert(stateIs("Away"))
         rule.onNodeWithText("Unknown").assert(stateIs("Offline"))
     }
@@ -404,8 +409,8 @@ class HomeScreenTest {
     @Test
     fun `the share picker tells contacts with the same name apart`() {
         val alexes = listOf(
-            ChatRow(KEY_A, "Alex", null, Presence.Available, "", ChatLine.None, 0, unread = false),
-            ChatRow(KEY_B, "Alex", null, Presence.Available, "", ChatLine.None, 0, unread = false),
+            ChatRow(KEY_A, "Alex", null, Presence.Available, "", ChatLine.None, 0),
+            ChatRow(KEY_B, "Alex", null, Presence.Available, "", ChatLine.None, 0),
         )
         val picked = mutableListOf<String>()
         show(populated.copy(chats = alexes, share = "for the right Alex"), HomeActions(onShareTo = picked::add))
@@ -540,6 +545,249 @@ class HomeScreenTest {
         // The button goes under the text instead of squeezing it into a column of broken words.
         assertTrue(bounds("VPN settings").top >= bounds("Paused: no VPN active").bottom)
         saveScreenshot(rule.activity.window.decorView, "home-vpn-paused-small-scale2-rtl-dark")
+    }
+
+    // C3: previews, counts, pins, mutes, search, filters and quick actions.
+
+    private val minute = 60_000L
+    private val listed = System.currentTimeMillis()
+    private val previews = listOf(
+        ChatRow(
+            KEY_A, "Ada Lovelace", null, Presence.Available, "",
+            ChatLine.Message(own = false, kind = PreviewKind.Text, text = "Did the engine run?"),
+            listed - 2 * minute, unread = 3, pinned = true, statusMessage = "Counting",
+        ),
+        ChatRow(
+            KEY_B, "Grace Hopper", null, Presence.Away, "",
+            ChatLine.Message(own = true, kind = PreviewKind.File, text = "bug-report.pdf"),
+            listed - 30 * minute, muted = true, statusMessage = "Debugging the Mark II",
+        ),
+        ChatRow(
+            KEY_C,
+            "Linus",
+            null,
+            Presence.Busy,
+            "",
+            ChatLine.Message(own = false, kind = PreviewKind.Action, text = "compiles the kernel"),
+            listed - 26 * 60 * minute,
+            unread = 120,
+        ),
+        ChatRow(
+            KEY_D,
+            "Unknown",
+            "D151 8406",
+            Presence.Offline,
+            "",
+            ChatLine.Message(own = true, kind = PreviewKind.Text, text = "Who is this?"),
+            listed - 3 * 24 * 60 * minute,
+            unreadUncounted = true,
+        ),
+    )
+    private val listState = withRequest.copy(chats = previews, groups = groups)
+
+    @Test
+    fun `a chat shows its last message, its count and its signs, and says them`() {
+        show(listState)
+
+        rule.onNodeWithText("Did the engine run?").assertIsDisplayed()
+        rule.onNodeWithText("You sent a file: bug-report.pdf").assertIsDisplayed()
+        rule.onNodeWithText("* compiles the kernel").assertIsDisplayed()
+        rule.onNodeWithText("You: Who is this?").assertIsDisplayed()
+        rule.onNodeWithText("Ada Lovelace").assert(stateIs("Available, Pinned, 3 unread messages"))
+        rule.onNodeWithText("Grace Hopper").assert(stateIs("Away, Muted"))
+        rule.onNodeWithText("Linus").assert(stateIs("Busy, 120 unread messages"))
+        // From before the count was kept: unread, without a number.
+        rule.onNodeWithText("Unknown").assert(stateIs("Offline, Unread messages"))
+        // The count is said once, in the state; the badge shows it, capped.
+        rule.onNodeWithText("99+", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `pinned chats stand on top`() {
+        val pinnedGroup = groups[1].copy(pinned = true)
+        show(listState.copy(groups = listOf(groups[0], pinnedGroup)))
+
+        // Ada and the group are pinned; among themselves the usual order holds (Ada wrote last, the group is not
+        // connected), and so it does below them.
+        val order = listOf("Ada Lovelace", "Night owls", "Birdwatchers", "Grace Hopper", "Linus", "Unknown")
+        val tops = order.map { bounds(it).top }
+        assertEquals(tops.sorted(), tops, "order on screen")
+    }
+
+    @Test
+    fun `the long press offers marking read, pinning and muting, marking read only where something is unread`() {
+        val calls = mutableListOf<String>()
+        show(
+            listState,
+            HomeActions(
+                onMarkContactRead = { calls += "read=$it" },
+                onPinContact = { key, pinned -> calls += "pin=$key:$pinned" },
+                onMuteContact = { key, muted -> calls += "mute=$key:$muted" },
+                onMarkGroupRead = { calls += "group-read=$it" },
+                onPinGroup = { id, pinned -> calls += "group-pin=$id:$pinned" },
+            ),
+        )
+
+        rule.onNodeWithText("Ada Lovelace").performTouchInput { longClick() }
+        onScreen("Mark as read").performClick()
+        rule.onNodeWithText("Ada Lovelace").performTouchInput { longClick() }
+        onScreen("Unpin").performClick()
+        rule.onNodeWithText("Grace Hopper").performTouchInput { longClick() }
+        rule.onAllNodesWithText("Mark as read").assertCountEquals(0)
+        rule.onNodeWithText("Only on this device; the contact does not learn of it. Calls still ring.")
+            .assertIsDisplayed()
+        onScreen("Unmute notifications").performClick()
+        rule.onNodeWithText("Linus").performTouchInput { longClick() }
+        onScreen("Pin to top").performClick()
+        rule.onNodeWithText("Linus").performTouchInput { longClick() }
+        onScreen("Mute notifications").performClick()
+        rule.onNodeWithText("Birdwatchers").performTouchInput { longClick() }
+        onScreen("Mark as read").performClick()
+        rule.onNodeWithText("Night owls").performTouchInput { longClick() }
+        rule.onAllNodesWithText("Mark as read").assertCountEquals(0)
+        onScreen("Pin to top").performClick()
+
+        assertEquals(
+            listOf(
+                "read=$KEY_A",
+                "pin=$KEY_A:false",
+                "mute=$KEY_B:false",
+                "pin=$KEY_C:true",
+                "mute=$KEY_C:true",
+                "group-read=$GROUP_A",
+                "group-pin=$GROUP_B:true",
+            ),
+            calls,
+        )
+    }
+
+    @Test
+    fun `screen readers reach the quick actions on the row`() {
+        val calls = mutableListOf<String>()
+        show(
+            listState,
+            HomeActions(onMarkContactRead = { calls += "read=$it" }, onPinGroup = { id, _ ->
+                calls +=
+                    "pin=$id"
+            }),
+        )
+
+        val ada = rule.onNodeWithText("Ada Lovelace").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals(
+            listOf("Mark as read", "Unpin", "Mute notifications", "Profile", "Delete contact"),
+            ada.map { it.label },
+        )
+        val grace = rule.onNodeWithText("Grace Hopper").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals(listOf("Pin to top", "Unmute notifications", "Profile", "Delete contact"), grace.map { it.label })
+        val owls = rule.onNodeWithText("Night owls").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals(listOf("Group info", "Pin to top", "Unmute notifications"), owls.map { it.label })
+
+        rule.runOnIdle {
+            ada.first { it.label == "Mark as read" }.action()
+            owls.first { it.label == "Pin to top" }.action()
+        }
+        assertEquals(listOf("read=$KEY_A", "pin=$GROUP_B"), calls)
+    }
+
+    @Test
+    fun `the search finds chats by name and status message, says when none matches, and back ends it`() {
+        show(listState)
+        val field = rule.onNode(hasSetTextAction())
+
+        field.performTextInput("mark ii")
+        rule.onNodeWithText("Grace Hopper").assertIsDisplayed()
+        rule.onAllNodesWithText("Ada Lovelace").assertCountEquals(0)
+        rule.onAllNodesWithText("Birdwatchers").assertCountEquals(0)
+        // Requests wait above the chats, but not in a search.
+        rule.onAllNodesWithText("Friend requests").assertCountEquals(0)
+
+        field.performTextReplacement("owl")
+        rule.onNodeWithText("Night owls").assertIsDisplayed()
+        rule.onAllNodesWithText("Grace Hopper").assertCountEquals(0)
+
+        field.performTextReplacement("engine")
+        rule.onNodeWithText("No chat matches \u201cengine\u201d.").assertIsDisplayed()
+        rule.onNodeWithText("not messages", substring = true).assertIsDisplayed()
+
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.onNodeWithText("Ada Lovelace").assertIsDisplayed()
+        rule.onNodeWithText("Friend requests").assertIsDisplayed()
+        assertTrue(!rule.activity.isFinishing, "back ended the search, not the screen")
+    }
+
+    @Test
+    fun `the filters narrow the list down, one at a time`() {
+        var state by mutableStateOf(listState)
+        rule.setContent { ToxiTheme { HomeScreen(state, HomeActions()) } }
+
+        rule.onNodeWithText("All").assertIsSelected()
+        rule.onNodeWithText("Unread").performClick().assertIsSelected()
+        rule.onNodeWithText("All").assertIsNotSelected()
+        for (shown in listOf("Ada Lovelace", "Linus", "Unknown", "Birdwatchers")) {
+            rule.onNodeWithText(shown).assertIsDisplayed()
+        }
+        for (hidden in listOf("Grace Hopper", "Night owls", "Friend requests")) {
+            rule.onAllNodesWithText(hidden).assertCountEquals(0)
+        }
+
+        rule.onNodeWithText("Groups").performClick()
+        rule.onNodeWithText("Night owls").assertIsDisplayed()
+        rule.onAllNodesWithText("Ada Lovelace").assertCountEquals(0)
+
+        rule.onNodeWithText("Contacts").performClick()
+        rule.onNodeWithText("Grace Hopper").assertIsDisplayed()
+        rule.onAllNodesWithText("Birdwatchers").assertCountEquals(0)
+
+        // A filter that leaves nothing says so.
+        rule.onNodeWithText("Unread").performClick()
+        state = populated.copy(chats = chats.map { it.copy(unread = 0) })
+        rule.onNodeWithText("No unread chats.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `renders the list of C3`() {
+        var state by mutableStateOf(listState)
+        rule.setContent { ToxiTheme { HomeScreen(state, HomeActions()) } }
+        val night = if (rule.activity.resources.configuration.isNightModeActive) "dark" else "light"
+
+        state = listState.copy(requests = emptyList(), groupInvites = emptyList())
+        rule.waitForIdle()
+        saveScreenshot(rule.activity.window.decorView, "home-c3-list-$night")
+
+        rule.onNodeWithText("Unread").performClick()
+        rule.waitForIdle()
+        saveScreenshot(rule.activity.window.decorView, "home-c3-filter-unread-$night")
+        rule.onNodeWithText("All").performClick()
+
+        rule.onNode(hasSetTextAction()).performTextInput("lab")
+        rule.waitForIdle()
+        saveScreenshot(rule.activity.window.decorView, "home-c3-search-none-$night")
+        rule.onNode(hasSetTextAction()).performTextReplacement("gr")
+        rule.waitForIdle()
+        saveScreenshot(rule.activity.window.decorView, "home-c3-search-$night")
+        rule.onNode(hasSetTextAction()).performTextReplacement("")
+
+        rule.onNodeWithText("Ada Lovelace").performTouchInput { longClick() }
+        rule.waitForIdle()
+        saveScreenshot(checkNotNull(ShadowDialog.getLatestDialog().window).decorView, "home-c3-contact-sheet-$night")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun `renders the list of C3 at night`() = `renders the list of C3`()
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-night-xhdpi", fontScale = 2f)
+    fun `the list of C3 large on a small screen and right to left`() {
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                ToxiTheme { HomeScreen(listState.copy(requests = emptyList()), HomeActions()) }
+            }
+        }
+        // The filters scroll sideways instead of breaking into pieces.
+        rule.onNodeWithText("All").assertIsDisplayed()
+        rule.onNodeWithText("Groups").performScrollTo().assertIsDisplayed()
+        saveScreenshot(rule.activity.window.decorView, "home-c3-small-scale2-rtl-dark")
     }
 
     private fun bounds(text: String) = rule.onNodeWithText(text).getUnclippedBoundsInRoot()

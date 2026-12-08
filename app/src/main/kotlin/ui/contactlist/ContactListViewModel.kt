@@ -28,7 +28,6 @@ import im.toxi.core.repository.FriendRequestRepository
 import im.toxi.core.repository.GroupMessageRepository
 import im.toxi.core.repository.GroupRepository
 import im.toxi.core.vo.ChatId
-import im.toxi.core.vo.Contact
 import im.toxi.core.vo.FriendRequest
 import im.toxi.core.vo.PublicKey
 import im.toxi.core.vo.User
@@ -83,8 +82,16 @@ class ContactListViewModel @Inject constructor(
     val publicKey by lazy { tox.publicKey }
 
     val user: LiveData<User?> by lazy { userManager.get(publicKey).asLiveData() }
-    val contacts: LiveData<List<Contact>> = contactManager.getAll().asLiveData()
     val friendRequests: LiveData<List<FriendRequest>> = friendRequestManager.getAll().asLiveData()
+
+    /** The contacts in the order of the list, with their last message and unread count. */
+    val chats: LiveData<List<ChatRow>> = combine(
+        contactManager.getAll(),
+        chatManager.latestMessages(),
+        chatManager.unreadCounts(),
+    ) { contacts, latest, unread ->
+        chatRows(contacts, context.getString(R.string.contact_default_name), latest, unread)
+    }.flowOn(Dispatchers.Default).asLiveData()
 
     /** The group chats with their last message and unread count. */
     val groups: LiveData<List<GroupRow>> = combine(
@@ -210,5 +217,28 @@ class ContactListViewModel @Inject constructor(
     /** Only on this device: no notifications for the group. */
     fun muteGroup(chatId: String, muted: Boolean) = scope.launch(Dispatchers.IO) {
         groupRepository.setMuted(chatId, muted)
+    }
+
+    /** Only on this device: the group stays at the top of the list. */
+    fun pinGroup(chatId: String, pinned: Boolean) = scope.launch(Dispatchers.IO) {
+        groupRepository.setPinned(chatId, pinned)
+    }
+
+    /** Everything in the group until now counts as seen; its notification goes. */
+    fun markGroupRead(chatId: String) = scope.launch(Dispatchers.IO) {
+        groupRepository.markRead(chatId)
+        notificationHelper.dismissGroupNotifications(chatId)
+    }
+
+    /** Only on this device: no notifications for the contact's messages and files. Calls still ring. */
+    fun muteContact(publicKey: PublicKey, muted: Boolean) = contactManager.setMuted(publicKey, muted)
+
+    /** Only on this device: the chat stays at the top of the list. */
+    fun pinContact(publicKey: PublicKey, pinned: Boolean) = contactManager.setPinned(publicKey, pinned)
+
+    /** Everything in the chat until now counts as seen; its notification goes. */
+    fun markContactRead(publicKey: PublicKey) {
+        chatManager.markRead(publicKey)
+        notificationHelper.dismissNotifications(publicKey)
     }
 }

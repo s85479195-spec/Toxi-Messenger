@@ -13,15 +13,8 @@
     <string name="group_info">Group info</string>
     <!-- A group that has not synced yet has no name. %1$s is the start of its chat ID. -->
     <string name="group_unnamed">Group %1$s</string>
-    <string name="group_muted">Muted</string>
-    <string name="group_mute">Mute notifications</string>
-    <string name="group_unmute">Unmute notifications</string>
     <!-- The last message in the chat list, when it was private. %1$s is the message with its author. -->
     <string name="group_line_private">Private: %1$s</string>
-    <plurals name="group_unread">
-        <item quantity="one">%d unread message</item>
-        <item quantity="other">%d unread messages</item>
-    </plurals>
 
     <!-- Status as toxcore reports it -->
     <string name="group_status_connected">Connected</string>

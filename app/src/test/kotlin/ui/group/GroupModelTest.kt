@@ -158,7 +158,7 @@ class GroupModelTest {
     @Test
     fun `groups stand among the contacts by their last message, or by whether they are connected`() {
         fun chat(key: String, presence: Presence, last: Long) =
-            ChatRow(key, key, null, presence, "", ChatLine.None, last, unread = false)
+            ChatRow(key, key, null, presence, "", ChatLine.None, last)
         fun row(id: String, status: GroupStatus, last: Long) = GroupRow(id, id, status, GroupLine.None, 0, false, last)
 
         val entries = homeEntries(

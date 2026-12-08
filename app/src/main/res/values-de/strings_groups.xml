@@ -11,14 +11,7 @@
     <string name="group_join_summary">Nur öffentliche Gruppen; private brauchen eine Einladung</string>
     <string name="group_info">Gruppeninfo</string>
     <string name="group_unnamed">Gruppe %1$s</string>
-    <string name="group_muted">Stumm</string>
-    <string name="group_mute">Benachrichtigungen stummschalten</string>
-    <string name="group_unmute">Benachrichtigungen wieder einschalten</string>
     <string name="group_line_private">Privat: %1$s</string>
-    <plurals name="group_unread">
-        <item quantity="one">%d ungelesene Nachricht</item>
-        <item quantity="other">%d ungelesene Nachrichten</item>
-    </plurals>
 
     <string name="group_status_connected">Verbunden</string>
     <string name="group_status_connecting">Verbinde …</string>
