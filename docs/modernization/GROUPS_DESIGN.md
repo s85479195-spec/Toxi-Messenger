@@ -153,12 +153,14 @@ dem Anlegen niemand ändern (keine Funktion in `tox.h`).
 - Events kommen gesammelt nach `tox_iterate` (die Bindings verteilen sie danach), in Reihenfolge. Deshalb gilt für
   Peers zuerst die Zuordnung im Speicher, erst dann eine Abfrage bei toxcore.
 - **Reihenfolge:** Die Handler fragen toxcore, solange das Event aktuell ist (auf dem Thread, der toxcore
-  iteriert), und reihen nur das Schreiben in die Datenbank ein. Aktionen tun dasselbe unter derselben Sperre. Eine
-  Koroutine schreibt die Warteschlange der Reihe nach; die Datenbank sieht Events und Aktionen so in der Reihenfolge,
-  in der toxcore sie sah. Aktionen warten, bis ihr Schreiben erledigt ist.
+  iteriert), und reihen nur das Schreiben in die Datenbank ein. Aktionen tun dasselbe unter derselben Sperre. Je
+  eine Koroutine schreibt die Warteschlange der Reihe nach, solange sie nicht leer ist (keine läuft auf Dauer im
+  Scope der App mit); die Datenbank sieht Events und Aktionen so in der Reihenfolge, in der toxcore sie sah.
+  Aktionen warten, bis ihr Schreiben erledigt ist.
 - **Speichern des Profils:** nach jeder eigenen Gruppenaktion (Anlegen, Beitreten, Annehmen, Verlassen, Topic,
   eigener Name), 2 s nach einem `self_join`/`peer_join` (was in diesen 2 s folgt, fasst dasselbe Speichern
-  zusammen; damit sind die gespeicherten Adressen der Peers aktuell) und beim Beenden.
+  zusammen; damit sind die gespeicherten Adressen der Peers aktuell) und beim Beenden. Das verzögerte Speichern
+  nimmt die Sperre von Start und Beenden und schreibt nur, solange die Instanz läuft.
 - **Lücken der Bindings:** `tox_group_by_id` fehlt (Ersatz: Aufzählung, s. o.), `tox_group_reconnect` fehlt (in
   `tox.h` veraltet; `tox_group_join` mit der Chat-ID einer vorhandenen Gruppe verbindet laut `tox.h` neu). Die
   Aufzählung selbst gibt es (`groupList`).

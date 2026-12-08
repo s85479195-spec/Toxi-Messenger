@@ -35,7 +35,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -87,7 +86,7 @@ sealed class GroupResult<out T> {
  * next peer as soon as one leaves. The handlers therefore ask toxcore while the event is current, on the thread
  * that iterates toxcore, and queue only what goes into the database. Actions do the same around their call to
  * toxcore, under the same lock, so that the database sees events and actions in the order toxcore saw them.
- * One coroutine writes the queue to the database, one entry after the other.
+ * One coroutine at a time writes the queue to the database, one entry after the other, while it is not empty.
  *
  * Groups whose row is not [GroupMembership.Member] ignore events: they were left, and toxcore may still report
  * something for them until it has removed them.
@@ -108,13 +107,10 @@ class GroupManager @Inject constructor(
     // Under lock.
     private var pendingSave: Job? = null
 
-    private val writes = Channel<() -> Unit>(Channel.UNLIMITED)
-
-    init {
-        scope.launch {
-            for (write in writes) write()
-        }
-    }
+    // The writes not yet done, in order, and whether a coroutine is writing them. Under writesLock.
+    private val writesLock = Any()
+    private val writes = ArrayDeque<() -> Unit>()
+    private var writing = false
 
     fun getAll(): Flow<List<GroupChat>> = groupRepository.getAll()
 
@@ -449,15 +445,32 @@ class GroupManager @Inject constructor(
 
     private fun <T> write(block: () -> T): Deferred<T> {
         val done = CompletableDeferred<T>()
-        writes.trySend {
-            try {
-                done.complete(block())
-            } catch (e: Exception) {
-                // Handed to whoever waits for the write; the writing coroutine goes on with the next.
-                done.completeExceptionally(e)
+        val start = synchronized(writesLock) {
+            writes.addLast {
+                try {
+                    done.complete(block())
+                } catch (e: Exception) {
+                    // Handed to whoever waits for the write; the writing coroutine goes on with the next.
+                    done.completeExceptionally(e)
+                }
             }
+            val idle = !writing
+            writing = true
+            idle
         }
+        if (start) scope.launch { writeQueued() }
         return done
+    }
+
+    // One coroutine at a time, and only while there is something to write: none is left running once the queue
+    // is empty, so nothing of this manager outlives Tox in the app's scope.
+    private fun writeQueued() {
+        while (true) {
+            val next = synchronized(writesLock) {
+                writes.removeFirstOrNull().also { if (it == null) writing = false }
+            } ?: return
+            next()
+        }
     }
 
     // For events: nobody waits for these, so a failure is only logged.

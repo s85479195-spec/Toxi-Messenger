@@ -396,9 +396,10 @@ open class Tox @Inject constructor(
         save()
     }
 
-    // Called a while after group events too, when the instance may have been stopped.
+    // Called a while after group events too, when the instance may have been stopped or be stopping: under the
+    // lifecycle lock, so that the profile is only ever read from an instance that runs.
     override fun saveGroups() {
-        if (started) save()
+        scope.launch { lifecycleMutex.withLock { if (started) save().join() } }
     }
 
     // ToxAv, probably move these.
