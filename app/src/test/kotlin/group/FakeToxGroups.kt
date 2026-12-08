@@ -3,9 +3,13 @@
 
 package im.toxi.app.group
 
+import im.tox.tox4j.core.exceptions.ToxGroupDisconnectException
+import im.tox.tox4j.core.exceptions.ToxGroupKickPeerException
 import im.tox.tox4j.core.exceptions.ToxGroupLeaveException
 import im.tox.tox4j.core.exceptions.ToxGroupSendMessageException
 import im.tox.tox4j.core.exceptions.ToxGroupSendPrivateMessageException
+import im.tox.tox4j.core.exceptions.ToxGroupSetIgnoreException
+import im.tox.tox4j.core.exceptions.ToxGroupSetRoleException
 import im.tox.tox4j.core.exceptions.ToxGroupStateQueryException
 import im.tox.tox4j.exceptions.ToxException
 import im.toxi.core.vo.ChatId
@@ -103,7 +107,8 @@ class FakeToxGroups : ToxGroups {
 
     override fun joinGroup(chatId: ChatId, selfName: String, password: String?): GroupState {
         check("join")
-        numberOf(chatId)?.let { return groups.getValue(it) }
+        // A group toxcore has already: it reconnects.
+        numberOf(chatId)?.let { return add(groups.getValue(it).copy(connecting = true)) }
         return add(groupState(newNumber(), chatId, name = "").copy(selfName = selfName, hasPassword = password != null))
     }
 
@@ -169,5 +174,83 @@ class FakeToxGroups : ToxGroups {
 
     override fun saveGroups() {
         saves.incrementAndGet()
+    }
+
+    // Moderation and the founder's controls (D4). Like toxcore, a call about a peer needs the peer ID to belong
+    // to the key; the roles are not checked here, GroupManager does that before calling.
+
+    /** Every call about a peer that went through: the call, the group, the peer ID and what it set. */
+    val peerCalls = CopyOnWriteArrayList<PeerCall>()
+    val passwords = ConcurrentHashMap<ChatId, String>()
+
+    data class PeerCall(val call: String, val chatId: ChatId, val peerId: Int, val value: Any?)
+
+    private fun peerOf(chatId: ChatId, peerId: Int, peerKey: PublicKey, notFound: () -> ToxException): Int {
+        val number = groupOf(chatId)
+        if (peers[number to peerId]?.publicKey != peerKey) throw notFound()
+        return number
+    }
+
+    private fun changeGroup(chatId: ChatId, call: String, change: (GroupState) -> GroupState) {
+        check(call)
+        val number = groupOf(chatId)
+        groups[number] = change(groups.getValue(number))
+    }
+
+    override fun groupStateOf(chatId: ChatId): GroupState? = numberOf(chatId)?.let { groups[it] }
+    override fun groupPeerOf(chatId: ChatId, peerId: Int): GroupPeerState? =
+        numberOf(chatId)?.let { peers[it to peerId] }
+
+    override fun setGroupPeerRole(chatId: ChatId, peerId: Int, peerKey: PublicKey, role: GroupRole) {
+        check("role")
+        val number = peerOf(chatId, peerId, peerKey) {
+            ToxGroupSetRoleException(ToxGroupSetRoleException.Code.PEER_NOT_FOUND)
+        }
+        peers[number to peerId] = peers.getValue(number to peerId).copy(role = role)
+        peerCalls.add(PeerCall("role", chatId, peerId, role))
+    }
+
+    override fun kickGroupPeer(chatId: ChatId, peerId: Int, peerKey: PublicKey) {
+        check("kick")
+        val number = peerOf(chatId, peerId, peerKey) {
+            ToxGroupKickPeerException(ToxGroupKickPeerException.Code.PEER_NOT_FOUND)
+        }
+        peers.remove(number to peerId)
+        peerCalls.add(PeerCall("kick", chatId, peerId, null))
+    }
+
+    override fun setGroupPeerIgnored(chatId: ChatId, peerId: Int, peerKey: PublicKey, ignored: Boolean) {
+        check("ignore")
+        peerOf(chatId, peerId, peerKey) { ToxGroupSetIgnoreException(ToxGroupSetIgnoreException.Code.PEER_NOT_FOUND) }
+        peerCalls.add(PeerCall("ignore", chatId, peerId, ignored))
+    }
+
+    override fun setGroupTopicLock(chatId: ChatId, locked: Boolean) =
+        changeGroup(chatId, "topicLock") { it.copy(topicLocked = locked) }
+
+    override fun setGroupVoice(chatId: ChatId, voice: GroupVoice) =
+        changeGroup(chatId, "voice") { it.copy(voice = voice) }
+
+    override fun setGroupPrivacy(chatId: ChatId, privacy: GroupPrivacy) =
+        changeGroup(chatId, "privacy") { it.copy(privacy = privacy) }
+
+    override fun setGroupPeerLimit(chatId: ChatId, limit: Int) =
+        changeGroup(chatId, "peerLimit") { it.copy(peerLimit = limit) }
+
+    override fun changeGroupPassword(chatId: ChatId, password: String?) = changeGroup(chatId, "password") {
+        passwords[chatId] = password.orEmpty()
+        it.copy(hasPassword = !password.isNullOrEmpty())
+    }
+
+    override fun groupPassword(chatId: ChatId): String {
+        groupOf(chatId)
+        return passwords[chatId].orEmpty()
+    }
+
+    override fun disconnectGroup(chatId: ChatId) = changeGroup(chatId, "disconnect") {
+        if (!it.connecting) {
+            throw ToxGroupDisconnectException(ToxGroupDisconnectException.Code.ALREADY_DISCONNECTED)
+        }
+        it.copy(connecting = false)
     }
 }

@@ -61,9 +61,13 @@ auch für die Profilprüfung `testToxSave`).
 | `group_messages` | gesendet/empfangen, Peer (Autor bzw. Empfänger einer Privatnachricht) mit Namen zum Zeitpunkt der Nachricht, privat ja/nein, Typ (normal/Aktion), Text, Nachrichten-ID von toxcore, Zeit | `id`, löscht mit der Gruppe |
 | `group_invites` | Einladungen von Freunden: Schlüssel des Freundes, Einladungsdaten (unverändert, wie toxcore sie liefert), Gruppenname, Empfangszeit | `id`, eindeutig je (Freund, Daten) |
 
-Bewusst **nicht** in Toxis Datenbank: das Passwort einer Gruppe (toxcore hat es; D4 liest es bei Bedarf über
-toxcore), Gruppennummern und Peer-IDs (nur für die laufende Instanz gültig, Abschnitt 3). Kein Event-Handler
-bekommt das Passwort: das Passwort-Event wird zu „hat Passwort ja/nein“.
+Bewusst **nicht** in Toxis Datenbank: das Passwort einer Gruppe (toxcore hat es; `GroupManager.password` liest es
+bei Bedarf über toxcore), Gruppennummern und Peer-IDs (nur für die laufende Instanz gültig, Abschnitt 3). Kein
+Event-Handler bekommt das Passwort: das Passwort-Event wird zu „hat Passwort ja/nein“.
+
+**Noch nicht gespeichert (offen):** wen der Nutzer ignoriert. toxcore hält es nur an der laufenden Verbindung zum
+Peer (Abschnitt 5); Toxi hält es seit D4 im Speicher, bis die App endet. Dauerhaft braucht es eine Spalte in
+`group_peers` (Migration 7 → 8, nicht in D4).
 
 ## 3. Identität
 
@@ -124,7 +128,28 @@ Aus `tox.h` und den Prüfungen in `group_chats.c` (`gc_send_message`, `gc_send_p
 | Passwort, Privacy, Peer-Limit, Voice-State, Topic-Lock | ja | nein | nein | nein |
 
 Niemand kann jemanden zum Gründer machen; die Gründerrolle lässt sich nicht übergeben. Den Gruppennamen kann nach
-dem Anlegen niemand ändern (keine Funktion in `tox.h`).
+dem Anlegen niemand ändern (keine Funktion in `tox.h`). Niemand kann sich selbst kicken, ignorieren oder seine
+eigene Rolle setzen (`SELF`).
+
+Weitere Regeln aus den Quellen (D4):
+
+- **Kick:** toxcore macht einen Moderator oder Beobachter vor dem Kick zum User (`gc_kick_peer` ruft
+  `gc_set_peer_role(…, GR_USER)`; die anderen nehmen den Kick nur gegen einen User an, `handle_gc_kick_peer`). Wer
+  zurückkommt, ist User – ein gekickter Beobachter darf danach wieder schreiben. Der Kickende bekommt kein
+  `peer_exit` (`GC_EXIT_TYPE_NO_CALLBACK`).
+- **Ignorieren** ist ein Merker an toxcores Eintrag des Peers (`GC_Peer.ignore`); er verwirft dessen Nachrichten und
+  Privatnachrichten (`handle_gc_message`, `handle_gc_private_message`). Jeder neue Beitritt des Peers legt einen
+  neuen Eintrag ohne Merker an (`peer_add`), und `group_pack.c` speichert ihn nicht: **er überlebt weder einen
+  Neustart noch ein Wiederverbinden des Peers.** Toxi merkt sich die Ignorierten deshalb selbst (nur im Speicher),
+  setzt den Merker bei jedem Beitritt neu und verwirft, was in derselben Iteration noch durchkam.
+- **Peer-Limit:** 1 bis 65 535. toxcore speichert 16 Bit (die Bindings geben ein `int` weiter, das abgeschnitten
+  würde), und ein Limit 0 lehnen die anderen als ungültigen geteilten Zustand ab (`validate_gc_shared_state`). Wer
+  schon drin ist, bleibt, wenn das Limit sinkt.
+- Für die Einstellungen des Gründers, Nachrichten, Topic und Einladungen verlangt `tox.c` eine nicht getrennte
+  Gruppe (`DISCONNECTED`); Rolle und Kick verlangen, dass toxcore den Peer gerade kennt.
+
+Umgesetzt als `GroupPermissions` (Rollen) und `GroupCapabilities`/`GroupPeerCapabilities` (was die Oberfläche
+anbietet: Rolle, Mitgliedschaft, Verbindung, ob der Peer da ist), beide getestet.
 
 ## 6. Abgleich mit toxcore (`GroupManager`)
 
@@ -152,6 +177,10 @@ dem Anlegen niemand ändern (keine Funktion in `tox.h`).
 
 - Events kommen gesammelt nach `tox_iterate` (die Bindings verteilen sie danach), in Reihenfolge. Deshalb gilt für
   Peers zuerst die Zuordnung im Speicher, erst dann eine Abfrage bei toxcore.
+- **Eigene Verwaltungsaktionen** (Rolle setzen, Kick, Einstellungen des Gründers) meldet toxcore nur den anderen
+  Mitgliedern als Event, nicht dem, der sie ausführt. Der `GroupManager` schreibt deshalb nach dem erfolgreichen
+  Aufruf selbst, was sich geändert hat (gekickter Peer: nicht mehr da, ein Moderator oder Beobachter als User).
+  Ändert jemand anderes unsere Rolle, kommt sie über `moderation` (siehe Tabelle).
 - **Reihenfolge:** Die Handler fragen toxcore, solange das Event aktuell ist (auf dem Thread, der toxcore
   iteriert), und reihen nur das Schreiben in die Datenbank ein. Aktionen tun dasselbe unter derselben Sperre. Je
   eine Koroutine schreibt die Warteschlange der Reihe nach, solange sie nicht leer ist (keine läuft auf Dauer im
@@ -162,8 +191,13 @@ dem Anlegen niemand ändern (keine Funktion in `tox.h`).
   zusammen; damit sind die gespeicherten Adressen der Peers aktuell) und beim Beenden. Das verzögerte Speichern
   nimmt die Sperre von Start und Beenden und schreibt nur, solange die Instanz läuft.
 - **Lücken der Bindings:** `tox_group_by_id` fehlt (Ersatz: Aufzählung, s. o.), `tox_group_reconnect` fehlt (in
-  `tox.h` veraltet; `tox_group_join` mit der Chat-ID einer vorhandenen Gruppe verbindet laut `tox.h` neu). Die
-  Aufzählung selbst gibt es (`groupList`).
+  `tox.h` veraltet; `tox_group_join` mit der Chat-ID einer vorhandenen Gruppe verbindet laut `tox.h` neu – so
+  arbeitet `GroupManager.reconnect`, mit dem eigenen Namen aus toxcore). Die Aufzählung selbst gibt es
+  (`groupList`).
+- **Trennen** (`tox_group_disconnect`, `GroupManager.disconnect`) behält Gruppe, Schlüssel und Rolle; toxcore
+  speichert „getrennt“ im Profil (`group_pack.c`: `manually_disconnected`, geprüft) – laut Quellen auch für eine
+  Gruppe, aus der wir gekickt wurden (`handle_gc_kick_peer` setzt denselben Zustand); sie bleibt nach einem
+  Neustart getrennt, bis `reconnect`.
 - **Eigenheiten von toxcore 0.2.25, abgefangen in `ToxWrapper`:** `tox_group_join` für eine vorhandene Gruppe
   verbindet neu, gibt aber 0 statt ihrer Nummer zurück (`gc_group_join`) – Toxi nimmt die gesuchte Nummer.
   `tox_group_leave` meldet `FAIL_SEND`, wenn die Abschiedsnachricht nicht rausging, hat die Gruppe aber verlassen
@@ -180,7 +214,9 @@ dem Anlegen niemand ändern (keine Funktion in `tox.h`).
 - kein Bearbeiten/Löschen für andere, keine Reaktionen, keine Threads (E12)
 - Gruppenname nach dem Anlegen nicht änderbar; Gründerrolle nicht übertragbar
 - **Kick ist kein Bann:** `tox.h` hat keine Sperrliste; wer entfernt wurde, kann einer öffentlichen Gruppe per
-  Chat-ID wieder beitreten
+  Chat-ID wieder beitreten – als User, auch wenn er vorher Beobachter war (Abschnitt 5)
+- **Ignorieren** wirkt nur auf diesem Gerät; niemand erfährt davon. Toxi hält es (noch) nur bis zum Ende der App
+  (Abschnitt 2)
 - **Passwort** schützt nur den Beitritt; es ist Teil des geteilten Zustands, den jedes Mitglied hat
 - **„Privat“ heißt nur:** die Gruppe steht nicht im DHT, Beitritt nur per Einladung. Bei öffentlichen Gruppen sind
   laut `tox.h` Chat-ID, IP-Adressen und Peer-IDs für jeden sichtbar, der einen DHT-Knoten mit dem Eintrag betreibt.
@@ -203,9 +239,12 @@ dem Anlegen niemand ändern (keine Funktion in `tox.h`).
 - **D3 (Gruppenchat):** `messages`, `sendMessage`, `sendPrivateMessage`, `peers`, `setTopic`, `setSelfName`;
   `@`-Erwähnungen nur lokal (Text gegen den eigenen Gruppennamen). Ungelesen, Stumm und Entwurf brauchen neue
   Spalten (Migration 7 → 8); D1 legt sie nicht auf Vorrat an.
-- **D4 (Verwaltung):** `GroupPermissions` entscheidet, was die Oberfläche anbietet. Die Aufrufe für Rolle, Kick,
-  Ignorieren, Passwort, Privacy, Peer-Limit, Voice-State und Topic-Lock fehlen in `ToxGroups` noch und kommen mit
-  D4 (die Bindings haben sie).
+- **D4 (Verwaltung), Domäne erledigt (BUILD_LOG §26):** `GroupManager.setRole`, `kick`, `setIgnored`/`ignored`,
+  `setTopicLock`, `setVoice`, `setPrivacy`, `setPeerLimit`, `setPassword` (ändern/entfernen), `password`,
+  `disconnect`, `reconnect`; jede prüft zuerst `GroupPermissions` gegen die Rollen, die toxcore gerade hat, Fehler
+  kommen als `GroupFailure` (neu: `SameRole`, `BadPeerLimit`). Für die Oberfläche: `GroupCapabilities.of(gruppe)`
+  und `GroupPeerCapabilities.of(gruppe, peer)` – sie zeigt nur, was dort erlaubt ist. Die Oberfläche selbst folgt
+  nach den Gruppenbildschirmen.
 - **D5 (lokaler Gruppenavatar):** eigene Spalte oder Datei, gekennzeichnet „nur auf diesem Gerät“.
 
 ## 9. Prüfung von D1
@@ -214,3 +253,7 @@ Siehe BUILD_LOG §24: Einheitentests des `GroupManager` mit einem Ersatz für to
 (Robolectric), Migration 6 → 7 auf SQLite, zwei echte toxcore-Instanzen auf dem Rechner (anlegen, einladen,
 annehmen, Nachrichten, Privatnachricht, Neustart mit Abgleich per Chat-ID). Nicht geprüft: Gerät/Emulator, ein
 anderer Client als Gegenstelle, Profile mit Gruppen aus anderen toxcore-Versionen.
+
+D4 (Verwaltung): siehe BUILD_LOG §26 – Einheitentests mit dem Ersatz für toxcore, drei echte toxcore-Instanzen
+über `ToxWrapper` (was toxcore jeder Rolle erlaubt, Fehlercodes, was die anderen sehen) und drei Instanzen mit
+`GroupManager` und je einer Datenbank. Gleiche Grenzen wie oben.

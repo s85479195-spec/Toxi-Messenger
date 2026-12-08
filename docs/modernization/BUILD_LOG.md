@@ -1720,3 +1720,135 @@ Danach auf `main`, KSP-Caches gelöscht: `./gradlew --max-workers=2 build assemb
 
 Für weitere Zweige gilt ab jetzt: `build assembleDebugAndroidTest`, damit fehlende Bindungen der Testkomponente vor dem
 Zusammenführen auffallen.
+
+## 26. D4 (Domäne): Gruppenverwaltung nach Rolle
+
+**Zur Nummer.** §25 gehört zu den Gruppenbildschirmen, die parallel entstehen. D4 bringt keine Migration mit; die
+Nachrichtendatenbank bleibt auf Version 7.
+
+**Was.** Verwaltung von NGC-Gruppen nach der Rolle, die toxcore einem gibt, **nur in der Domäne, ohne
+Oberfläche**. Nur die öffentliche API aus `tox.h` über die vorhandenen Bindings, keine Protokolländerung, keine
+neue Abhängigkeit. Entwurf und Regeln: `GROUPS_DESIGN.md` (Abschnitte 2, 5–8).
+- **Tox-Anbindung (domain/tox):** ein eigener Block in `ToxGroups`, `ToxWrapper` und `Tox` mit Rolle setzen
+  (`tox_group_set_role`), Kick (`tox_group_kick_peer`), Ignorieren (`tox_group_set_ignore`), Topic-Lock,
+  Voice-State, Privacy, Peer-Limit, Passwort ändern/entfernen (`changeGroupPassword`) und lesen, Trennen
+  (`tox_group_disconnect`), dazu Zustand von Gruppe und Peer per Chat-ID. Aufrufe für einen Peer prüfen vorher, dass
+  die Peer-ID noch zu dem Schlüssel gehört, den Toxi meint (sonst `PEER_NOT_FOUND` wie bei toxcore). `Tox` schreibt
+  danach das Profil, außer beim Ignorieren (toxcore speichert es nicht).
+- **`GroupManager` (domain/feature):** `setRole`, `kick`, `setIgnored` und `ignored`, `setTopicLock`, `setVoice`,
+  `setPrivacy`, `setPeerLimit`, `setPassword` (ändern, mit `null` oder leer entfernen), `password`, `disconnect`,
+  `reconnect`. Jede prüft zuerst `GroupPermissions` gegen die Rollen, die toxcore in dem Moment hat; lehnt toxcore
+  trotzdem ab, kommt sein Fehlercode als `GroupFailure` zurück (neu: `SameRole` für `ASSIGNMENT`, `BadPeerLimit`).
+  Nichts wird verschluckt, nichts gespeichert, was toxcore nicht getan hat.
+- **Was die Oberfläche anbieten darf:** `GroupCapabilities.of(gruppe)` (schreiben, Topic, einladen,
+  Einstellungen, trennen, wieder verbinden) und `GroupPeerCapabilities.of(gruppe, peer)` (Privatnachricht, Kick,
+  welche Rollen, ignorieren) aus eigener Rolle, Voice-State, Topic-Lock, Mitgliedschaft, Verbindung und ob der Peer
+  da ist. `GroupPermissions.assignableRoles` liefert die Rollen, die man einem Peer geben darf.
+- **Events (aus D1) geprüft:** `moderation` schreibt die eigene Rolle und die Rollen aller bekannten Peers neu,
+  ein Kick gegen uns setzt die Gruppe auf getrennt (Grund `Kicked`); Topic-Lock, Voice-State, Peer-Limit, Privacy
+  und Passwort (nur ja/nein) landen in `group_chats`. Beides im Test mit drei echten Instanzen auf der jeweils
+  anderen Seite beobachtet.
+
+**Entscheidungen.**
+- **Prüfen gegen toxcore, nicht gegen die Datenbank.** Die Datenbank wird über eine Warteschlange geschrieben und
+  kann einen Moment hinterher sein; die Rollen fragt der `GroupManager` unter seiner Sperre bei toxcore ab.
+  toxcore prüft danach selbst noch einmal.
+- **Eigene Aktionen schreibt die Aktion.** toxcore meldet Rolle, Kick und Einstellungen nur den anderen (siehe
+  Befunde). Nach einem erfolgreichen Kick ist der Peer bei uns nicht mehr da, ein Moderator oder Beobachter steht
+  als User in der Tabelle (toxcore stuft vor dem Kick herab).
+- **Ignorieren im Speicher.** toxcore vergisst es bei jedem neuen Beitritt des Peers und beim Neustart. Toxi hält
+  die Ignorierten je Gruppe im Speicher, setzt den Merker bei jedem `peer_join` neu und verwirft deren Nachrichten
+  selbst, falls in derselben Iteration noch eine durchkam. Einen Peer, der gerade nicht da ist, kann man ignorieren;
+  es gilt ab seinem Beitritt. Sich selbst nicht (`NoPermission`). Dauerhaft speichern braucht eine Spalte
+  (Migration 7 → 8) – offen.
+- **Peer-Limit 1 bis 65 535**, sonst `BadPeerLimit`, bevor toxcore gefragt wird: toxcore speichert 16 Bit, die
+  Bindings reichen ein `int` durch, und ein Limit 0 lehnen die anderen Mitglieder ab.
+- **Passwort:** heißt `changeGroupPassword`, damit es nicht mit dem Passwort beim Anlegen (D2, paralleler Track)
+  kollidiert. Es steht nirgends in Toxis Datenbank oder Log; gespeichert wird nur, ob es eines gibt.
+- **Trennen und wieder verbinden** sind dazugekommen: `tox.c` verweigert in einer getrennten Gruppe Nachrichten,
+  Topic, Einladungen und die Einstellungen des Gründers, und nach einem Kick braucht es einen Weg zurück.
+  `reconnect` nutzt `tox_group_join` mit der vorhandenen Chat-ID (die Bindings haben `tox_group_reconnect` nicht)
+  und behält Schlüssel und Rolle; `join` würde ein neues Mitglied anlegen. Ist die Gruppe schon getrennt, meldet
+  `disconnect` Erfolg ohne zu schreiben.
+- **Eigener Status in der Gruppe** (`groupSelfSetStatus`) ist nicht angebunden: Toxi hat dafür weder Modell noch
+  Spalte.
+
+**Befunde aus toxcore 0.2.25** (aus `group_chats.c`, `group_pack.c`, `tox.c` gelesen; was beobachtet ist, steht
+dabei):
+- Wer eine Rolle setzt, kickt oder eine Einstellung ändert, bekommt dafür kein Event; der Kickende auch kein
+  `peer_exit` (`GC_EXIT_TYPE_NO_CALLBACK`) – **beobachtet**.
+- `gc_kick_peer` stuft einen Moderator oder Beobachter vor dem Kick zum User herab, die anderen nehmen einen Kick
+  nur gegen einen User an. Dass der Kick eines Beobachters bei Gründer und Gekicktem ankommt, ist **beobachtet**.
+- Der Ignorieren-Merker hängt an toxcores Eintrag des Peers; `peer_add` legt ihn bei jedem Beitritt neu ohne
+  Merker an, `group_pack.c` speichert ihn nicht. Er verwirft Nachrichten und Privatnachrichten des Peers. Dass
+  eine ignorierte Nachricht nicht ankommt und nach dem Aufheben wieder, ist **beobachtet**; der Verlust beim
+  Neustart ist nur gelesen.
+- Ein Peer-Limit 0 lehnen die anderen als ungültigen geteilten Zustand ab (`validate_gc_shared_state`) – gelesen.
+- „Getrennt“ steht im Profil (`manually_disconnected`) – **beobachtet**; nach einem Kick setzt toxcore denselben
+  Zustand (gelesen).
+- Eine private Gruppe steht nicht im DHT; solange sie allein ist, versucht toxcore höchstens alle 22 s
+  (`LOAD_PEERS_TIMEOUT`) die Peers, deren Adressen es gespeichert hat – gelesen. Ob man nach einem Kick oder
+  Neustart so wieder hineinfindet, hängt von diesen Adressen ab.
+
+**Tests (neu):**
+- domain (JVM): `GroupPermissionsTest` (+1, jetzt 7: die Rollen, die man geben darf), `GroupCapabilitiesTest` (5:
+  Gründer, Beobachter, Voice-State und Topic-Lock, getrennte Gruppe nur „wieder verbinden“, keine Gruppe nichts;
+  für einen Peer Kick und Rollen nach Rolle, Privatnachricht außer an Beobachter, ignorieren immer; ein Peer, der
+  nicht da ist, nur ignorieren; für sich selbst und fremde Gruppen nichts), `ToxWrapperGroupModerationTest` (3,
+  **drei echte toxcore-Instanzen** über 127.0.0.1, Gründerin Alice, Bob, Carol in einer privaten Gruppe: was toxcore
+  jeder Rolle erlaubt und mit welchem Fehlercode es ablehnt – User setzt keine Rolle und kickt nicht
+  (`PERMISSIONS`), niemand wird Gründer (`ASSIGNMENT`), falscher Schlüssel `PEER_NOT_FOUND`, ein Beobachter schreibt
+  weder an alle noch privat, Voice-State und Passwort setzt nur die Gründerin, unter Voice-State „Moderatoren“
+  schreibt kein User; Rollen erfahren die anderen per `moderation`, die Gründerin selbst nicht; Kick: Carol
+  getrennt, Alice sieht den Abgang mit Grund `Kicked`, Bob als Kickender sieht keinen; ohne Topic-Lock setzt ein
+  User das Topic, mit nicht mehr; Passwort (zu lang `TOO_LONG`), Peer-Limit 7 und Privacy kommen bei Bob an, er liest
+  das Passwort aus dem geteilten Zustand, auch dass es entfernt ist; Ignorieren mit falscher Peer-ID
+  `PEER_NOT_FOUND`, eine ignorierte Nachricht kommt nicht an, nach dem Aufheben die nächste schon; Trennen steht im
+  Profil, Wiederbeitritt mit demselben Schlüssel, den Alice wieder sieht).
+- app (Robolectric): `GroupModerationTest` (9, mit dem Ersatz für toxcore: Rollen vom Gründer, Grenzen von
+  Moderator, User und Beobachter vor toxcore; Kick nimmt den Peer sofort weg und speichert einen Moderator als
+  User; Ablehnungen von toxcore typisiert (`PERMISSIONS`, `ASSIGNMENT`, `FAIL_SEND`, `DISCONNECTED`, `TOO_LONG`) und
+  nichts gespeichert; Einstellungen des Gründers in toxcore und Datenbank, Passwort nur als ja/nein; nur der Gründer,
+  Peer-Limit außerhalb 1…65 535 abgelehnt; macht uns jemand zum Moderator, folgen gespeicherte Rolle und
+  `GroupCapabilities`; Ignorieren bei jedem Beitritt neu gesetzt, nichts vom Ignorierten gespeichert, auch für einen
+  Peer, der nicht da ist, nicht für uns selbst; Trennen und Wiederverbinden), `GroupModerationIntegrationTest` (1,
+  **drei echte Instanzen mit `Tox`, `GroupManager` und je einer Datenbank**: Alice macht Bob zum Moderator, Bob und
+  Carol sehen es in ihrer Datenbank; Voice-State „Moderatoren“: Carol darf nicht schreiben, Bobs Nachricht kommt bei
+  beiden an; Bob macht Carol zur Beobachterin, ihre Privatnachricht wird abgelehnt; Bob kickt Alice nicht, aber Carol
+  – Carol getrennt mit Grund `Kicked`, Alice sieht sie gehen, Bob speichert sie als User, nicht da; Topic-Lock aus,
+  Passwort und Peer-Limit 5 in Bobs Datenbank, Bob liest das Passwort, ändert das Limit aber nicht; Bob ignoriert
+  Alice – ihre Nachricht wird nicht gespeichert, nach dem Aufheben die nächste schon).
+- `FakeToxGroups` (der Ersatz für toxcore) kann die neuen Aufrufe, zeichnet sie auf und lässt sie mit
+  Fehlercodes scheitern.
+
+| Schritt (Stand dieses Abschnitts) | Ergebnis |
+|---|---|
+| `./gradlew build assembleDebugAndroidTest` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | **gebaut + getestet**: BUILD SUCCESSFUL (15 min 50 s); 846 Unit-Tests (app 629, core 89, domain 128), 0 übersprungen, 0 fehlgeschlagen; alle drei Testaufgaben liefen in diesem Lauf. Neu in D4: 19 (domain 9, app 10) |
+| Laufzeit der Tests auf echtem toxcore | `ToxWrapperGroupModerationTest` 38 s (3 Tests), `GroupModerationIntegrationTest` 19 s; `ToxWrapperGroupTest` (24 s) und `GroupIntegrationTest` (12 s) aus D1 weiter grün, ebenso `GroupManagerTest` (24) |
+| Instrumentierte Tests | **nur gebaut** (`assembleDebugAndroidTest` für app, core, domain), nicht ausgeführt; D4 bringt keine neuen und keine neue Bindung für Dagger mit |
+| Lint | app 0 Fehler, 13 Warnungen, domain 1 Warnung, core und tox4j keine – keine davon in einer Datei von D4 |
+| ktlint | sauber |
+| `reuse lint` | konform (1045 Dateien mit Urheber- und Lizenzangabe) |
+| Neue Abhängigkeiten | keine |
+
+**Grenzen / nicht verifiziert:**
+- **Kein Lauf auf Gerät oder Emulator, keine Oberfläche.** Ob die Oberfläche später nur anbietet, was
+  `GroupCapabilities` erlaubt, prüft erst deren Track.
+- **Kein anderer Client als Gegenstelle:** alle drei Seiten nutzten dieselben Bindings mit c-toxcore 0.2.25 auf
+  demselben Rechner über 127.0.0.1, ohne DHT im Internet.
+- **Wiederverbinden** ist mit echtem toxcore nur für eine von Hand getrennte private Gruppe in derselben laufenden
+  Instanz geprüft (über `ToxWrapper`); nach einem Kick, nach einem Neustart und über `GroupManager.reconnect`
+  nur mit dem Ersatz für toxcore.
+- Nicht geprüft: Beitritt mit falschem oder fehlendem Passwort (gehört zu D2), dass ein volles Peer-Limit einen
+  Beitritt abweist, was „privat“ an der Ankündigung im DHT ändert (nur, dass die anderen den neuen Zustand sehen),
+  der Verlust des Ignorierens bei einem Neustart (aus den Quellen).
+- **Ignorieren** gilt nur, solange die App läuft; danach empfängt Toxi den Peer wieder, bis der Nutzer ihn erneut
+  ignoriert. Das muss die Oberfläche so sagen, bis es gespeichert wird.
+- **Kick mit `FAIL_SEND`:** toxcore hat den Peer dann schon herabgestuft, aber den Kick nicht verschickt. Toxi meldet
+  `SendFailed` und speichert nichts; die gespeicherte Rolle stimmt bis zum nächsten `moderation`-Event nicht.
+- Wie in D1 sind Prüfung „Peer-ID gehört zum Schlüssel“ und Aufruf zwei Aufrufe der Bindings; toxcore kann
+  dazwischen auf seinem Thread iterieren und die Peer-ID neu vergeben (sehr kurzes Fenster, nicht beobachtet).
+
+**Offene Punkte:** Ignorierte Peers dauerhaft speichern (Spalte in `group_peers`, Migration 7 → 8);
+`changeGroupPassword` beim Zusammenführen mit dem Passwort beim Anlegen (D2) abgleichen; eigener Status in der
+Gruppe (`tox_group_self_set_status`) nicht angebunden; die Oberfläche für D4.

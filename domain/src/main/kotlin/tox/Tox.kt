@@ -21,6 +21,8 @@ import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.FileKind
 import im.toxi.core.vo.GroupPrivacy
+import im.toxi.core.vo.GroupRole
+import im.toxi.core.vo.GroupVoice
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.PublicKey
 import im.toxi.core.vo.UserStatus
@@ -401,6 +403,56 @@ open class Tox @Inject constructor(
     // lifecycle lock, so that the profile is only ever read from an instance that runs.
     override fun saveGroups() {
         scope.launch { lifecycleMutex.withLock { if (started) save().join() } }
+    }
+
+    // Moderation and the founder's controls (D4). The profile keeps roles, the group's settings and whether it
+    // is disconnected; whom we ignore it does not keep.
+    override fun groupStateOf(chatId: ChatId): GroupState? = tox.groupStateOf(chatId)
+    override fun groupPeerOf(chatId: ChatId, peerId: Int): GroupPeerState? = tox.groupPeerOf(chatId, peerId)
+
+    override fun setGroupPeerRole(chatId: ChatId, peerId: Int, peerKey: PublicKey, role: GroupRole) {
+        tox.setGroupPeerRole(chatId, peerId, peerKey, role)
+        save()
+    }
+
+    override fun kickGroupPeer(chatId: ChatId, peerId: Int, peerKey: PublicKey) {
+        tox.kickGroupPeer(chatId, peerId, peerKey)
+        save()
+    }
+
+    override fun setGroupPeerIgnored(chatId: ChatId, peerId: Int, peerKey: PublicKey, ignored: Boolean) =
+        tox.setGroupPeerIgnored(chatId, peerId, peerKey, ignored)
+
+    override fun setGroupTopicLock(chatId: ChatId, locked: Boolean) {
+        tox.setGroupTopicLock(chatId, locked)
+        save()
+    }
+
+    override fun setGroupVoice(chatId: ChatId, voice: GroupVoice) {
+        tox.setGroupVoice(chatId, voice)
+        save()
+    }
+
+    override fun setGroupPrivacy(chatId: ChatId, privacy: GroupPrivacy) {
+        tox.setGroupPrivacy(chatId, privacy)
+        save()
+    }
+
+    override fun setGroupPeerLimit(chatId: ChatId, limit: Int) {
+        tox.setGroupPeerLimit(chatId, limit)
+        save()
+    }
+
+    override fun changeGroupPassword(chatId: ChatId, password: String?) {
+        tox.changeGroupPassword(chatId, password)
+        save()
+    }
+
+    override fun groupPassword(chatId: ChatId): String = tox.groupPassword(chatId)
+
+    override fun disconnectGroup(chatId: ChatId) {
+        tox.disconnectGroup(chatId)
+        save()
     }
 
     // ToxAv, probably move these.

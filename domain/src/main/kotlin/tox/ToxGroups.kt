@@ -109,7 +109,50 @@ interface ToxGroups {
 
     /** Writes the profile, with the groups toxcore keeps in it. */
     fun saveGroups()
+
+    // Moderation and the founder's controls (D4). A peer is named by peer ID and group key, as for private
+    // messages: a call about a peer goes out only if the ID still belongs to that key. toxcore reports none of
+    // these changes back to us as an event; it reports them only to the other members.
+
+    /** The group with [chatId] as the running instance has it, or null if toxcore does not have it. */
+    fun groupStateOf(chatId: ChatId): GroupState?
+
+    /** The peer that has [peerId] in the group with [chatId] right now, or null. */
+    fun groupPeerOf(chatId: ChatId, peerId: Int): GroupPeerState?
+
+    fun setGroupPeerRole(chatId: ChatId, peerId: Int, peerKey: PublicKey, role: GroupRole)
+
+    /** Removes the peer for everyone; toxcore makes a moderator or an observer a user first (gc_kick_peer). */
+    fun kickGroupPeer(chatId: ChatId, peerId: Int, peerKey: PublicKey)
+
+    /**
+     * Drops the peer's messages and private messages on this device only. toxcore keeps this with the peer's
+     * connection: it is gone once the peer leaves or reconnects, and is in no profile.
+     */
+    fun setGroupPeerIgnored(chatId: ChatId, peerId: Int, peerKey: PublicKey, ignored: Boolean)
+
+    fun setGroupTopicLock(chatId: ChatId, locked: Boolean)
+    fun setGroupVoice(chatId: ChatId, voice: GroupVoice)
+    fun setGroupPrivacy(chatId: ChatId, privacy: GroupPrivacy)
+
+    /** [limit] from 1 to 65535: toxcore keeps 16 bits, and the other members refuse a limit of 0. */
+    fun setGroupPeerLimit(chatId: ChatId, limit: Int)
+
+    /** Sets or changes the password, or removes it if [password] is null or empty. */
+    fun changeGroupPassword(chatId: ChatId, password: String?)
+
+    /** The group's password, empty if there is none. Every member has it: it is part of the shared state. */
+    fun groupPassword(chatId: ChatId): String
+
+    /**
+     * Ends the connections to the group but keeps it, with keys and role; toxcore keeps it disconnected in the
+     * profile too. [joinGroup] reconnects.
+     */
+    fun disconnectGroup(chatId: ChatId)
 }
+
+/** The largest peer limit toxcore can keep (16 bits); the smallest that the members accept is 1. */
+const val MAX_GROUP_PEER_LIMIT = 0xFFFF
 
 /**
  * The chat ID of the group an invite is for. toxcore hands on the invite as the friend sent it, without the
@@ -140,6 +183,19 @@ fun ToxGroupRole.toGroupRole(): GroupRole = when (this) {
     ToxGroupRole.MODERATOR -> GroupRole.Moderator
     ToxGroupRole.USER -> GroupRole.User
     ToxGroupRole.OBSERVER -> GroupRole.Observer
+}
+
+fun GroupVoice.toToxType(): ToxGroupVoiceState = when (this) {
+    GroupVoice.All -> ToxGroupVoiceState.ALL
+    GroupVoice.Moderators -> ToxGroupVoiceState.MODERATOR
+    GroupVoice.Founder -> ToxGroupVoiceState.FOUNDER
+}
+
+fun GroupRole.toToxType(): ToxGroupRole = when (this) {
+    GroupRole.Founder -> ToxGroupRole.FOUNDER
+    GroupRole.Moderator -> ToxGroupRole.MODERATOR
+    GroupRole.User -> ToxGroupRole.USER
+    GroupRole.Observer -> ToxGroupRole.OBSERVER
 }
 
 fun ToxGroupExitType.toGroupExitType(): GroupExitType = when (this) {

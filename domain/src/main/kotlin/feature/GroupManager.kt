@@ -6,6 +6,7 @@ package im.toxi.domain.feature
 import android.util.Log
 import im.tox.tox4j.core.ToxCoreConstants
 import im.tox.tox4j.core.exceptions.ToxFriendByPublicKeyException
+import im.tox.tox4j.core.exceptions.ToxGroupDisconnectException
 import im.tox.tox4j.core.exceptions.ToxGroupSelfNameSetException
 import im.tox.tox4j.exceptions.ToxException
 import im.toxi.core.repository.GroupInviteRepository
@@ -20,12 +21,16 @@ import im.toxi.core.vo.GroupMembership
 import im.toxi.core.vo.GroupMessage
 import im.toxi.core.vo.GroupPeer
 import im.toxi.core.vo.GroupPrivacy
+import im.toxi.core.vo.GroupRole
+import im.toxi.core.vo.GroupVoice
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.PublicKey
 import im.toxi.core.vo.Sender
 import im.toxi.domain.tox.GroupExitType
 import im.toxi.domain.tox.GroupModeration
+import im.toxi.domain.tox.GroupPeerState
 import im.toxi.domain.tox.GroupState
+import im.toxi.domain.tox.MAX_GROUP_PEER_LIMIT
 import im.toxi.domain.tox.ToxEventListener
 import im.toxi.domain.tox.ToxGroups
 import javax.inject.Inject
@@ -37,6 +42,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -68,6 +77,12 @@ enum class GroupFailure {
     BadInvite,
     BadChatId,
     NoSuchInvite,
+
+    /** The peer has the role already. */
+    SameRole,
+
+    /** A peer limit outside 1 to MAX_GROUP_PEER_LIMIT. */
+    BadPeerLimit,
 
     /** Any other failure of toxcore, or Tox is not running. */
     Failed,
@@ -106,6 +121,9 @@ class GroupManager @Inject constructor(
 
     // Under lock.
     private var pendingSave: Job? = null
+
+    // Per group, whom the user ignores; only while the app runs (setIgnored).
+    private val ignoredPeers = MutableStateFlow<Map<ChatId, Set<PublicKey>>>(emptyMap())
 
     // The writes not yet done, in order, and whether a coroutine is writing them. Under writesLock.
     private val writesLock = Any()
@@ -276,6 +294,155 @@ class GroupManager @Inject constructor(
         if (failure == null) done(Unit, written) else failed(failure, written)
     }
 
+    // Moderation and the founder's controls (D4). Each action checks GroupPermissions against the roles toxcore
+    // has right now, then calls toxcore, which checks again. toxcore reports these changes only to the other
+    // members, so what changed is written here. GroupCapabilities says what the user interface offers.
+
+    /** Gives [peer], who has to be there, the [role]; see GroupPermissions.canSetRole. */
+    suspend fun setRole(chatId: ChatId, peer: PublicKey, role: GroupRole): GroupResult<Unit> = act {
+        val self = tox.groupStateOf(chatId)?.selfRole ?: return@act failed(GroupFailure.NotMember)
+        val (peerId, target) = peerThere(chatId, peer) ?: return@act failed(GroupFailure.PeerNotThere)
+        if (role == target.role) return@act failed(GroupFailure.SameRole)
+        if (!GroupPermissions.canSetRole(self, target.role, role)) return@act failed(GroupFailure.NoPermission)
+        tox.setGroupPeerRole(chatId, peerId, peer, role)
+        done(Unit, write { groupRepository.setPeerRole(chatId.string(), peer.string(), role) })
+    }
+
+    /**
+     * Removes [peer], who has to be there, from the group for everyone. A kick is no ban: the peer can join a
+     * public group again. toxcore makes a moderator or an observer a user before kicking them, so an observer
+     * who comes back may speak again.
+     */
+    suspend fun kick(chatId: ChatId, peer: PublicKey): GroupResult<Unit> = act {
+        val self = tox.groupStateOf(chatId)?.selfRole ?: return@act failed(GroupFailure.NotMember)
+        val (peerId, target) = peerThere(chatId, peer) ?: return@act failed(GroupFailure.PeerNotThere)
+        if (!GroupPermissions.canKick(self, target.role)) return@act failed(GroupFailure.NoPermission)
+        tox.kickGroupPeer(chatId, peerId, peer)
+        // toxcore reports no exit to whoever kicked.
+        peerIds[chatId]?.remove(peerId)
+        val demoted = target.role == GroupRole.Moderator || target.role == GroupRole.Observer
+        val written = write {
+            groupRepository.setPeerOnline(chatId.string(), peer.string(), false)
+            if (demoted) groupRepository.setPeerRole(chatId.string(), peer.string(), GroupRole.User)
+        }
+        done(Unit, written)
+    }
+
+    /**
+     * Ignores [peer] on this device, or no longer: their messages and private messages are dropped; nobody
+     * learns of it. toxcore forgets it once the peer leaves or reconnects, and keeps it in no profile, so Toxi
+     * tells toxcore again whenever the peer joins, also if they are away now. Toxi does not store it either: it
+     * lasts until the app ends.
+     */
+    suspend fun setIgnored(chatId: ChatId, peer: PublicKey, ignored: Boolean): GroupResult<Unit> = act {
+        val group = tox.groupStateOf(chatId) ?: return@act failed(GroupFailure.NotMember)
+        // Nobody can ignore themselves (toxcore: SELF).
+        if (peer == group.selfPublicKey) return@act failed(GroupFailure.NoPermission)
+        peerIdOf(chatId, peer)?.let { tox.setGroupPeerIgnored(chatId, it, peer, ignored) }
+        ignoredPeers.update { all ->
+            val keys = all[chatId].orEmpty()
+            all + (chatId to if (ignored) keys + peer else keys - peer)
+        }
+        done(Unit)
+    }
+
+    /** The peers of the group that [setIgnored] ignores. */
+    fun ignored(chatId: ChatId): Flow<Set<PublicKey>> = ignoredPeers.map { it[chatId].orEmpty() }.distinctUntilChanged()
+
+    /** With the lock, only the founder and moderators may set the topic. */
+    suspend fun setTopicLock(chatId: ChatId, locked: Boolean): GroupResult<Unit> =
+        changeSetting(chatId, { tox.setGroupTopicLock(chatId, locked) }) { setTopicLocked(it, locked) }
+
+    /** Who may send messages to the whole group. Private messages are not affected. */
+    suspend fun setVoice(chatId: ChatId, voice: GroupVoice): GroupResult<Unit> =
+        changeSetting(chatId, { tox.setGroupVoice(chatId, voice) }) { setVoice(it, voice) }
+
+    /** Public: announced in the DHT, anyone with the chat ID may join. Private: by invite only. */
+    suspend fun setPrivacy(chatId: ChatId, privacy: GroupPrivacy): GroupResult<Unit> =
+        changeSetting(chatId, { tox.setGroupPrivacy(chatId, privacy) }) { setPrivacy(it, privacy) }
+
+    /** How many peers may be in the group; who is in already stays when the limit is lower. */
+    suspend fun setPeerLimit(chatId: ChatId, limit: Int): GroupResult<Unit> {
+        if (limit !in 1..MAX_GROUP_PEER_LIMIT) return GroupResult.Failed(GroupFailure.BadPeerLimit)
+        return changeSetting(chatId, { tox.setGroupPeerLimit(chatId, limit) }) { setPeerLimit(it, limit) }
+    }
+
+    /**
+     * Sets or changes the password, or removes it if [password] is null or empty. It guards only joining: every
+     * member gets it with the group's shared state. Toxi stores only whether there is one.
+     */
+    suspend fun setPassword(chatId: ChatId, password: String?): GroupResult<Unit> {
+        val hasPassword = !password.isNullOrEmpty()
+        return changeSetting(chatId, { tox.changeGroupPassword(chatId, password) }) {
+            setHasPassword(it, hasPassword)
+        }
+    }
+
+    /** The group's password as toxcore has it, empty if there is none; read when asked for, never stored. */
+    suspend fun password(chatId: ChatId): GroupResult<String> = act { done(tox.groupPassword(chatId)) }
+
+    /**
+     * Ends the connections to the group, but stays a member with keys and role; toxcore keeps the group
+     * disconnected after a restart too, until [reconnect].
+     */
+    suspend fun disconnect(chatId: ChatId): GroupResult<Unit> = act {
+        try {
+            tox.disconnectGroup(chatId)
+        } catch (e: ToxGroupDisconnectException) {
+            if (e.code != ToxGroupDisconnectException.Code.ALREADY_DISCONNECTED) throw e
+            return@act done(Unit)
+        }
+        // The peers leave by toxcore's events.
+        done(Unit, write { groupRepository.setConnection(chatId.string(), GroupConnection.Disconnected) })
+    }
+
+    /**
+     * Lets toxcore try again to reach a group it has, e.g. after [disconnect], a kick or a failed join, with our
+     * keys and role ([join] would make a new member of a group toxcore does not have). [password] replaces the
+     * one toxcore has for joining, if given. Whether a private group is found again depends on the addresses of
+     * peers toxcore kept.
+     */
+    suspend fun reconnect(chatId: ChatId, password: String? = null): GroupResult<Unit> = act {
+        val group = tox.groupStateOf(chatId) ?: return@act failed(GroupFailure.NotMember)
+        val state = tox.joinGroup(chatId, group.selfName, password)
+        done(Unit, write { put(state) })
+    }
+
+    // Called under lock. The peer's ID, if toxcore reported them in this instance and they did not leave since.
+    private fun peerIdOf(chatId: ChatId, key: PublicKey): Int? =
+        peerIds[chatId]?.entries?.firstOrNull { it.value == key }?.key
+
+    // Called under lock. The peer's ID and their state, as toxcore has them now.
+    private fun peerThere(chatId: ChatId, key: PublicKey): Pair<Int, GroupPeerState>? {
+        val peerId = peerIdOf(chatId, key) ?: return null
+        val peer = tox.groupPeerOf(chatId, peerId)?.takeIf { it.publicKey == key } ?: return null
+        return peerId to peer
+    }
+
+    private suspend fun changeSetting(
+        chatId: ChatId,
+        change: () -> Unit,
+        store: GroupRepository.(chatId: String) -> Unit,
+    ): GroupResult<Unit> = act {
+        val self = tox.groupStateOf(chatId)?.selfRole ?: return@act failed(GroupFailure.NotMember)
+        if (!GroupPermissions.canChangeGroupSettings(self)) return@act failed(GroupFailure.NoPermission)
+        change()
+        done(Unit, write { groupRepository.store(chatId.string()) })
+    }
+
+    // Called under lock, on the thread that iterates toxcore, when a peer joins. A message of the same iteration
+    // can have come before this; onMessage drops it.
+    private fun ignoreAgain(chatId: ChatId, peerId: Int, key: PublicKey) {
+        if (!isIgnored(chatId, key)) return
+        try {
+            tox.setGroupPeerIgnored(chatId, peerId, key, true)
+        } catch (e: ToxException) {
+            Log.w(TAG, "Could not ignore a peer in group ${chatId.fingerprint()} again: ${e.code}")
+        }
+    }
+
+    private fun isIgnored(chatId: ChatId, key: PublicKey) = key in ignoredPeers.value[chatId].orEmpty()
+
     // Events
 
     private fun onGroupList(groups: List<GroupState>): Unit = synchronized(lock) {
@@ -325,6 +492,7 @@ class GroupManager @Inject constructor(
         val chatId = tox.groupChatId(groupNumber) ?: return
         val peer = tox.groupPeer(groupNumber, peerId) ?: return
         peerIds.getOrPut(chatId) { HashMap() }[peerId] = peer.publicKey
+        ignoreAgain(chatId, peerId, peer.publicKey)
         record {
             member(chatId) { stored ->
                 // We are not one of our own peers; toxcore does not report us, but should it ever.
@@ -394,6 +562,7 @@ class GroupManager @Inject constructor(
             Log.w(TAG, "Dropping a message in group ${chatId.fingerprint()} from a peer that is gone")
             return
         }
+        if (isIgnored(chatId, key)) return
         // The name now, if peer ID and key still go together; else the last one stored.
         val name = peer?.takeIf { it.publicKey == key }?.name
         val received = now()
@@ -598,6 +767,7 @@ private fun ToxException.toGroupFailure(): GroupFailure = when {
         "PASSWORD" -> GroupFailure.BadPassword
         "BAD_INVITE" -> GroupFailure.BadInvite
         "BAD_CHAT_ID" -> GroupFailure.BadChatId
+        "ASSIGNMENT" -> GroupFailure.SameRole
         else -> GroupFailure.Failed
     }
 }
