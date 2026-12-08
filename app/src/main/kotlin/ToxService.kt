@@ -28,6 +28,12 @@ import im.toxi.app.settings.Settings
 import im.toxi.app.tox.ToxStarter
 import im.toxi.app.vpn.VpnEnforcer
 import im.toxi.app.vpn.VpnPolicy
+import im.toxi.app.wake.ServiceLifetime
+import im.toxi.app.wake.WakeKeeper
+import im.toxi.app.wake.WakeUpSwitch
+import im.toxi.app.wake.decideLifetime
+import im.toxi.app.wake.notifyMissedWakeUp
+import im.toxi.core.repository.FileTransferRepository
 import im.toxi.core.repository.UserRepository
 import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.FriendRequest
@@ -40,6 +46,10 @@ import java.util.Timer
 import javax.inject.Inject
 import kotlin.concurrent.schedule
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
@@ -48,6 +58,9 @@ import kotlinx.coroutines.withContext
 private const val TAG = "ToxService"
 private const val NOTIFICATION_ID = 1984
 private const val BOOTSTRAP_INTERVAL_MS = 60_000L
+
+/** How often a running file transfer is looked for while it is all that keeps Toxi online in wake-up mode. */
+private const val TRANSFER_CHECK_MS = 15_000L
 
 class ToxService : LifecycleService() {
     private val channelId = "ToxService"
@@ -85,6 +98,14 @@ class ToxService : LifecycleService() {
 
     @Inject
     lateinit var vpnEnforcer: VpnEnforcer
+
+    @Inject
+    lateinit var fileTransferRepository: FileTransferRepository
+
+    @Inject
+    lateinit var wakeUpSwitch: WakeUpSwitch
+
+    private val keeper: WakeKeeper get() = (application as App).wakeKeeper
 
     // True while "only through a VPN" keeps Tox off the network.
     @Volatile
@@ -130,6 +151,7 @@ class ToxService : LifecycleService() {
 
     override fun onCreate() {
         super.onCreate()
+        keeper.serviceRunning = true
         // The system can restart this service in a new process, in which nothing has decided yet how
         // the database is opened. That is decided off this thread; if the database then needs the
         // screen (to be converted, or because it cannot be opened), the user is told so.
@@ -153,12 +175,18 @@ class ToxService : LifecycleService() {
     private fun start() {
         (application as App).component.inject(this)
 
+        // Started for a push message (wake-up via UnifiedPush): if Tox cannot start by itself, the user is told.
+        val fromPush = keeper.takePushStart()
         if (!tox.started) {
-            if (toxStarter.tryLoadTox(null) != ToxSaveStatus.Ok) {
+            val status = toxStarter.tryLoadTox(null)
+            if (status != ToxSaveStatus.Ok) {
                 Log.e(TAG, "Tox service started without a Tox save")
+                if (fromPush) notifyMissedWakeUp(this, locked = status == ToxSaveStatus.Encrypted)
                 stopSelf()
             }
         }
+        // A start counts as activity: started at boot or by a push message, Toxi gets a window in wake-up mode.
+        keeper.markActive()
 
         val canPostNotifications = ActivityCompat.checkSelfPermission(
             applicationContext,
@@ -205,6 +233,12 @@ class ToxService : LifecycleService() {
                 }
         }
 
+        // Wake-up via UnifiedPush: goes offline when nothing needs Toxi online any more (always online otherwise).
+        lifecycleScope.launch { keepOnlineWhileNeeded() }
+        // The connector's components match the choice; a start not caused by a push message renews the
+        // registration, as the connector recommends, which also notices an uninstalled distributor.
+        lifecycleScope.launch(Dispatchers.IO) { wakeUpSwitch.renew(register = !fromPush) }
+
         // "Tox only through a VPN": takes Tox off the network when the VPN goes and puts it back on
         // when it returns, for as long as this service lives.
         lifecycleScope.launch(Dispatchers.Default) { vpnEnforcer.keepEnforced() }
@@ -242,6 +276,51 @@ class ToxService : LifecycleService() {
         }
     }
 
+    /** On the screen, in a call, or a call ringing. Read on the main thread. */
+    private fun inUse() = keeper.visible.value ||
+        callManager.inCall.value is CallState.InCall ||
+        callManager.pendingCalls.value.isNotEmpty()
+
+    /**
+     * Decides with [decideLifetime] whether the service stays, each time something it depends on changes, and at
+     * the end of each window. Runs on the main thread, as the activity callbacks that say whether the app is on
+     * the screen do, and reads every value again right before it decides, so that a decision to stop and the
+     * app coming back cannot overlap.
+     */
+    private suspend fun keepOnlineWhileNeeded() {
+        var wasBusy = false
+        val changes = combine(
+            keeper.wakesUp,
+            keeper.visible,
+            callManager.inCall,
+            callManager.pendingCalls,
+        ) { _, _, _, _ -> }
+        changes.collectLatest {
+            while (true) {
+                // Always online: nothing to decide until that changes.
+                if (!keeper.wakesUp.value) return@collectLatest
+                val transfers = !inUse() && withContext(Dispatchers.IO) { fileTransferRepository.countRunning() > 0 }
+                val busy = inUse() || transfers
+                val now = keeper.clock()
+                // The window counts from when the last reason to stay online ended.
+                if (busy || wasBusy) keeper.markActive(now)
+                wasBusy = busy
+                when (val lifetime = decideLifetime(wakesUp = true, busy, keeper.lastActive, now)) {
+                    ServiceLifetime.Stay -> if (transfers) delay(TRANSFER_CHECK_MS) else awaitCancellation()
+                    is ServiceLifetime.StayUntil -> delay(lifetime.time - now)
+                    ServiceLifetime.Stop -> {
+                        Log.i(TAG, "Wake-up window over: going offline")
+                        // Tox is stopped here, not only in onDestroy, so that the app, if it comes back before
+                        // that, finds the job to wait for and starts Tox again.
+                        keeper.stoppedForWindow(tox.stop())
+                        stopSelf()
+                        return@collectLatest
+                    }
+                }
+            }
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         return START_STICKY
@@ -249,6 +328,7 @@ class ToxService : LifecycleService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        keeper.serviceRunning = false
         bootstrapTimer.cancel()
         if (::tox.isInitialized) tox.stop()
     }

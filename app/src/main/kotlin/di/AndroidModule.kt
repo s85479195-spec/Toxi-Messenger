@@ -9,7 +9,11 @@ import android.content.ContentResolver
 import android.content.Context
 import dagger.Module
 import dagger.Provides
+import im.toxi.app.App
+import im.toxi.app.wake.ConnectorUnifiedPush
 import im.toxi.app.wake.HttpsWakeTransport
+import im.toxi.app.wake.UnifiedPushClient
+import im.toxi.app.wake.WakeKeeper
 import im.toxi.app.wake.WakeTransport
 
 @Module
@@ -19,4 +23,11 @@ class AndroidModule {
 
     @Provides
     fun provideWakeTransport(transport: HttpsWakeTransport): WakeTransport = transport
+
+    @Provides
+    fun provideUnifiedPushClient(client: ConnectorUnifiedPush): UnifiedPushClient = client
+
+    /** One per process, held by the application: it is needed before the database (and this graph) exists. */
+    @Provides
+    fun provideWakeKeeper(context: Context): WakeKeeper = (context.applicationContext as App).wakeKeeper
 }
