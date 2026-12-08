@@ -274,6 +274,7 @@ class TestGraph {
         settings,
         metadataScrubber,
         friendWaker,
+        groupManager,
     )
 
     /**

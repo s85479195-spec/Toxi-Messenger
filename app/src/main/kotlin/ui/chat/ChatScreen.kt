@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -107,6 +108,7 @@ import im.toxi.app.ui.design.deliveryLabel
 import im.toxi.app.ui.design.icon
 import im.toxi.app.ui.design.presenceLabel
 import im.toxi.app.ui.design.rememberHaptics
+import im.toxi.app.ui.group.sendBlockText
 import im.toxi.app.ui.theme.LocalReduceMotion
 import im.toxi.app.ui.theme.Radius
 import im.toxi.app.ui.theme.Spacing
@@ -164,6 +166,8 @@ data class ChatState(
      * to the contact profile, where the address and what agreeing means are shown; it decides nothing.
      */
     val wakeOffer: Boolean = false,
+    /** The other chats a message can be forwarded to. */
+    val forwardTargets: List<ForwardTarget> = emptyList(),
 )
 
 /** What the user can do on the chat screen. */
@@ -188,6 +192,8 @@ class ChatActions(
     /** After the confirmation; the id of the message. */
     val onDelete: (messageId: Long) -> Unit = {},
     val onSaveTransfer: (transferId: Int, fileName: String) -> Unit = { _, _ -> },
+    /** The message with this id goes to [ForwardTarget] as a new message of the user's. */
+    val onForward: (messageId: Long, target: ForwardTarget) -> Unit = { _, _ -> },
     val onOpenLink: (uri: String) -> Unit = {},
     val transfers: TransferActions = TransferActions(),
 )
@@ -198,6 +204,7 @@ private sealed interface Overlay {
     data object DeliveryLegend : Overlay
     data class Menu(val key: Long) : Overlay
     data class ConfirmDelete(val key: Long) : Overlay
+    data class Forward(val key: Long) : Overlay
 }
 
 /**
@@ -346,12 +353,30 @@ fun ChatScreen(
                         overlay = null
                         actions.onSaveTransfer(id, name)
                     },
+                    onForward = { overlay = Overlay.Forward(shown.key) },
                     onReply = {
                         overlay = null
                         if (item is TextItem) {
                             input.setTextAndPlaceCursorAtEnd(withReply(input.text.toString(), replyQuote(item.text)))
                             focusRequests++
                         }
+                    },
+                )
+            }
+        }
+
+        is Overlay.Forward -> {
+            val item = history.itemOf(shown.key, rowInputs(state, now()))
+            if (item == null) {
+                SideEffect { overlay = null }
+            } else {
+                ForwardSheet(
+                    file = item is TransferItem,
+                    targets = state.forwardTargets,
+                    onDismiss = { overlay = null },
+                    onPick = {
+                        overlay = null
+                        actions.onForward(shown.key, it)
                     },
                 )
             }
@@ -718,6 +743,7 @@ private fun MessageMenu(
     onCopy: (String) -> Unit,
     onDelete: () -> Unit,
     onSave: (Int, String) -> Unit,
+    onForward: () -> Unit,
     onReply: () -> Unit,
 ) {
     val title = when (item) {
@@ -748,6 +774,15 @@ private fun MessageMenu(
                 onClick = { onCopy(item.text) },
             )
         }
+        // Only a file this device still has can go on; an offered or sent one is read where the user picked it.
+        val canForward = item is TextItem || (item is TransferItem && item.stored)
+        ListRow(
+            stringResource(R.string.chat_forward),
+            supporting = if (canForward) null else stringResource(R.string.chat_forward_file_gone),
+            leading = { Icon(ToxiIcons.Forward, contentDescription = null) },
+            onClick = onForward,
+            enabled = canForward,
+        )
         ListRow(
             stringResource(R.string.delete),
             leading = { Icon(ToxiIcons.Trash, contentDescription = null) },
@@ -777,6 +812,66 @@ private fun DeliveryRow(delivery: Delivery, contactName: String, label: String =
         leading = { Icon(delivery.icon, contentDescription = null) },
         modifier = Modifier.semantics(mergeDescendants = true) {},
     )
+}
+
+/**
+ * The chats a message can go to, with what forwarding means: the receiver gets a new message from the user,
+ * with nothing that says it was forwarded. Chats that cannot take it now say why and cannot be picked.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ForwardSheet(
+    file: Boolean,
+    targets: List<ForwardTarget>,
+    onDismiss: () -> Unit,
+    onPick: (ForwardTarget) -> Unit,
+) {
+    ToxiBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.chat_forward_title)) {
+        Text(
+            stringResource(R.string.chat_forward_note),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Spacing.l).padding(bottom = Spacing.s),
+        )
+        if (targets.isEmpty()) {
+            Text(
+                stringResource(R.string.chat_forward_none),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.m),
+            )
+        }
+        LazyColumn {
+            items(targets, key = { it.key }) { target ->
+                val refusal = target.refusal(file)
+                ListRow(
+                    target.name,
+                    supporting = when (refusal) {
+                        ForwardRefusal.FileToOffline -> stringResource(R.string.chat_forward_file_offline)
+                        ForwardRefusal.FileToGroup -> stringResource(R.string.chat_forward_file_group)
+                        is ForwardRefusal.Group -> sendBlockText(refusal.block, "")
+                        null -> if (target is ForwardTarget.Friend && target.presence == Presence.Offline) {
+                            stringResource(R.string.chat_forward_offline)
+                        } else {
+                            null
+                        }
+                    },
+                    leading = {
+                        when (target) {
+                            is ForwardTarget.Friend -> Avatar(
+                                target.name,
+                                target.key,
+                                size = 40.dp,
+                                presence = target.presence,
+                            )
+                            is ForwardTarget.Group -> Icon(ToxiIcons.Users, contentDescription = null)
+                        }
+                    },
+                    onClick = { onPick(target) },
+                    enabled = refusal == null,
+                )
+            }
+        }
+    }
 }
 
 /** What the states of own messages mean, all of them; and that Tox has no "read". */

@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.app.ui.TestGraph
 import im.toxi.app.ui.awaitUntil
+import im.toxi.app.ui.design.Presence
 import im.toxi.app.ui.ensurePicasso
 import im.toxi.app.wake.WakeDecision
 import im.toxi.app.wake.WakeSkipped
@@ -37,9 +38,11 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
 
 private const val PK = "76518406F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
 private const val PUSH_URL = "https://push.example/up/ROBIN"
+private const val OTHER = "B0B00000F6A9F2217E8DC487CC783C25CC16A15EB36FF32E335A235342C48A39"
 
 /**
  * The view model of the chat over the real managers and a database in memory: what the screen asks for
@@ -119,6 +122,36 @@ class ChatViewModelTest {
         awaitUntil("message and record to be deleted") { messages().isEmpty() && transfers().isEmpty() }
         assertEquals(emptyList(), graph.failures.toList())
         assertTrue(!received.exists(), "the received file is deleted with its transfer")
+    }
+
+    private fun messagesOf(key: String) = runBlocking { graph.db.messageDao().load(key).first() }
+
+    @Test
+    fun `a forwarded text goes to the other contact as a new message of the user's`() {
+        graph.db.contactDao().save(Contact(OTHER, name = "Bob"))
+        val id = graph.db.messageDao().save(Message(PK, "See you at eight", Sender.Received, MessageType.Normal, 0, 1))
+
+        vm.forward(id, ForwardTarget.Friend(OTHER, "Bob", Presence.Offline))
+
+        awaitUntil("the forwarded message") { messagesOf(OTHER).isNotEmpty() || graph.failures.isNotEmpty() }
+        assertEquals(emptyList(), graph.failures.toList())
+        val forwarded = messagesOf(OTHER).single()
+        assertEquals("See you at eight", forwarded.message)
+        assertEquals(Sender.Sent, forwarded.sender)
+        // Bob is offline: it waits on this device, as a message written to him would.
+        assertEquals(0L, forwarded.timestamp)
+        awaitUntil("the toast") { ShadowToast.getTextOfLatestToast() == "Forwarded to Bob" }
+        assertEquals(listOf("See you at eight"), messages().map { it.message })
+    }
+
+    @Test
+    fun `a message that is gone is not forwarded, and the user is told`() {
+        graph.db.contactDao().save(Contact(OTHER, name = "Bob"))
+
+        vm.forward(4711, ForwardTarget.Friend(OTHER, "Bob", Presence.Offline))
+
+        awaitUntil("the toast") { ShadowToast.getTextOfLatestToast() == "Could not forward to Bob" }
+        assertEquals(emptyList(), messagesOf(OTHER))
     }
 
     @Test

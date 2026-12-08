@@ -120,6 +120,7 @@ class ChatFragment : Fragment() {
             val transfers by viewModel.transfers.collectAsStateWithLifecycle()
             val cleaned by viewModel.cleanedTransfers.collectAsStateWithLifecycle()
             val awaiting by viewModel.awaitingReceipt.collectAsStateWithLifecycle()
+            val forwardTargets by viewModel.forwardTargets.collectAsStateWithLifecycle()
             val call by viewModel.callState.observeAsState(CallAvailability.Unavailable)
             val ongoing by viewModel.ongoingCall.observeAsState()
             val preparing by viewModel.preparing.collectAsStateWithLifecycle()
@@ -148,6 +149,7 @@ class ChatFragment : Fragment() {
                     preparingFiles = preparing,
                     uncleanable = uncleanable.map { it.displayName },
                     wakeOffer = contact?.pushUrlOffered != null,
+                    forwardTargets = forwardTargets,
                 ),
                 history = history,
                 input = viewModel.input,
@@ -220,6 +222,7 @@ class ChatFragment : Fragment() {
             Toast.makeText(requireContext(), getText(R.string.copied), Toast.LENGTH_SHORT).show()
         },
         onDelete = viewModel::delete,
+        onForward = { id, target -> viewModel.forward(id, target) },
         onSaveTransfer = { id, fileName ->
             selectedFt = id
             exportFtLauncher.launch(fileName)

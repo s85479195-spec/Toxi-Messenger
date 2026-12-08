@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
@@ -30,20 +31,25 @@ import com.squareup.picasso.Picasso
 import im.toxi.app.R
 import im.toxi.app.settings.Settings
 import im.toxi.app.ui.NotificationHelper
+import im.toxi.app.ui.group.displayNameOf
 import im.toxi.app.wake.FriendWaker
 import im.toxi.app.wake.WakeDecision
+import im.toxi.core.vo.ChatId
 import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.FileTransfer
 import im.toxi.core.vo.Message
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.PublicKey
+import im.toxi.core.vo.isComplete
 import im.toxi.domain.feature.CallManager
 import im.toxi.domain.feature.CallState
 import im.toxi.domain.feature.ChatManager
 import im.toxi.domain.feature.ContactManager
 import im.toxi.domain.feature.ExportManager
 import im.toxi.domain.feature.FileTransferManager
+import im.toxi.domain.feature.GroupManager
+import im.toxi.domain.feature.GroupResult
 import im.toxi.domain.metadata.FileNames
 import im.toxi.domain.metadata.MetadataScrubber
 import im.toxi.domain.metadata.ScrubResult
@@ -122,6 +128,7 @@ class ChatViewModel @Inject constructor(
     private val settings: Settings,
     private val metadataScrubber: MetadataScrubber,
     private val friendWaker: FriendWaker,
+    private val groupManager: GroupManager,
 ) : ViewModel() {
     private var publicKey = PublicKey("")
     private var sentTyping = false
@@ -162,6 +169,64 @@ class ChatViewModel @Inject constructor(
     }
 
     fun callingNeedsConfirmation(): Boolean = settings.confirmCalling
+
+    /** The other chats a message can be forwarded to; see [forward]. */
+    val forwardTargets: StateFlow<List<ForwardTarget>> by lazy {
+        val current = publicKey.string()
+        combine(contactManager.getAll(), groupManager.getAll()) { contacts, groups ->
+            forwardTargets(
+                contacts,
+                groups,
+                current,
+                contactName = { it.name.ifEmpty { context.getString(R.string.contact_default_name) } },
+                groupName = { group -> displayNameOf(group) { context.getString(R.string.group_unnamed, it) } },
+            )
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+    }
+
+    /**
+     * Sends the message with [messageId] to [target] as a new message of the user's, and says in a toast
+     * whether it went. A text goes like one written there: to a contact who is offline it waits on this
+     * device. A received file the app keeps is offered as a picked one would be, metadata settings and all.
+     */
+    fun forward(messageId: Long, target: ForwardTarget): Job = scope.launch {
+        val message = chatManager.message(messageId)
+        val sent = when {
+            message == null -> false
+            message.type == MessageType.FileTransfer -> forwardFile(message, target)
+            target is ForwardTarget.Friend -> {
+                val contact = PublicKey(target.key)
+                chatManager.sendMessage(contact, message.message, message.type)
+                friendWaker.wakeIfOffline(contact)
+                true
+            }
+            target is ForwardTarget.Group ->
+                groupManager.sendMessage(ChatId(target.key), message.message, message.type) is GroupResult.Done
+            else -> false
+        }
+        val text = context.getString(if (sent) R.string.chat_forwarded else R.string.chat_forward_failed, target.name)
+        withContext(Dispatchers.Main) { Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
+    }
+
+    private suspend fun forwardFile(message: Message, target: ForwardTarget): Boolean {
+        if (target !is ForwardTarget.Friend) return false
+        val contact = PublicKey(target.key)
+        // Asked again: the list may be older than the contact's connection.
+        if (contactManager.get(contact).firstOrNull()?.connectionStatus in listOf(null, ConnectionStatus.None)) {
+            return false
+        }
+        val ft = fileTransferManager.get(message.correlationId).firstOrNull() ?: return false
+        if (ft.outgoing || !ft.isComplete() || !ft.destination.startsWith("file://")) return false
+        val file = File(ft.destination.toUri().path ?: return false)
+        if (!file.isFile) return false
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        // The stored file has a name of the app's; the contact is told the name it came with.
+        offer(contact, uri, ft.fileName, announceName = true)
+        return true
+    }
+
     val ongoingCall = callManager.inCall.asLiveData()
 
     val callState: LiveData<CallAvailability> by lazy {
@@ -265,32 +330,42 @@ class ChatViewModel @Inject constructor(
             previews.snapshot().keys.filter { it.first == location }.forEach { previews.remove(it) }
             Picasso.get().invalidate(file)
 
-            val clean = settings.removeMetadata
-            val anonymise = settings.anonymiseFileNames
-            val displayName = if (clean || anonymise) displayNameOf(file) else null
-            if (displayName == null) {
-                fileTransferManager.create(contact, file)
-                return@launch
-            }
-            if (!clean) {
-                fileTransferManager.create(contact, file, announcedName = FileNames.anonymous(displayName))
-                return@launch
-            }
+            val displayName = if (settings.removeMetadata || settings.anonymiseFileNames) displayNameOf(file) else null
+            offer(contact, file, displayName, announceName = false)
+        }
+    }
 
-            filesInPreparation.update { it + 1 }
-            val result = try {
-                metadataScrubber.scrub(file, displayName, anonymise)
-            } finally {
-                filesInPreparation.update { it - 1 }
-            }
-            val announcedName = result.name.takeIf { anonymise }
-            when (result) {
-                is ScrubResult.Cleaned -> fileTransferManager.create(contact, file, announcedName, result.file)
-                is ScrubResult.Unchanged -> fileTransferManager.create(contact, file, announcedName)
-                is ScrubResult.CannotClean -> {
-                    Log.i(TAG, "Cannot remove metadata (${result.reason}), asking")
-                    uncleanFiles.update { it + UncleanFile(contact, file, displayName, announcedName) }
-                }
+    /**
+     * Offers [file] to [contact] as the settings say; see [createFt]. [displayName] is the file's name, null
+     * if it is not needed. With [announceName] the contact is told that name, or a random one, never the name
+     * the file has where it is read from.
+     */
+    private suspend fun offer(contact: PublicKey, file: Uri, displayName: String?, announceName: Boolean) {
+        val clean = settings.removeMetadata
+        val anonymise = settings.anonymiseFileNames
+        if (displayName == null) {
+            fileTransferManager.create(contact, file)
+            return
+        }
+        if (!clean) {
+            val name = if (anonymise) FileNames.anonymous(displayName) else displayName.takeIf { announceName }
+            fileTransferManager.create(contact, file, announcedName = name)
+            return
+        }
+
+        filesInPreparation.update { it + 1 }
+        val result = try {
+            metadataScrubber.scrub(file, displayName, anonymise)
+        } finally {
+            filesInPreparation.update { it - 1 }
+        }
+        val announcedName = result.name.takeIf { anonymise || announceName }
+        when (result) {
+            is ScrubResult.Cleaned -> fileTransferManager.create(contact, file, announcedName, result.file)
+            is ScrubResult.Unchanged -> fileTransferManager.create(contact, file, announcedName)
+            is ScrubResult.CannotClean -> {
+                Log.i(TAG, "Cannot remove metadata (${result.reason}), asking")
+                uncleanFiles.update { it + UncleanFile(contact, file, displayName, announcedName) }
             }
         }
     }

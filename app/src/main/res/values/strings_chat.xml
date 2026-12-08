@@ -24,6 +24,19 @@
     <string name="chat_reply_supporting">Quotes it with “>” at the start of the lines</string>
     <!-- Read out for the quote a message starts with; %1$s is the quoted text. -->
     <string name="chat_quote_spoken">Quote: %1$s</string>
+    <!-- Forwarding a message: the entry in its menu, the sheet with the chats, and what happened. -->
+    <string name="chat_forward">Forward</string>
+    <string name="chat_forward_title">Forward to</string>
+    <string name="chat_forward_note">It arrives as a new message from you. Nothing tells the receiver that it was forwarded.</string>
+    <string name="chat_forward_none">There is no other chat to forward to.</string>
+    <!-- Below "Forward" for a file this device does not keep (one the user sent, or one not received completely). -->
+    <string name="chat_forward_file_gone">Only received files that are still on this device can be forwarded.</string>
+    <string name="chat_forward_offline">Offline – it is sent once they are online</string>
+    <string name="chat_forward_file_offline">Offline – files go only to contacts who are online</string>
+    <string name="chat_forward_file_group">Groups cannot receive files</string>
+    <!-- %1$s is the name of the chat. -->
+    <string name="chat_forwarded">Forwarded to %1$s</string>
+    <string name="chat_forward_failed">Could not forward to %1$s</string>
     <string name="chat_jump_to_newest">Jump to the newest message</string>
 
     <!-- The state of a message the user wrote. Tox reports delivery only, never that a message was read. -->

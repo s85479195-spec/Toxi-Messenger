@@ -44,6 +44,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import im.toxi.app.ui.DrainMainLooper
 import im.toxi.app.ui.design.Presence
+import im.toxi.app.ui.group.SendBlock
 import im.toxi.app.ui.saveScreenshot
 import im.toxi.app.ui.theme.ToxiTheme
 import im.toxi.core.vo.FT_NOT_STARTED
@@ -559,6 +560,65 @@ class ChatScreenTest {
 
     private val bob = ForwardTarget.Friend("B0B".padEnd(64, '0'), "Bob", Presence.Offline)
     private val cleo = ForwardTarget.Friend("C1E0".padEnd(64, '0'), "Cleo", Presence.Available)
+
+    @Test
+    fun `forward lists the other chats, says what the receiver sees and passes the pick`() {
+        val forwarded = mutableListOf<Pair<Long, ForwardTarget>>()
+        val owls = ForwardTarget.Group("1".repeat(64), "Night owls", SendBlock.NotConnected)
+        val message = message("See you at eight", Sender.Received, now)
+        show(
+            state(items(listOf(message))).copy(forwardTargets = listOf(bob, cleo, owls)),
+            ChatActions(onForward = { id, to -> forwarded += id to to }),
+        )
+
+        rule.onNodeWithText("See you at eight").performTouchInput { longClick() }
+        rule.onNodeWithText("Forward").performClick()
+        rule.onNodeWithText(
+            "It arrives as a new message from you. Nothing tells the receiver that it was forwarded.",
+        ).assertIsDisplayed()
+        rule.onNodeWithText("Offline – it is sent once they are online").assertIsDisplayed()
+        rule.onNodeWithText("Not connected to the group: messages cannot be sent now.").assertIsDisplayed()
+        saveScreenshot(checkNotNull(ShadowDialog.getLatestDialog().window).decorView, "chat-forward")
+
+        rule.onNodeWithText("Night owls").performClick()
+        assertEquals(emptyList<Pair<Long, ForwardTarget>>(), forwarded)
+        rule.onNodeWithText("Bob").performClick()
+        assertEquals(listOf(message.id to bob), forwarded)
+        rule.onNodeWithText("Forward to").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a received file goes only to contacts who are online`() {
+        val forwarded = mutableListOf<Pair<Long, ForwardTarget>>()
+        val ft = transfer(10, "notes.txt", 2048, outgoing = false, progress = 2048, destination = "file:///files/ft/10")
+        val message = message("notes.txt", Sender.Received, now, MessageType.FileTransfer, 10)
+        val owls = ForwardTarget.Group("1".repeat(64), "Night owls", block = null)
+        show(
+            state(items(listOf(message), listOf(ft))).copy(forwardTargets = listOf(bob, cleo, owls)),
+            ChatActions(onForward = { id, to -> forwarded += id to to }),
+        )
+
+        rule.onNodeWithText("notes.txt").performTouchInput { longClick() }
+        rule.onNodeWithText("Forward").performClick()
+        rule.onNodeWithText("Offline – files go only to contacts who are online").assertIsDisplayed()
+        rule.onNodeWithText("Groups cannot receive files").assertIsDisplayed()
+        rule.onNodeWithText("Bob").performClick()
+        rule.onNodeWithText("Night owls").performClick()
+        rule.onNodeWithText("Cleo").performClick()
+
+        assertEquals(listOf(message.id to cleo), forwarded)
+    }
+
+    @Test
+    fun `a file the device does not keep says that it cannot be forwarded`() {
+        val sent = transfer(11, "sent.txt", 2048, outgoing = true, progress = 2048, destination = "content://docs/1")
+        show(state(items(listOf(message("sent.txt", Sender.Sent, now, MessageType.FileTransfer, 11)), listOf(sent))))
+
+        rule.onNodeWithText("sent.txt").performTouchInput { longClick() }
+        rule.onNodeWithText("Only received files that are still on this device can be forwarded.").assertIsDisplayed()
+        rule.onNode(hasText("Forward") and hasClickAction()).assertIsNotEnabled().performClick()
+        rule.onNodeWithText("Forward to").assertDoesNotExist()
+    }
 
     @Test
     fun `delete asks first, quotes the shortened message and passes its id`() {

@@ -14,6 +14,19 @@
     <string name="chat_reply_supporting">Zitiert sie mit „>“ am Zeilenanfang</string>
     <!-- Read out for the quote a message starts with; %1$s is the quoted text. -->
     <string name="chat_quote_spoken">Zitat: %1$s</string>
+    <!-- Forwarding a message: the entry in its menu, the sheet with the chats, and what happened. -->
+    <string name="chat_forward">Weiterleiten</string>
+    <string name="chat_forward_title">Weiterleiten an</string>
+    <string name="chat_forward_note">Sie kommt als neue Nachricht von dir an. Dass sie weitergeleitet wurde, sieht der Empfänger nicht.</string>
+    <string name="chat_forward_none">Es gibt keinen anderen Chat zum Weiterleiten.</string>
+    <!-- Below "Forward" for a file this device does not keep (one the user sent, or one not received completely). -->
+    <string name="chat_forward_file_gone">Weiterleiten lassen sich nur empfangene Dateien, die noch auf diesem Gerät sind.</string>
+    <string name="chat_forward_offline">Offline – wird gesendet, sobald der Kontakt online ist</string>
+    <string name="chat_forward_file_offline">Offline – Dateien gehen nur an Kontakte, die online sind</string>
+    <string name="chat_forward_file_group">Gruppen können keine Dateien empfangen</string>
+    <!-- %1$s is the name of the chat. -->
+    <string name="chat_forwarded">An %1$s weitergeleitet</string>
+    <string name="chat_forward_failed">Weiterleiten an %1$s ging nicht</string>
     <string name="chat_jump_to_newest">Zur neuesten Nachricht springen</string>
 
     <string name="delivery_waiting">Wartet</string>
