@@ -42,10 +42,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -127,8 +125,9 @@ class GroupManager @Inject constructor(
     // Under lock.
     private var pendingSave: Job? = null
 
-    // Per group, whom the user ignores; only while the app runs (setIgnored).
-    private val ignoredPeers = MutableStateFlow<Map<ChatId, Set<PublicKey>>>(emptyMap())
+    // Per group, whom the user ignores (setIgnored), as stored in the database; read from it when first needed, then
+    // kept in step with it. Under lock.
+    private var ignoredPeers: MutableMap<ChatId, MutableSet<PublicKey>>? = null
 
     // The writes not yet done, in order, and whether a coroutine is writing them. Under writesLock.
     private val writesLock = Any()
@@ -260,6 +259,8 @@ class GroupManager @Inject constructor(
             if (left is GroupResult.Failed) return left
         }
         write { groupRepository.delete(chatId.string()) }.await()
+        // The database lost whom the user ignored in the group with it.
+        synchronized(lock) { ignoredPeers?.remove(chatId) }
         return GroupResult.Done(Unit)
     }
 
@@ -351,23 +352,24 @@ class GroupManager @Inject constructor(
     /**
      * Ignores [peer] on this device, or no longer: their messages and private messages are dropped; nobody
      * learns of it. toxcore forgets it once the peer leaves or reconnects, and keeps it in no profile, so Toxi
-     * tells toxcore again whenever the peer joins, also if they are away now. Toxi does not store it either: it
-     * lasts until the app ends.
+     * stores it and tells toxcore again whenever toxcore reports the peer, also after a restart and if they are
+     * away now. It holds for the peer's key in the group: one who leaves the group and joins again has a new key.
+     * Deleting the chat forgets it.
      */
     suspend fun setIgnored(chatId: ChatId, peer: PublicKey, ignored: Boolean): GroupResult<Unit> = act {
         val group = tox.groupStateOf(chatId) ?: return@act failed(GroupFailure.NotMember)
         // Nobody can ignore themselves (toxcore: SELF).
         if (peer == group.selfPublicKey) return@act failed(GroupFailure.NoPermission)
+        val keys = ignores().getOrPut(chatId) { HashSet() }
         peerIdOf(chatId, peer)?.let { tox.setGroupPeerIgnored(chatId, it, peer, ignored) }
-        ignoredPeers.update { all ->
-            val keys = all[chatId].orEmpty()
-            all + (chatId to if (ignored) keys + peer else keys - peer)
-        }
-        done(Unit)
+        if (ignored) keys += peer else keys -= peer
+        done(Unit, write { groupRepository.setPeerIgnored(chatId.string(), peer.string(), ignored) })
     }
 
-    /** The peers of the group that [setIgnored] ignores. */
-    fun ignored(chatId: ChatId): Flow<Set<PublicKey>> = ignoredPeers.map { it[chatId].orEmpty() }.distinctUntilChanged()
+    /** The peers of the group that [setIgnored] ignores, as stored. */
+    fun ignored(chatId: ChatId): Flow<Set<PublicKey>> = groupRepository.getIgnoredPeers(chatId.string())
+        .map { keys -> keys.mapTo(HashSet(), ::PublicKey) }
+        .distinctUntilChanged()
 
     /** With the lock, only the founder and moderators may set the topic. */
     suspend fun setTopicLock(chatId: ChatId, locked: Boolean): GroupResult<Unit> =
@@ -450,8 +452,9 @@ class GroupManager @Inject constructor(
         done(Unit, write { groupRepository.store(chatId.string()) })
     }
 
-    // Called under lock, on the thread that iterates toxcore, when a peer joins. A message of the same iteration
-    // can have come before this; onMessage drops it.
+    // Called under lock, on the thread that iterates toxcore, when a peer joins: toxcore's mark is gone with the
+    // peer's last connection, also after a restart. A message of the same iteration can have come before this;
+    // onMessage drops it.
     private fun ignoreAgain(chatId: ChatId, peerId: Int, key: PublicKey) {
         if (!isIgnored(chatId, key)) return
         try {
@@ -461,7 +464,20 @@ class GroupManager @Inject constructor(
         }
     }
 
-    private fun isIgnored(chatId: ChatId, key: PublicKey) = key in ignoredPeers.value[chatId].orEmpty()
+    // Called under lock.
+    private fun isIgnored(chatId: ChatId, key: PublicKey) = key in ignores()[chatId].orEmpty()
+
+    // Called under lock. Whom the user ignores, read once from the database: before it, setIgnored queues no write
+    // of its own, so the database has all of them; after it, setIgnored and delete keep both in step.
+    private fun ignores(): MutableMap<ChatId, MutableSet<PublicKey>> {
+        ignoredPeers?.let { return it }
+        val loaded = HashMap<ChatId, MutableSet<PublicKey>>()
+        for (row in groupRepository.findAllIgnoredPeers()) {
+            loaded.getOrPut(ChatId(row.chatId)) { HashSet() } += PublicKey(row.publicKey)
+        }
+        ignoredPeers = loaded
+        return loaded
+    }
 
     // Events
 
