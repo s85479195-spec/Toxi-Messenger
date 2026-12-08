@@ -16,9 +16,11 @@ import im.tox.tox4j.impl.jni.PassKey
 import im.tox.tox4j.impl.jni.ToxCryptoImpl
 import im.toxi.core.repository.ContactRepository
 import im.toxi.core.repository.UserRepository
+import im.toxi.core.vo.ChatId
 import im.toxi.core.vo.ConnectionStatus
 import im.toxi.core.vo.Contact
 import im.toxi.core.vo.FileKind
+import im.toxi.core.vo.GroupPrivacy
 import im.toxi.core.vo.MessageType
 import im.toxi.core.vo.PublicKey
 import im.toxi.core.vo.UserStatus
@@ -47,7 +49,7 @@ open class Tox @Inject constructor(
     private val userRepository: UserRepository,
     private val saveManager: SaveManager,
     private val nodeRegistry: BootstrapNodeRegistry,
-) {
+) : ToxGroups {
     val toxId: ToxID get() = tox.getToxId()
     val publicKey: PublicKey by lazy { tox.getPublicKey() }
     val nospam: Int get() = tox.getNospam()
@@ -164,8 +166,10 @@ open class Tox @Inject constructor(
         toxAvRunning = false
     }
 
-    private fun iterateForever(instance: ToxWrapper) = scope.launch {
+    private fun iterateForever(instance: ToxWrapper, groups: List<GroupState>) = scope.launch {
         userRepository.updateConnection(publicKey.string(), ConnectionStatus.None)
+        // Before the first iteration, so before any group event of this instance.
+        listener.groupListHandler(groups)
         while (running || toxAvRunning) {
             if (isBootstrapNeeded) {
                 try {
@@ -194,9 +198,14 @@ open class Tox @Inject constructor(
      */
     private fun startLoops() {
         loadContacts()
+        // Read here, from the instance that was just made, for the same reason as the friend list.
+        val groups = tox.getGroups()
         if (network.offline) {
             val self = publicKey.string()
-            scope.launch { userRepository.updateConnection(self, ConnectionStatus.None) }
+            scope.launch {
+                userRepository.updateConnection(self, ConnectionStatus.None)
+                listener.groupListHandler(groups)
+            }
             return
         }
         // Set here and not in the loops, so that stopping right after starting waits for them.
@@ -204,7 +213,7 @@ open class Tox @Inject constructor(
         iterating = true
         toxAvRunning = true
         val instance = tox
-        iterateForever(instance)
+        iterateForever(instance, groups)
         iterateForeverAv(instance)
     }
 
@@ -336,6 +345,61 @@ open class Tox @Inject constructor(
     }
 
     fun sendLosslessPacket(pk: PublicKey, packet: ByteArray) = tox.sendLosslessPacket(pk, packet)
+
+    /** Where another instance can bootstrap from this one, e.g. on the same machine or network. */
+    fun dhtId(): ByteArray = tox.getDhtId()
+    fun udpPort(): Int = tox.getUdpPort()
+
+    // Groups. What changes the group state toxcore keeps in the profile writes the profile.
+    override fun groupChatId(groupNumber: Int): ChatId? = tox.groupChatId(groupNumber)
+    override fun groupState(groupNumber: Int): GroupState? = tox.groupState(groupNumber)
+    override fun groupPeer(groupNumber: Int, peerId: Int): GroupPeerState? = tox.groupPeer(groupNumber, peerId)
+
+    override fun createGroup(privacy: GroupPrivacy, name: String, selfName: String): GroupState =
+        tox.createGroup(privacy, name, selfName).also { save() }
+
+    override fun joinGroup(chatId: ChatId, selfName: String, password: String?): GroupState =
+        tox.joinGroup(chatId, selfName, password).also { save() }
+
+    override fun acceptGroupInvite(
+        friend: PublicKey,
+        inviteData: ByteArray,
+        selfName: String,
+        password: String?,
+    ): GroupState = tox.acceptGroupInvite(friend, inviteData, selfName, password).also { save() }
+
+    override fun inviteToGroup(chatId: ChatId, friend: PublicKey) = tox.inviteToGroup(chatId, friend)
+
+    override fun leaveGroup(chatId: ChatId, partMessage: String) {
+        tox.leaveGroup(chatId, partMessage)
+        save()
+    }
+
+    override fun sendGroupMessage(chatId: ChatId, type: MessageType, message: String): Int =
+        tox.sendGroupMessage(chatId, type, message)
+
+    override fun sendGroupPrivateMessage(
+        chatId: ChatId,
+        peerId: Int,
+        peerKey: PublicKey,
+        type: MessageType,
+        message: String,
+    ): Int = tox.sendGroupPrivateMessage(chatId, peerId, peerKey, type, message)
+
+    override fun setGroupTopic(chatId: ChatId, topic: String) {
+        tox.setGroupTopic(chatId, topic)
+        save()
+    }
+
+    override fun setGroupSelfName(chatId: ChatId, name: String) {
+        tox.setGroupSelfName(chatId, name)
+        save()
+    }
+
+    // Called a while after group events too, when the instance may have been stopped.
+    override fun saveGroups() {
+        if (started) save()
+    }
 
     // ToxAv, probably move these.
     fun startCall(pk: PublicKey) = tox.startCall(pk)

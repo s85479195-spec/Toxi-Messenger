@@ -29,6 +29,8 @@ fun ToxMessageType.toMessageType(): MessageType = MessageType.entries[this.ordin
 // (start and end 0) and no local TCP relay (TCP port 0).
 // An offline instance gets no UDP socket and no proxy: toxcore opens its TCP connections only while it
 // is iterated, which Tox does not do with such an instance.
+// Groups are kept in the profile (experimental_groups_persistence); without it toxcore forgets every group,
+// with its keys and the founder's rights, when the instance ends. See docs/modernization/GROUPS_DESIGN.md.
 fun SaveOptions.toToxOptions(): ToxOptions = ToxOptions(
     ipv6Enabled = ipv6Enabled && !offline,
     udpEnabled = udpEnabled && !offline,
@@ -42,6 +44,7 @@ fun SaveOptions.toToxOptions(): ToxOptions = ToxOptions(
     endPort = ToxPort(0),
     tcpPort = ToxPort(0),
     savedata = if (saveData == null) SavedataOptions.None else SavedataOptions.ToxSave(saveData),
+    experimentalGroupsPersistence = true,
 )
 
 // toxcore reports a bad proxy port when creating the instance; keep reporting it
