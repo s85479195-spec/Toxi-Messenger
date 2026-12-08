@@ -356,13 +356,12 @@ class HomeScreenTest {
         val actions = HomeActions(onExport = { calls += "export" }, onDismissExportReminder = { calls += "dismiss" })
         var state by mutableStateOf(populated)
         rule.setContent { ToxiTheme { HomeScreen(state, actions) } }
-        rule.onAllNodesWithText("only this device can open it", substring = true).assertCountEquals(0)
+        rule.onAllNodesWithText("Only this device can open", substring = true).assertCountEquals(0)
 
         state = state.copy(exportReminder = true)
         rule.onNodeWithText(
-            "Your Tox profile has no password, and only this device can open it. Export it once and keep the file " +
-                "in a safe place: after a change of device or a reset of the keystore, only the export brings your " +
-                "identity back.",
+            "Only this device can open your Tox profile. Export it once and keep the file safe: after a device " +
+                "change or a keystore reset, only an export brings your identity back.",
         ).assertIsDisplayed()
         rule.onNodeWithText("Export…").assertHasClickAction().performClick()
         rule.onNodeWithContentDescription("Put away the export note").assertHasClickAction()
@@ -373,14 +372,14 @@ class HomeScreenTest {
         saveScreenshot(rule.activity.window.decorView, "home-export-reminder")
 
         state = state.copy(exportReminder = false)
-        rule.onAllNodesWithText("only this device can open it", substring = true).assertCountEquals(0)
+        rule.onAllNodesWithText("Only this device can open", substring = true).assertCountEquals(0)
     }
 
     @Test
     @Config(qualifiers = "de-w411dp-h891dp-xxhdpi")
     fun `the export note in German`() {
         show(populated.copy(exportReminder = true))
-        rule.onNodeWithText("lässt sich nur auf diesem Gerät öffnen", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Nur dieses Gerät kann dein Tox-Profil öffnen", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Exportieren …").assertHasClickAction()
         rule.onNodeWithContentDescription("Export-Hinweis ausblenden").assertHasClickAction()
     }

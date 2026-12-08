@@ -9,7 +9,7 @@
     <string name="settings_password_not_changed">The password was not changed: the profile could not be written. It is stored as before.</string>
 
     <!-- A note on the home screen while only this device can open the profile, until it is exported or put away. -->
-    <string name="home_export_reminder">Your Tox profile has no password, and only this device can open it. Export it once and keep the file in a safe place: after a change of device or a reset of the keystore, only the export brings your identity back.</string>
+    <string name="home_export_reminder">Only this device can open your Tox profile. Export it once and keep the file safe: after a device change or a keystore reset, only an export brings your identity back.</string>
     <string name="home_export_reminder_export">Export…</string>
     <string name="home_export_reminder_dismiss">Put away the export note</string>
 
