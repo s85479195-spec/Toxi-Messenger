@@ -1353,3 +1353,125 @@ Verhalten des Systems ab Android 12 aus den AOSP-Quellen (`SplashscreenContentDr
   dahinter liegt. Kein Code der App setzt sie anders; nicht auf einem Gerät angesehen.
 - Navigation (Leiste unten oder Seitenleiste) bleibt offen: Frage an den Product Owner. Onboarding als eigene
   Seiten gibt es nicht.
+
+## 24. D1: Gruppen – Datenmodell, Datenbank, Tox-Anbindung
+
+**Zur Nummer.** §23 bleibt für T5 Teil 2 frei, das parallel auf einem eigenen Zweig entsteht. Beim Zusammenführen:
+Die Nachrichtendatenbank hat nach D1 **Version 7** (Migration 6 → 7, nur neue Tabellen). Bringt T5 Teil 2 selbst
+eine Migration mit, bekommt eine der beiden die nächste Nummer, und `SchemaMigrationTest` prüft dann die neueste.
+
+**Was.** NGC-Gruppen von toxcore (hier c-toxcore 0.2.25) **ohne Oberfläche**: Datenmodell, Tabellen, Anbindung an
+toxcore und ein `GroupManager`, der die Datenbank mit toxcore im Gleichklang hält. Nur die öffentliche API aus
+`tox.h` über die vorhandenen Bindings: keine Protokolländerung, keine eigenen Gruppenpakete (`custom packets`),
+keine neue Abhängigkeit. Konferenzen (die alten Gruppen) unterstützt Toxi weiterhin nicht. Entwurf und Begründungen:
+`GROUPS_DESIGN.md`.
+- **Datenmodell (core):** `vo/Group.kt` mit `ChatId` (32 Byte, als 64 Hex-Ziffern gespeichert), `GroupChat`,
+  `GroupPeer`, `GroupMessage` (auch Privatnachrichten), `GroupInvite` und Enums mit festen gespeicherten Werten
+  (`Converters`). Tabellen `group_chats`, `group_peers`, `group_messages`, `group_invites`; Peers und Nachrichten
+  hängen mit `ON DELETE CASCADE` an ihrer Gruppe. DAOs `GroupDao`, `GroupMessageDao`, `GroupInviteDao`,
+  Repositories gleichen Namens. Migration 6 → 7 mit den Anweisungen, die Room für Version 7 exportiert hat
+  (`core/schemas/…/7.json`, in `REUSE.toml` eingetragen).
+- **Schlüssel ist die Chat-ID.** Gruppen- und Peer-Nummern von toxcore gelten nur für die laufende Instanz und
+  werden nie gespeichert; Peers stehen mit ihrem Gruppenschlüssel in der Tabelle (nicht mit der Tox-ID).
+- **Tox-Anbindung (domain):** `ToxGroups` (die Gruppenaufrufe, die der `GroupManager` braucht; `Tox` setzt sie um
+  und schreibt danach das Profil), `ToxWrapper` (Aufrufe und Zustandsabfragen über die Bindings),
+  `ToxEventListener` mit Handlern für die 16 Gruppen-Events von toxcore (alle außer den eigenen Paketen) und
+  `groupListHandler`, den `Tox` bei jedem Start einer Instanz vor der ersten Iteration mit der Aufzählung der Gruppen
+  ruft.
+- **Gruppen im Profil:** `experimental_groups_persistence = true` (`ToxUtil`). Ohne diese Option vergisst toxcore
+  beim Beenden jede Gruppe samt Schlüsseln und Gründerrechten.
+- **`GroupManager` (domain/feature):** Aktionen (`create`, `join`, `acceptInvite`, `declineInvite`, `invite`,
+  `leave`, `delete`, `sendMessage`, `sendPrivateMessage`, `setTopic`, `setSelfName`) mit Ergebnis `GroupResult`
+  (Fehler als `GroupFailure`, abgebildet aus den Fehlercodes von toxcore); Abgleich beim Start per Chat-ID
+  (vorhandene Zeilen werden `Member`, unbekannte angelegt, fehlende `Missing`, verlassene erneut verlassen);
+  die Events schreiben in die Tabellen. `GroupPermissions` sagt nach `group_chats.c`, welche Rolle was darf (für
+  D4). Das Aufteilen zu langer Nachrichten (`splitUtf8`) ist unverändert aus `ChatManager` nach
+  `feature/MessageSplit.kt` gezogen und gilt für Gruppen mit `GROUP_MAX_MESSAGE_LENGTH`.
+- **Verdrahtung (app):** `ToxStarter` hängt den `GroupManager` an den Event-Listener, bevor Tox startet;
+  `AppModule` gibt `Tox` als `ToxGroups` heraus. `EventListenerCallbacks.kt` und `ToxService.kt` sind unverändert.
+
+**Entscheidungen.**
+- **Experimentelle Persistenz eingeschaltet.** Ohne sie hätte ein Gründer nach jedem Neustart seine Rechte
+  verloren. Risiko: `tox.h` nennt die Option experimentell, das Format im Profil kann sich mit späteren
+  toxcore-Versionen ändern. toxcore speichert nur Gruppen, die schon einmal synchronisiert haben
+  (`gc_group_is_valid`: `shared_state.version > 0`), und zählt nur diese auf.
+- **Abgleich über die Aufzählung**, weil die Bindings `tox_group_by_id` nicht haben: `ToxWrapper` sucht die Nummer
+  über `groupList` und die Chat-ID; Gruppen, die noch nicht synchronisiert haben und deshalb nicht aufgezählt werden,
+  merkt er sich für die laufende Instanz.
+- **Reihenfolge:** Event-Handler (auf dem Thread, der toxcore iteriert) und Aktionen fragen toxcore unter einer
+  Sperre und reihen nur das Schreiben in die Datenbank ein; je eine Koroutine schreibt die Warteschlange der Reihe
+  nach, solange sie nicht leer ist. So sieht die Datenbank Events und Aktionen in der Reihenfolge, in der toxcore
+  sie sah, und Peer-IDs, die toxcore nach einem Abgang neu vergibt, werden nicht verwechselt.
+- **Profil schreiben:** nach jeder eigenen Gruppenaktion, 2 s nach `self_join`/`peer_join` (Folgendes in diesen 2 s
+  fasst dasselbe Schreiben zusammen) und beim Beenden. Das verzögerte Schreiben nimmt die Sperre von Start und
+  Beenden und schreibt nur, solange die Instanz läuft.
+- **Eigenheiten von toxcore 0.2.25, in `ToxWrapper` bzw. im Abgleich abgefangen** (aus den Quellen gelesen; die
+  ersten beiden und `INIT` auch in `ToxWrapperGroupTest` beobachtet):
+  - `tox_group_join` für eine vorhandene Gruppe verbindet neu, gibt aber 0 statt ihrer Nummer zurück; Toxi nimmt
+    die gesuchte Nummer.
+  - `tox_group_invite_accept` für eine Gruppe, die toxcore schon hat, legte eine zweite an. Toxi liest die
+    Chat-ID aus den ersten 32 Byte der Einladungsdaten (`gc_invite_friend`, `m_handle_packet_invite_groupchat`) und
+    gibt die vorhandene Gruppe zurück.
+  - `tox_group_leave` mit `FAIL_SEND` hat die Gruppe trotzdem verlassen (`tox.h`) und zählt als verlassen.
+  - Eine Chat-ID, die kein gültiger Schlüssel ist, lehnt `tox_group_join` mit `INIT` ab (`GroupFailure.Failed`).
+  - Eine verlassene Gruppe entfernt toxcore erst in der nächsten Iteration; ein Profil von dem Moment davor enthält
+    sie noch. Der Abgleich verlässt sie dann erneut.
+- **Keine Oberfläche, keine toten Knöpfe.** D2–D5 bleiben offen (ROADMAP).
+
+**Zwei Befunde vor dem grünen Lauf, behoben:** (1) Im vollen Lauf scheiterte der Test mit zwei Instanzen. Er
+lief in der Standard-Sandbox von Robolectric; die JVM lädt `libtox4j-c` aber nur in einen Class Loader, und ein
+früherer Test hatte sie in der `NATIVE`-Sandbox geladen. Er läuft jetzt wie alle Tests auf echtem toxcore mit
+`@GraphicsMode(NATIVE)`. (2) Der `GroupManager` hatte für das Schreiben eine Koroutine, die so lange lief wie der
+Scope der App; `VpnEnforcementTest` verlangt zu Recht, dass nach dem Beenden von Tox nichts mehr läuft. Jetzt läuft
+die schreibende Koroutine nur, solange etwas zu schreiben ist. Das verzögerte Schreiben des Profils nimmt seitdem
+die Sperre von Start und Beenden (siehe oben).
+
+**Tests (neu):**
+- core: `GroupConvertersTest` (6: die gespeicherten Werte der Enums und des Trennungsgrunds), `ChatIdTest` (3: Bytes
+  und Hex in beide Richtungen, Eingabe in beiden Schreibweisen, alles andere ist keine Chat-ID).
+- domain (JVM): `GroupPermissionsTest` (6), `MessageSplitTest` (3), `ToxGroupEventsTest` (6: die Events der
+  Bindings kommen mit Toxis Typen bei den Handlern an, Einladungen unbekannter Freunde werden verworfen),
+  `ToxGroupTypesTest` (2: Enums eins zu eins, eine Einladung beginnt mit der Chat-ID), `ToxWrapperGroupTest` (6,
+  **zwei echte toxcore-Instanzen** über 127.0.0.1: neue Gruppe mit uns als Gründer; Einladen, Annehmen,
+  Nachrichten, Privatnachrichten, falscher Schlüssel → `PEER_NOT_FOUND`, Topic und Namen; Annehmen/Beitreten einer
+  vorhandenen Gruppe gibt ihre Nummer; das Profil behält eine Gruppe und verliert sie nach dem Verlassen; ein nicht
+  synchronisierter Beitritt steht nicht im Profil und lässt sich verlassen; ungültige Chat-ID → `INIT`).
+- app (Robolectric): `GroupManagerTest` (24, mit einem Ersatz für toxcore: Aktionen, Fehler, Events, Abgleich
+  beim Start, Kick, neu vergebene Peer-IDs, Aktionen ohne laufendes Tox, verzögertes Speichern), `GroupDaoTest` (8:
+  Ersetzen und Löschen mit Peers und Nachrichten, Fremdschlüssel, Zustand beim Start, `Missing`, Setter, Reihenfolge
+  der Nachrichten, Einladungen nur einmal), `SchemaMigrationTest` (Version 5 und 6 öffnen als 7, die
+  Gruppentabellen funktionieren und löschen mit; das exportierte Schema 7 ist das, das der Build anlegt),
+  `GroupIntegrationTest` (1, **zwei echte
+  Instanzen mit `Tox`, `GroupManager` und je einer Datenbank** wie in der App: befreunden, Gruppe anlegen,
+  einladen, Einladung annehmen, beide sehen einander mit Rolle und Namen, Nachricht mit derselben Nachrichten-ID auf
+  beiden Seiten, Privatnachricht, Topic, Neustart der einen Seite aus dem gespeicherten Profil und Abgleich per
+  Chat-ID, danach wieder verbunden).
+- Instrumentiert (core, `androidTest`): `DatabaseMigrationTest.migrate_6_to_7`, `EncryptedDatabaseTest` auf
+  Version 7 angepasst – **nur kompiliert**, nicht ausgeführt (kein Gerät, kein Emulator).
+
+| Schritt (Stand dieses Abschnitts) | Ergebnis |
+|---|---|
+| `./gradlew build :core:compileDebugAndroidTestKotlin` (mit `TOXI_REQUIRE_NATIVE_TESTS=1`) | **gebaut + getestet**: BUILD SUCCESSFUL (12 min 18 s); 768 Unit-Tests (app 560, core 89, domain 119), 0 übersprungen, 0 fehlgeschlagen. Neu in D1: 66 (core 9, domain 23, app 34). core und domain meldete Gradle als aktuell (gleiche Eingaben); ihre Ergebnisse stammen aus Läufen auf demselben Stand |
+| Laufzeit der Tests auf echtem toxcore | `ToxWrapperGroupTest` 27 s (6 Tests), `GroupIntegrationTest` 16 s |
+| Instrumentierte Tests (core) | **nur kompiliert** (`compileDebugAndroidTestKotlin`; zwei alte Warnungen in `DatabaseMigrationTest`, Zeilen von 2019) |
+| Lint | app 0 Fehler, 13 Warnungen, domain 1 Warnung (alt), core und tox4j keine; keine davon in einer Datei von D1 |
+| ktlint | sauber |
+| `reuse lint` | konform (1020 Dateien mit Urheber- und Lizenzangabe) |
+| Neue Abhängigkeiten | keine |
+
+**Grenzen / nicht verifiziert:**
+- **Kein Lauf auf Gerät oder Emulator**, keine Oberfläche. Die Migration ist auf SQLite unter Robolectric
+  geprüft, nicht auf SQLCipher auf einem Gerät.
+- **Kein anderer Client als Gegenstelle** (qTox, toxic, TRIfA …): beide Seiten waren Toxi bzw. dieselben Bindings
+  mit c-toxcore 0.2.25, auf demselben Rechner über 127.0.0.1, ohne DHT im Internet.
+- **Profile mit Gruppen aus anderen toxcore-Versionen** (oder Toxi-Profile mit Gruppen in anderen Clients) sind
+  nicht geprüft.
+- Ein Beitritt, der noch nicht synchronisiert hat, steht nicht im Profil (toxcore); nach einem Neustart ist die
+  Zeile `Missing`, eine private Gruppe braucht dann eine neue Einladung.
+- Keine Zustellung später: NGC kennt keine Offline-Nachrichten, und Toxi reiht keine ein. Senden an eine getrennte
+  Gruppe scheitert mit Grund, gespeichert wird nichts.
+- Peers kennt Toxi nur aus Events; nach einem Start gelten alle als nicht da, bis sie wieder beitreten. Ein Peer,
+  der innerhalb einer Iteration kommt und wieder geht, kann fehlen.
+- Die Chat-ID am Anfang der Einladungsdaten ist aus den Quellen von 0.2.25 gelesen, `tox.h` sichert das Format
+  nicht zu. Passt sie nicht, legt toxcore beim Annehmen höchstens wieder eine zweite Gruppe an (wie ohne die Prüfung).
+- Konferenz-Einladungen bleiben unbeachtet.
