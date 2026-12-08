@@ -23,6 +23,7 @@ import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.GraphicsMode
 
 private const val POLL_MS = 20L
 private const val TIMEOUT_MS = 90_000L
@@ -34,6 +35,8 @@ private const val TIMEOUT_MS = 90_000L
  * (a new instance of the same profile) it goes out and is delivered, once.
  */
 @RunWith(AndroidJUnit4::class)
+// libtox4j-c is loaded into the NATIVE sandbox only; see GroupIntegrationTest.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DeliveryFlowTest {
     private class Side {
         val graph = TestGraph()
