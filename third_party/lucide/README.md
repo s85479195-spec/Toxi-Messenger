@@ -17,7 +17,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 ## What is taken
 
-68 icons, each the unchanged file `icons/<name>.svg` of that commit, stored in
+70 icons, each the unchanged file `icons/<name>.svg` of that commit, stored in
 `branding/ui-icons/lucide/` (checksums: `branding/ui-icons/lucide/SHA256SUMS`). They were fetched with
 
     curl -sL https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/<name>.svg
@@ -48,6 +48,7 @@ list of Feather-derived icons in `LICENSE` still uses older names, given in brac
 | `check-check.svg` | `ic_tx_check_double.xml` |  |
 | `chevron-down.svg` | `ic_tx_chevron_down.xml` | yes |
 | `chevron-right.svg` | `ic_tx_chevron_right.xml` | yes |
+| `chevron-up.svg` | `ic_tx_chevron_up.xml` | yes |
 | `circle-check.svg` | `ic_tx_circle_check.xml` |  |
 | `circle-minus.svg` | `ic_tx_circle_minus.xml` | yes (listed as minus-circle) |
 | `circle-x.svg` | `ic_tx_circle_x.xml` | yes (listed as x-circle) |
@@ -60,6 +61,7 @@ list of Feather-derived icons in `LICENSE` still uses older names, given in brac
 | `eye-off.svg` | `ic_tx_eye_off.xml` |  |
 | `file-text.svg` | `ic_tx_file.xml` |  |
 | `folder.svg` | `ic_tx_folder.xml` |  |
+| `forward.svg` | `ic_tx_forward.xml` |  |
 | `globe.svg` | `ic_tx_globe.xml` |  |
 | `house.svg` | `ic_tx_home.xml` |  |
 | `image.svg` | `ic_tx_image.xml` |  |

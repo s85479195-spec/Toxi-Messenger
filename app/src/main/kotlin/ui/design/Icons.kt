@@ -99,6 +99,10 @@ object ToxiIcons {
     val ChevronRight: Painter
         @Composable get() = painterResource(R.drawable.ic_tx_chevron_right)
 
+    /** Chevron up: go to the one before, such as the older match of a search. */
+    val ChevronUp: Painter
+        @Composable get() = painterResource(R.drawable.ic_tx_chevron_up)
+
     /** Check mark in a circle: finished successfully (profile created, transfer or export complete). */
     val CircleCheck: Painter
         @Composable get() = painterResource(R.drawable.ic_tx_circle_check)
@@ -146,6 +150,10 @@ object ToxiIcons {
     /** Folder: choose a file or the place to save one. */
     val Folder: Painter
         @Composable get() = painterResource(R.drawable.ic_tx_folder)
+
+    /** Arrow that goes on: forward a message to another chat. Mirrored. */
+    val Forward: Painter
+        @Composable get() = painterResource(R.drawable.ic_tx_forward)
 
     /** Globe: the network settings (proxy, UDP). */
     val Globe: Painter
